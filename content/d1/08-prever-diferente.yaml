@@ -1,0 +1,36 @@
+id: d1-08
+distrito: 1
+ordem: 8
+titulo: O desconto que sumiu
+tipo: prever-saida
+conceitos: [null-logica, where-filtros]
+historia: |
+  Um analista queria listar "todo mundo que NÃO tem 10% de desconto na tarifa".
+  O resultado veio com uma pessoa a menos do que ele esperava.
+pergunta: O que essa consulta retorna?
+dicas:
+  - "<> quer dizer \"diferente de\"."
+  - Qual é o resultado de NULL <> 10?
+  - "Bruno tem desconto NULL: a comparação dá desconhecido e a linha não passa."
+explicacao: |
+  NULL <> 10 não é verdadeiro: é desconhecido. Por isso Bruno some do resultado, mesmo não tendo 10% de desconto.
+  Para incluí-lo: WHERE desconto <> 10 OR desconto IS NULL. Em análises de banco, esquecer os NULLs muda contagens e médias.
+tabela:
+  nome: tarifas_exemplo
+  colunas: [cliente VARCHAR, desconto INTEGER]
+  linhas:
+    - [Ana, 10]
+    - [Bruno, null]
+    - [Carla, 5]
+    - [Diego, 0]
+consulta: |
+  SELECT cliente
+  FROM tarifas_exemplo
+  WHERE desconto <> 10
+  ORDER BY cliente
+opcoes:
+  - "Bruno | Carla | Diego"
+  - "Carla | Diego"
+  - "Ana"
+  - "(nenhuma linha)"
+resposta: 1

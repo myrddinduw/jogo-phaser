@@ -1,0 +1,28 @@
+id: d1-09
+distrito: 1
+ordem: 9
+titulo: A lista vazia
+tipo: achar-erro
+conceitos: [null-logica, ordenacao-limite]
+historia: |
+  O time de cadastro pediu os clientes sem e-mail, em ordem alfabética, para completar os dados.
+  A consulta do estagiário roda sem erro… mas volta vazia. Mesmo sabendo que existem clientes sem e-mail.
+pergunta: Corrija a consulta.
+dicas:
+  - Rodar sem erro não quer dizer estar certo. Qual condição nunca pode ser verdadeira?
+  - Comparações com NULL usando = sempre dão desconhecido.
+  - "Troque = NULL por IS NULL."
+explicacao: |
+  email = NULL é sempre desconhecido, então nenhuma linha passa — a consulta "funciona" e retorna vazio.
+  Esse é o erro silencioso mais clássico do SQL. Sempre desconfie de resultado vazio.
+consulta_errada: |
+  SELECT nome, cidade
+  FROM clientes
+  WHERE email = NULL
+  ORDER BY nome
+linha_do_erro: 3
+consulta_oficial: |
+  SELECT nome, cidade
+  FROM clientes
+  WHERE email IS NULL
+  ORDER BY nome

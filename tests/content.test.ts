@@ -47,3 +47,45 @@ describe('conteúdo', () => {
     expect(v.problemas).toEqual([]);
   });
 });
+
+import { casesOfDistrict, placementItems } from '../src/content/index';
+
+describe('nivelamento', () => {
+  it('distrito 1 tem itens válidos com conceitos que existem nos casos', () => {
+    const itens = placementItems(1);
+    expect(itens.length).toBeGreaterThanOrEqual(8);
+    const conceitos = new Set(casesOfDistrict(1).flatMap((c) => c.conceitos));
+    for (const it of itens) {
+      expect(it.resposta).toBeLessThan(it.opcoes.length);
+      for (const k of it.conceitos) expect(conceitos.has(k), `${it.id}: conceito ${k}`).toBe(true);
+    }
+    expect(new Set(itens.map((i) => i.id)).size).toBe(itens.length);
+  });
+});
+
+describe('Distrito 1', () => {
+  const D1 = ['select-colunas', 'where-filtros', 'ordenacao-limite', 'null-logica', 'operadores-logicos', 'qualidade-dados'];
+  it('cada conceito aparece em pelo menos 3 casos e só esses conceitos existem', () => {
+    const cs = casesOfDistrict(1);
+    for (const k of D1) expect(cs.filter((c) => c.conceitos.includes(k)).length, k).toBeGreaterThanOrEqual(3);
+    expect([...new Set(cs.flatMap((c) => c.conceitos))].sort()).toEqual([...D1].sort());
+  });
+  it('tem 15 casos, todos os tipos e exatamente um caso-chefe anti-decoreba', () => {
+    const cs = casesOfDistrict(1);
+    expect(cs).toHaveLength(15);
+    expect(new Set(cs.map((c) => c.tipo)).size).toBe(6);
+    const chefes = cs.filter((c) => c.chefe);
+    expect(chefes).toHaveLength(1);
+    expect(chefes[0].correcao.antiDecoreba).toBe(true);
+  });
+});
+
+describe('anti-decoreba', () => {
+  it.each(cases.filter((c) => c.correcao.antiDecoreba).map((c) => [c.id, c] as [string, Case]))('%s: consulta com ids chumbados passa em A e falha em B', async (_id, c) => {
+    const a = await A.run(c.consultaOficial!);
+    const ids = a.rows.map((r) => r[0]).join(', ');
+    const chumbada = c.consultaOficial!.replace(/WHERE[\s\S]*?(ORDER BY)/, `WHERE conta_id IN (${ids}) AND tipo = 'saque' AND valor > 1000\n  $1`);
+    expect(compareResults(await A.run(chumbada), a, c.correcao).ok).toBe(true);
+    expect(compareResults(await B.run(chumbada), await B.run(c.consultaOficial!), c.correcao).ok).toBe(false);
+  });
+});

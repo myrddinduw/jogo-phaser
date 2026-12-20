@@ -1,0 +1,36 @@
+id: d1-15
+distrito: 1
+ordem: 15
+titulo: O caso dos saques gigantes
+tipo: investigacao
+chefe: true
+conceitos: [select-colunas, where-filtros, operadores-logicos, ordenacao-limite]
+historia: |
+  🎯 Caso-chefe da Agência Central.
+  O time de fraude recebeu uma denúncia: cartões clonados estão sendo usados para saques altos em caixas eletrônicos
+  de outras cidades. Pelas regras do banco, saques comuns em caixa eletrônico não passam de R$ 1.000.
+pergunta: |
+  Liste conta_id, data_transacao, cidade e valor de todos os SAQUES acima de R$ 1.000 feitos em CAIXA ELETRÔNICO,
+  do mais recente para o mais antigo (e, no mesmo dia, por conta_id).
+pistas:
+  - As transações estão em transacoes; tipo = 'saque' e canal = 'caixa_eletronico'.
+  - Não escreva os ids das contas na consulta — ela precisa funcionar em qualquer dia, com quaisquer dados.
+dicas:
+  - São três condições ao mesmo tempo no WHERE.
+  - Ordene por duas colunas — a data em ordem decrescente e depois a conta.
+  - "WHERE tipo = 'saque' AND canal = 'caixa_eletronico' AND valor > 1000 ORDER BY data_transacao DESC, conta_id"
+explicacao: |
+  Você encontrou as contas suspeitas só com filtros bem combinados — é assim que regras simples de fraude começam.
+  Mas o golpe tem mais um detalhe: cada uma dessas contas também fez outro saque NO MESMO DIA, em OUTRA cidade.
+  Para cruzar essas informações você vai precisar de agrupamentos e de juntar tabelas: é o que te espera
+  na Tesouraria e na Câmara de Compensação.
+consulta_oficial: |
+  SELECT conta_id, data_transacao, cidade, valor
+  FROM transacoes
+  WHERE tipo = 'saque'
+    AND canal = 'caixa_eletronico'
+    AND valor > 1000
+  ORDER BY data_transacao DESC, conta_id
+correcao:
+  ordem: true
+  anti_decoreba: true

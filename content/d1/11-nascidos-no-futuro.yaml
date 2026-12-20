@@ -1,0 +1,24 @@
+id: d1-11
+distrito: 1
+ordem: 11
+titulo: Nascidos no futuro
+tipo: dados-sujos
+conceitos: [qualidade-dados, where-filtros]
+historia: |
+  O modelo de risco usa a idade do cliente. Alguém percebeu idades negativas no relatório.
+  A data de referência da análise é 1º de janeiro de 2025.
+pergunta: Liste id, nome e data_nascimento dos clientes com data de nascimento depois de 2025-01-01.
+pistas:
+  - Datas em SQL padrão são escritas como DATE '2025-01-01'.
+dicas:
+  - Datas podem ser comparadas com > e < como números.
+  - Use um literal de data no formato DATE 'AAAA-MM-DD'.
+  - "WHERE data_nascimento > DATE '2025-01-01'"
+explicacao: |
+  Data de nascimento no futuro é impossível: erro de digitação (2034 em vez de 1984?) ou de importação.
+  Em modelos de crédito, idade errada distorce o score. Escrever DATE '2025-01-01' deixa claro que é uma data —
+  em muitos bancos, '2025-01-01' sozinho também funciona porque o texto é convertido.
+consulta_oficial: |
+  SELECT id, nome, data_nascimento
+  FROM clientes
+  WHERE data_nascimento > DATE '2025-01-01'

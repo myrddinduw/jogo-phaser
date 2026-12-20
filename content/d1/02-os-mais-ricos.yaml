@@ -1,0 +1,28 @@
+id: d1-02
+distrito: 1
+ordem: 2
+titulo: Os dez maiores salários
+tipo: investigacao
+conceitos: [select-colunas, ordenacao-limite]
+historia: |
+  A área de Private Banking quer convidar os clientes de maior renda para um evento.
+  Regina pede uma lista curta, já em ordem, para enviar ainda hoje.
+pergunta: Mostre o nome e a renda mensal dos 10 clientes com MAIOR renda, da maior para a menor.
+pistas:
+  - A renda está em clientes.renda_mensal.
+  - "Ordem importa: o primeiro da lista deve ser o de maior renda."
+dicas:
+  - Primeiro ordene, depois corte a lista.
+  - ORDER BY coluna DESC ordena do maior para o menor; LIMIT n fica só com as n primeiras linhas.
+  - "SELECT nome, renda_mensal FROM clientes ORDER BY ___ DESC LIMIT ___"
+explicacao: |
+  ORDER BY define a ordem (ASC, do menor para o maior, é o padrão; DESC inverte) e LIMIT corta o resultado.
+  O banco sempre ordena ANTES de aplicar o LIMIT — por isso "os 10 maiores" funciona.
+  Em bancos como SQL Server, o equivalente ao LIMIT é SELECT TOP 10; no Oracle, FETCH FIRST 10 ROWS ONLY.
+consulta_oficial: |
+  SELECT nome, renda_mensal
+  FROM clientes
+  ORDER BY renda_mensal DESC
+  LIMIT 10
+correcao:
+  ordem: true

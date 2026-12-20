@@ -145,7 +145,7 @@ export function generateAurora(seed: number): AuroraDb {
     let longe: string;
     do longe = pick(CIDADES)[0]; while (longe === casa);
     transacoes.rows.push([0, contas.rows[ci][0], data, int(30, 100) * 10, 'saque', casa, 'caixa_eletronico']);
-    transacoes.rows.push([0, contas.rows[ci][0], data, int(50, 150) * 10, 'saque', longe, 'caixa_eletronico']);
+    transacoes.rows.push([0, contas.rows[ci][0], data, int(120, 200) * 10, 'saque', longe, 'caixa_eletronico']);
   }
   transacoes.rows.sort((a, b) => String(a[2]).localeCompare(String(b[2])) || Number(a[1]) - Number(b[1]));
   transacoes.rows.forEach((r, i) => (r[0] = i + 1));

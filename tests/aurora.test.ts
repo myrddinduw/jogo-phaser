@@ -75,3 +75,12 @@ describe('Banco Aurora', () => {
     expect(sql).toContain('(NULL)');
   });
 });
+
+describe('pista do caso-chefe', () => {
+  it.each([1, 2])('saques acima de R$ 1.000 são só os plantados (semente %i)', (seed) => {
+    const tr = t('transacoes', seed);
+    const tipo = col(tr, 'tipo'), valor = col(tr, 'valor');
+    const altos = tr.rows.filter((r) => r[tipo] === 'saque' && Number(r[valor]) > 1000);
+    expect(altos).toHaveLength(6);
+  });
+});
