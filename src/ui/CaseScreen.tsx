@@ -1,15 +1,16 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { allCases, caseById } from '../content/index';
 import { isMobileFriendly, type Case } from '../content/schema';
 import { recordResult, recordReview, stars } from '../progress/model';
 import { useProgress } from '../progress/useProgress';
 import { routeToHash } from '../app/router';
 import { HintPanel } from './HintPanel';
-import { InvestigationChallenge } from './InvestigationChallenge';
 import { ChoiceChallenge } from './ChoiceChallenge';
 import { PiecesChallenge } from './PiecesChallenge';
 import { BugLineChallenge } from './BugLineChallenge';
 import { Stars } from './Stars';
+
+const InvestigationChallenge = lazy(() => import('./InvestigationChallenge'));
 
 interface Props { id: string; light: boolean; review?: { onDone: (correct: boolean) => void } }
 
@@ -46,7 +47,7 @@ export function CaseScreen({ id, light, review }: Props) {
       <header className="case-head">
         <p className="muted">Distrito {c.distrito} · Caso {c.ordem}{c.chefe ? ' · 🎯 Caso-chefe' : ''}{review ? ' · Revisão' : ''}</p>
         <h2>{c.titulo}</h2>
-        {rec?.solved && !review && <p className="muted">Você já resolveu este caso <Stars n={stars(rec)} />. Pode jogar de novo para treinar.</p>}
+        {rec?.solved && !review && !solvedNow && <p className="muted">Você já resolveu este caso <Stars n={stars(rec)} />. Pode jogar de novo para treinar.</p>}
       </header>
       <div className="case-grid">
         <section className="briefing">
@@ -76,7 +77,7 @@ export function CaseScreen({ id, light, review }: Props) {
           ) : c.tipo === 'achar-erro' && light ? (
             <BugLineChallenge key={c.id} c={c} onResult={onResult} />
           ) : (
-            <InvestigationChallenge key={c.id} c={c} onResult={onResult} />
+            <Suspense fallback={<p className="muted">Abrindo o editor…</p>}><InvestigationChallenge key={c.id} c={c} onResult={onResult} /></Suspense>
           )}
           {review && !solvedNow && <button className="ghost" onClick={() => { if (!reviewRecorded.current) update((p) => recordReview(p, c.id, false, new Date())); review.onDone(false); }}>Pular (conta como erro)</button>}
         </section>

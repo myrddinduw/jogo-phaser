@@ -1,22 +1,48 @@
 import { useEffect, useState } from 'react';
+import { ProgressProvider, useProgress } from '../progress/useProgress';
+import { dueReviews, localDay } from '../progress/model';
+import { CaseScreen } from '../ui/CaseScreen';
+import { Home } from '../ui/Home';
+import { PlacementScreen } from '../ui/PlacementScreen';
+import { ProfileScreen } from '../ui/ProfileScreen';
+import { ReviewScreen } from '../ui/ReviewScreen';
 import { parseRoute, type Route } from './router';
+import { useLightMode } from './useMobile';
 
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
   useEffect(() => {
-    const on = () => setRoute(parseRoute(location.hash));
+    const on = () => { setRoute(parseRoute(location.hash)); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
   return route;
 }
 
-export function App() {
+function Shell() {
   const route = useRoute();
+  const light = useLightMode();
+  const { progress } = useProgress();
+  const due = dueReviews(progress, localDay(new Date())).length;
   return (
-    <main className="app">
-      <h1>Detetive de Dados</h1>
-      <p>Rota: {route.name}</p>
-    </main>
+    <div className={light ? 'app light' : 'app'}>
+      <nav className="topbar">
+        <a href="#/" className="brand">🕵️ Detetive de Dados</a>
+        <a href="#/revisao">Revisão{due > 0 ? ` (${due})` : ''}</a>
+        <a href="#/nivelamento">Nivelamento</a>
+        <a href="#/perfil">Perfil</a>
+      </nav>
+      <main>
+        {route.name === 'inicio' && <Home light={light} />}
+        {route.name === 'caso' && <CaseScreen key={route.id} id={route.id} light={light} />}
+        {route.name === 'revisao' && <ReviewScreen light={light} />}
+        {route.name === 'nivelamento' && <PlacementScreen />}
+        {route.name === 'perfil' && <ProfileScreen />}
+      </main>
+    </div>
   );
+}
+
+export function App() {
+  return <ProgressProvider><Shell /></ProgressProvider>;
 }

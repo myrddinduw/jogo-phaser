@@ -15,7 +15,7 @@ async function runners(): Promise<{ get: (seed: 1 | 2) => Promise<RunQuery> }> {
   return { get: m.getBrowserRunner };
 }
 
-export function InvestigationChallenge({ c, onResult }: Props) {
+export default function InvestigationChallenge({ c, onResult }: Props) {
   const [sqlText, setSqlText] = useState(c.tipo === 'achar-erro' ? c.consultaErrada! : '-- escreva sua consulta aqui\n');
   const [busy, setBusy] = useState<null | 'executando' | 'conferindo'>(null);
   const [result, setResult] = useState<QueryResult | null>(null);
