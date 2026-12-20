@@ -13,11 +13,24 @@ const BUNDLES: duckdb.DuckDBBundles = {
   eh: { mainModule: ehWasm, mainWorker: ehWorker },
 };
 
+/** Build para página hospedada (limite por arquivo): só o pacote "eh", com o .wasm em gzip. */
+const WASM_GZ = import.meta.env.VITE_WASM_GZ === '1';
+let wasmBlobUrl: Promise<string> | null = null;
+function gunzipWasm(url: string): Promise<string> {
+  wasmBlobUrl ??= fetch(url).then(async (r) => {
+    const stream = r.body!.pipeThrough(new DecompressionStream('gzip'));
+    const blob = new Blob([await new Response(stream).arrayBuffer()], { type: 'application/wasm' });
+    return URL.createObjectURL(blob);
+  });
+  return wasmBlobUrl;
+}
+
 async function create(seed: 1 | 2): Promise<RunQuery> {
-  const bundle = await duckdb.selectBundle(BUNDLES);
+  const bundle = WASM_GZ ? BUNDLES.eh! : await duckdb.selectBundle(BUNDLES);
   const worker = new Worker(bundle.mainWorker!);
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
-  await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+  const mainModule = WASM_GZ ? await gunzipWasm(bundle.mainModule) : bundle.mainModule;
+  await db.instantiate(mainModule, null);
   const conn = await db.connect();
   const exec: Exec = async (sql) => {
     const t = await conn.query(sql);

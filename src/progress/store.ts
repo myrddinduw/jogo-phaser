@@ -3,7 +3,19 @@ import { emptyProgress, type Progress } from './model';
 export const STORAGE_KEY = 'detetive.progress.v1';
 type KV = Pick<Storage, 'getItem' | 'setItem'>;
 
-export function loadLocal(storage: KV = localStorage): Progress {
+const memoria = new Map<string, string>();
+/** localStorage quando existe; senão (página em moldura sem armazenamento), memória da aba. */
+export function safeStorage(): KV {
+  try {
+    const s = window.localStorage;
+    s.getItem('x');
+    return s;
+  } catch {
+    return { getItem: (k) => memoria.get(k) ?? null, setItem: (k, v) => void memoria.set(k, v) };
+  }
+}
+
+export function loadLocal(storage: KV = safeStorage()): Progress {
   try {
     const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return emptyProgress();
@@ -14,6 +26,6 @@ export function loadLocal(storage: KV = localStorage): Progress {
   }
 }
 
-export function saveLocal(p: Progress, storage: KV = localStorage): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify(p));
+export function saveLocal(p: Progress, storage: KV = safeStorage()): void {
+  try { storage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch { /* sem espaço ou sem permissão */ }
 }

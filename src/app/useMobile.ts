@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
+import { safeStorage } from '../progress/store';
 
 export type Modo = 'auto' | 'leve' | 'completo';
 const KEY = 'detetive.modo';
 export const LARGURA_LEVE = 700;
 
 export function getModo(): Modo {
-  const v = localStorage.getItem(KEY);
+  const v = safeStorage().getItem(KEY);
   return v === 'leve' || v === 'completo' ? v : 'auto';
 }
 export function setModo(m: Modo): void {
-  localStorage.setItem(KEY, m);
+  try { safeStorage().setItem(KEY, m); } catch { /* ignora */ }
   window.dispatchEvent(new Event('detetive-modo'));
 }
 
