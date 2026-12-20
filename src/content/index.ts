@@ -1,0 +1,26 @@
+import { parseCase, parsePlacement, type Case, type PlacementItem } from './schema';
+
+const caseFiles = import.meta.glob('/content/d*/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const placementFiles = import.meta.glob('/content/nivelamento/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+
+let cache: Case[] | null = null;
+
+export function allCases(): Case[] {
+  if (!cache) {
+    cache = Object.entries(caseFiles)
+      .map(([file, text]) => parseCase(text, file))
+      .sort((a, b) => a.distrito - b.distrito || a.ordem - b.ordem);
+  }
+  return cache;
+}
+
+export const caseById = (id: string): Case | undefined => allCases().find((c) => c.id === id);
+export const casesOfDistrict = (n: number): Case[] => allCases().filter((c) => c.distrito === n);
+
+export function placementItems(distrito: number): PlacementItem[] {
+  for (const [file, text] of Object.entries(placementFiles)) {
+    const p = parsePlacement(text, file);
+    if (p.distrito === distrito) return p.itens;
+  }
+  return [];
+}
