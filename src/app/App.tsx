@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ProgressProvider, useProgress } from '../progress/useProgress';
-import { dueReviews, localDay } from '../progress/model';
+import { localDay, reviewQueue } from '../progress/model';
+import { allCases } from '../content/index';
 import { CaseScreen } from '../ui/CaseScreen';
 import { Home } from '../ui/Home';
 import { PlacementScreen } from '../ui/PlacementScreen';
@@ -23,7 +24,7 @@ function Shell() {
   const route = useRoute();
   const light = useLightMode();
   const { progress } = useProgress();
-  const due = dueReviews(progress, localDay(new Date())).length;
+  const due = reviewQueue(progress, localDay(new Date()), light, allCases()).fila.length;
   return (
     <div className={light ? 'app light' : 'app'}>
       <nav className="topbar">

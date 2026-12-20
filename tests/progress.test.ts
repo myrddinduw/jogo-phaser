@@ -87,3 +87,18 @@ describe('domínio e desbloqueio', () => {
     expect(isDistrictUnlocked(3, solve(['a', 'b', 'c', 'e', 'boss']), cases)).toBe(false);
   });
 });
+
+import { reviewQueue } from '../src/progress/model';
+
+describe('fila de revisão', () => {
+  const inv = mk('inv', 1, ['x']);
+  const log = { ...mk('log', 1, ['x']), tipo: 'logica' as const, opcoes: ['a', 'b'], resposta: 0 };
+  let p = recordResult(emptyProgress(), 'inv', { correct: true, hintsUsed: 1 }, d('2026-12-19'));
+  p = recordResult(p, 'log', { correct: true, hintsUsed: 1 }, d('2026-12-19'));
+  it('no computador, tudo que venceu', () => {
+    expect(reviewQueue(p, '2026-12-20', false, [inv, log])).toEqual({ fila: ['inv', 'log'], paraComputador: 0 });
+  });
+  it('no celular, só o que dá para fazer no celular; o resto fica esperando', () => {
+    expect(reviewQueue(p, '2026-12-20', true, [inv, log])).toEqual({ fila: ['log'], paraComputador: 1 });
+  });
+});

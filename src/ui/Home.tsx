@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { allCases, casesOfDistrict } from '../content/index';
 import { isMobileFriendly } from '../content/schema';
-import { dueReviews, isDistrictUnlocked, localDay, masteredConcepts, stars } from '../progress/model';
+import { isDistrictUnlocked, localDay, masteredConcepts, reviewQueue, stars } from '../progress/model';
 import { useProgress } from '../progress/useProgress';
 import { routeToHash } from '../app/router';
 import { DISTRICTS } from '../map/districts';
@@ -17,7 +17,7 @@ const TIPO_ICONE: Record<string, string> = {
 export function Home({ light }: { light: boolean }) {
   const { progress } = useProgress();
   const cases = allCases();
-  const due = dueReviews(progress, localDay(new Date()));
+  const due = reviewQueue(progress, localDay(new Date()), light, cases).fila;
   const pending = cases.filter((c) => !progress.records[c.id]?.solved && isDistrictUnlocked(c.distrito, progress, cases));
   const next = (light ? pending.find(isMobileFriendly) : undefined) ?? pending[0];
   const mastered = masteredConcepts(progress, cases);

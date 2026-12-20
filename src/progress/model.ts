@@ -1,4 +1,4 @@
-import type { Case } from '../content/schema';
+import { isMobileFriendly, type Case } from '../content/schema';
 
 export interface CaseRecord { caseId: string; solved: boolean; hintsUsed: number; wrongAttempts: number; solvedAt?: string; updatedAt: string }
 /** done=true é uma "lápide": a revisão acabou, mas fica registrada para a sincronização não ressuscitá-la. */
@@ -50,6 +50,15 @@ export function recordReview(p: Progress, caseId: string, correct: boolean, now:
 
 export const dueReviews = (p: Progress, today: string): string[] =>
   Object.values(p.reviews).filter((r) => !r.done && r.due <= today).sort((a, b) => a.due.localeCompare(b.due)).map((r) => r.caseId);
+
+/** Revisões de hoje. No celular, casos que exigem o editor ficam esperando o computador (sem contar como erro). */
+export function reviewQueue(p: Progress, today: string, light: boolean, cases: Case[]): { fila: string[]; paraComputador: number } {
+  const due = dueReviews(p, today);
+  if (!light) return { fila: due, paraComputador: 0 };
+  const byId = new Map(cases.map((c) => [c.id, c]));
+  const fila = due.filter((id) => { const c = byId.get(id); return !!c && isMobileFriendly(c); });
+  return { fila, paraComputador: due.length - fila.length };
+}
 
 export function stars(r?: CaseRecord): 0 | 1 | 2 | 3 {
   if (!r?.solved) return 0;
