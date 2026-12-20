@@ -1,12 +1,13 @@
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { generateAurora } from '../../src/data/aurora';
 import { auroraToSql } from '../../src/data/toSql';
 import { runSelect } from '../../src/engine/runner';
 import type { Exec, RunQuery } from '../../src/engine/types';
 
 const require = createRequire(import.meta.url);
-const DIST = resolve(__dirname, '../../node_modules/@duckdb/duckdb-wasm/dist') + '/';
+const DIST = resolve(dirname(fileURLToPath(import.meta.url)), '../../node_modules/@duckdb/duckdb-wasm/dist') + '/';
 
 export interface NodeRunner { run: RunQuery; exec: Exec }
 
