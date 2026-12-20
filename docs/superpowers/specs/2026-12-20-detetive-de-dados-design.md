@@ -1,11 +1,17 @@
 # Detetive de Dados — Design
 
-Data: 2026-12-20 · Status: aguardando aprovação
+Data: 2026-12-20 · Status: aprovado; emendado em 20/12 com o pacote `2026-12-20-detetive-aprofundamento.md`
 
 ## 1. Intenção e porquê
 
-A jogadora quer se tornar **cientista de dados pleno numa instituição financeira**. Ela já sabe um pouco
-de SQL e está começando em programação. O jogo é a ferramenta de estudo principal: ensina, do básico ao nível pleno,
+Quem joga quer se tornar **cientista de dados pleno numa instituição financeira**. Já tem SQL e Python (pandas,
+matplotlib) em nível intermediário e cursa Estatística (emenda 20/12). Sessões curtas e focadas.
+
+**Direção nova (20/12):** o jogo também prepara para as seleções de estágio em andamento (entrevistas de janeiro a
+março de 2027): teste de raciocínio cronometrado, estudo de caso, entrevista comportamental e técnica (SQL, Excel,
+Power BI, estatística). Por isso a **Trilha de Seleção** é o Projeto 2, antes do Distrito 2 (seção 10).
+
+Textos da tela falam com quem joga por **"você"**, sem flexão de gênero. O jogo é a ferramenta de estudo principal: ensina, do básico ao nível pleno,
 tudo o que essa vaga exige, com **muitos enigmas e treino de raciocínio lógico**, usando dados e problemas
 de banco reais (fraude, crédito, risco, cobrança, marketing, atendimento).
 
@@ -66,7 +72,7 @@ Cada distrito tem uma área do banco como cenário.
 
 | # | Distrito | Conteúdo | Área do banco |
 |---|---|---|---|
-| 1 | Agência Central | SELECT, WHERE, ORDER BY, LIMIT, operadores, NULL e lógica de três valores | Atendimento / cadastro |
+| 1 | Agência Central | SELECT, WHERE, ORDER BY, LIMIT, operadores, NULL e lógica de três valores, qualidade de dados | Atendimento / cadastro |
 | 2 | Tesouraria | Agregações, GROUP BY, HAVING, CASE | Marketing / produtos |
 | 3 | Câmara de Compensação | JOINs (todos os tipos), chaves, armadilha de linhas duplicadas | Transações / cartões |
 | 4 | Arquivo Morto | Datas, textos, qualidade de dados, deduplicação | Cobrança |
@@ -80,7 +86,14 @@ Cada distrito tem uma área do banco como cenário.
 | 12 | Central de Modelos | ML: regressão, classificação, validação, métricas, variáveis, desbalanceamento, explicabilidade | Crédito (score), fraude, churn |
 | 13 | Conselho | Projetos de portfólio, Git, boas práticas, noções de produção e regulação (LGPD, explicabilidade de crédito) | Todas |
 
-O conteúdo detalhado de cada distrito será escrito como projeto próprio, na ordem acima.
+O conteúdo detalhado de cada distrito será escrito como projeto próprio. Ordem de construção na seção 10;
+conceitos por distrito na seção "Roteiro aprofundado".
+
+**Ciclo de ensino de cada conceito (emenda 20/12, PRIMM):** cartão de conceito com exemplo resolvido → exemplo com
+lacuna para prever → casos (prever, rodar, investigar, modificar, criar) → reflexão curta depois do acerto →
+revisão espaçada **com variação** (outra base ou outra variante, nunca o mesmo item) em fila intercalada.
+Confiança ("Chute / Acho que sim / Tenho certeza") antes de entregar previsões e enigmas; cada tentativa vai para
+um registro de eventos exportável em CSV, que quem joga analisa nos Distritos 9 e 10.
 
 ### 5.2 Tipos de desafio
 Cada caso usa um tipo:
@@ -198,3 +211,51 @@ estrutura interna de pastas, e se o banco vai em Parquet ou script SQL.
 - Criar uma conta no Supabase e um projeto; me passar a URL do projeto e a chave anon (pública).
   O endereço do projeto precisa ser liberado na rede do ambiente de nuvem.
 - Criar conta no serviço de hospedagem escolhido e conectar o repositório.
+
+## Roteiro aprofundado (emenda 20/12)
+
+Cada distrito: 12 a 20 casos, todos os tipos de desafio, um caso-chefe, cada conceito em pelo menos 3 casos, cartões
+de conceito, nivelamento próprio e variantes para revisão. Ordem PRIMM dentro de cada conceito.
+
+1. **Agência Central** (atendimento e cadastro): `select-colunas`, `where-filtros`, `ordenacao-limite`, `null-logica`,
+   `operadores-logicos`, `qualidade-dados`. IN, BETWEEN, LIKE, desempate no ORDER BY, AND/OR com parênteses,
+   `IS NULL` × `= NULL`. Enigmas no formato de teste de seleção, com modo cronometrado. **Chefe: o cadastro fantasma.**
+2. **Tesouraria** (marketing e produtos): `agregacao`, `group-by`, `having`, `case-when`, `contagem-distinta`,
+   `media-de-medias`. Armadilhas: COUNT(*) × COUNT(col), WHERE × HAVING, média de médias, divisão inteira.
+   **Chefe: dois saques no mesmo dia em cidades diferentes.**
+3. **Câmara de Compensação** (transações e cartões): `inner-join`, `left-join`, `anti-join`, `cardinalidade`, `chaves`,
+   `self-join`. Armadilhas: JOIN que duplica soma, NOT IN com NULL, filtro no WHERE que transforma LEFT em INNER.
+   Chefe: conciliação de duas fontes que não batem.
+4. **Arquivo Morto** (cobrança): `datas`, `textos`, `deduplicacao`, `padronizacao`, `faixas-de-atraso`. Chefe: fila de cobrança priorizada.
+5. **Subsolo** (fraude): `subconsulta`, `cte`, `exists`, `consultas-encadeadas`, `regras-de-fraude`; enigma de taxa-base. Chefe: rede de contas laranja.
+6. **Torre de Risco** (crédito e risco): `row-number`, `rank`, `lag-lead`, `janela-movel`, `safra`, `rolagem`,
+   `over30-over90`, `percentis`; perda esperada PD × LGD × EAD (conceitual). Chefe: qual safra piorou e desde quando.
+7. **Sala de Máquinas** (engenharia de dados): `plano-de-execucao`, `indices`, `normalizacao`, `esquema-estrela`,
+   `granularidade`, noções de Spark. Chefe: redesenhar a tabela de transações para o painel diário.
+8. **Laboratório Python**: `tipos`, `condicoes`, `lacos`, `funcoes`, `listas-dicionarios`, `compreensoes`, `excecoes`,
+   `mutabilidade`. Chefe: motor de regras de aprovação em Python.
+9. **Mesa de Análise** (pandas e NumPy): `filtrar`, `groupby`, `merge-validate`, `pivot`, `datas-pandas`, `rolling-shift`,
+   `ausentes`, `vetorizacao`. Chefe: analisar o próprio registro de estudo exportado do jogo.
+10. **Observatório** (estatística): `distribuicoes`, `media-mediana`, `bayes-taxa-base`, `amostragem-vies`,
+    `teste-hipotese`, `intervalo-confianca`, `ab-test`, `simpson`, `sobrevivencia`. Chefe: o A/B da campanha de cartão que "deu certo".
+11. **Galeria** (visualização e comunicação): `escolha-do-grafico`, `eixos-e-escala`, `mensagem-em-uma-frase`, `painel`. Chefe: uma página para a diretoria.
+12. **Central de Modelos** (ML): `alvo-e-janelas`, `vazamento`, `out-of-time`, `logistica`, `arvores-boosting`, `auc-gini`,
+    `ks`, `psi`, `iv-woe`, `calibracao`, `corte-por-custo`, `desbalanceamento`, `explicabilidade`, `monitoramento`. Chefe: score de crédito com relatório de validação.
+13. **Conselho** (portfólio e regulação): `git`, `reprodutibilidade`, `lgpd-art-20`, `perda-esperada-4966`, `pld`,
+    `nocoes-de-llm`, `entrevista-tecnica`. Chefe: projeto de portfólio publicado no GitHub.
+
+A partir do Distrito 3, quando o Pyodide estiver integrado, cada distrito de SQL ganha 2 ou 3 casos espelho em pandas.
+O esquema do Banco Aurora só cresce; cada distrito declara as tabelas que usa.
+
+## 10. Ordem de construção (emenda 20/12)
+
+1. **Projeto 1**: base + Distrito 1, com as emendas do pacote de aprofundamento.
+2. **Projeto 2: Trilha de Seleção** (prédio "Centro de Seleção", aberto desde o início): Sala de Testes (raciocínio
+   cronometrado com geradores por semente e simulados de 10 e 20 min), Sala de Cases (8 cases em etapas, um por setor
+   das vagas) e Sala de Entrevista (histórias STAR, perguntas comportamentais com cronômetro, cartões técnicos de
+   SQL, Excel, Power BI, estatística e Python, modo inglês opcional).
+3. Distrito 2 (GROUP BY), Distrito 3 (JOINs) e um distrito curto de **Planilhas e Power BI** (prever o resultado de
+   fórmulas e medidas DAX em tabelas pequenas, com a equivalência em SQL).
+4. Depois, o resto do roteiro.
+
+Detalhes de cada projeto: `docs/superpowers/specs/2026-12-20-detetive-aprofundamento.md` (Prompts 12 e 13).

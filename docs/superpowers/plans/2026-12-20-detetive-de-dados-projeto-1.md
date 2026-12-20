@@ -8,7 +8,9 @@
 
 **Tech Stack:** React 19, Phaser 4.3, Vite 8, TypeScript, CodeMirror 6 + `@codemirror/lang-sql`, `@duckdb/duckdb-wasm` 1.33.1-dev57.0, `yaml`, `@supabase/supabase-js` 2, Vitest, Playwright (pré-instalado).
 
-**Spec:** `docs/superpowers/specs/2026-12-20-detetive-de-dados-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-20-detetive-de-dados-design.md` + emendas em `docs/superpowers/specs/2026-12-20-detetive-aprofundamento.md`
+
+**Depois deste projeto (emenda 20/12):** Projeto 2 = Trilha de Seleção (Prompt 13 do pacote), depois Distrito 2, Distrito 3 e Planilhas/Power BI.
 
 ## Global Constraints
 
@@ -74,6 +76,8 @@ netlify.toml
 
 ### Task 2: Gerador do Banco Aurora
 
+> **Emenda 20/12:** ver Task 2b (anomalias detectáveis só com WHERE).
+
 **Files:** Create `src/data/rng.ts`, `src/data/aurora.ts`, `src/data/toSql.ts`; Test `tests/aurora.test.ts`
 
 **Interfaces — Produces:** `mulberry32(seed:number): () => number`; `interface Table {name:string; columns:{name:string; type:'INTEGER'|'VARCHAR'|'DATE'|'DECIMAL(12,2)'|'BOOLEAN'}[]; rows:(string|number|boolean|null)[][]}`; `type AuroraDb = Table[]`; `generateAurora(seed:number): AuroraDb`; `auroraToSql(db): string` (CREATE TABLE + INSERT em lotes).
@@ -84,7 +88,19 @@ Plantado: 6 clientes duplicados (mesmo cpf, ids diferentes), 4 renda_mensal nega
 - [ ] Test: mesma semente → `auroraToSql` idêntico; sementes 1 e 2 → diferentes; contagens dentro das faixas; anomalias plantadas presentes (contadas em JS).
 - [ ] Implementar; passar; commit.
 
+### Task 2b: Emendas no gerador e no motor (Emenda 20/12, Prompt 1)
+
+**Files:** Modify `src/data/aurora.ts`, `src/engine/compare.ts`, `src/engine/types.ts`, `tests/node/duckNode.ts`, `src/engine/duckBrowser.ts`; Create `src/engine/lockdown.ts`, `src/engine/portability.ts`; Test `tests/aurora.test.ts`, `tests/compare.test.ts`, `tests/runner.test.ts`, `tests/portability.test.ts`, `tests/content.test.ts`
+
+- [ ] A. Anomalias: 5 segmentos fora do domínio ('Varejo', 'VAREJO', 'alta renda', 'Alta_Renda', 'privado'), 4 cidades sujas (' São Paulo', 'SAO PAULO', 'Curitiba ', 'rio de janeiro', UF certa), 3 UFs que não batem com a cidade, ≥3 poupanças negativas; em clientes diferentes dos já anômalos e nunca copiadas pelos duplicados; contagens exatas nas sementes 1 e 2.
+- [ ] B. Travar o DuckDB depois de carregar: `enable_external_access=false`, `autoinstall_known_extensions=false`, `autoload_known_extensions=false`, `lock_configuration=true`; `read_csv('https://…')` recusado com "Aqui não dá para ler arquivos ou endereços de fora do Banco Aurora."; `SET threads = 1` falha.
+- [ ] C. Resultado estável: Aurora com linhas em ordem física embaralhada dá o mesmo resultado para toda consulta oficial.
+- [ ] D. `Verdict` ganha `extras {total, amostra≤5}`, `faltando`, `colunaSuspeita`; nunca linhas do esperado.
+- [ ] E. `portabilityNotes(sql)`: QUALIFY, GROUP BY ALL, ILIKE, `::`, COLUMNS(, LIMIT; ignora strings e comentários.
+
 ### Task 3: Motor de consultas (guarda, execução, comparação)
+
+> **Emenda 20/12:** ver Task 2b (DuckDB travado, diagnóstico sem revelar o esperado, avisos de portabilidade).
 
 **Files:** Create `src/engine/types.ts`, `src/engine/guard.ts`, `src/engine/compare.ts`, `src/engine/runner.ts`, `tests/node/duckNode.ts`; Test `tests/guard.test.ts`, `tests/compare.test.ts`, `tests/runner.test.ts`
 
@@ -99,6 +115,8 @@ Plantado: 6 clientes duplicados (mesmo cpf, ids diferentes), 4 renda_mensal nega
 - [ ] Implementar; passar; commit.
 
 ### Task 4: Formato de caso + validação do conteúdo
+
+> **Emenda 20/12 (Prompt 2):** campos `area`, `dificuldade`, `minutos`, `reflexao`, `pedir_confianca`, `variantes`, `etapas`, `tempo_limite`, `por_que` nas opções; cartões de conceito em `content/conceitos/d1.yaml`; testes de cartões, variantes, resultado estável, nomes `_mini` e portabilidade. A tela de casos em etapas fica para o Projeto 2.
 
 **Files:** Create `src/content/schema.ts`, `src/content/index.ts`; Test `tests/schema.test.ts`, `tests/content.test.ts`
 
@@ -127,6 +145,8 @@ Defaults de `correcao`: ordem false, tolerancia 0.001, nomes_colunas false, anti
 
 ### Task 5: Modelo de progresso
 
+> **Emenda 20/12 (Prompt 3):** revisão com variante (`pickReviewVariant`), fila intercalada por conceito, registro de eventos (máx. 5.000) com `exportEventsCsv`, `calibration`.
+
 **Files:** Create `src/progress/model.ts`; Test `tests/progress.test.ts`
 
 **Interfaces — Produces:**
@@ -149,6 +169,8 @@ Regras: erro antes de acertar ou acerto com dica → cria revisão step 0, due =
 
 ### Task 6: Armazenamento local + sincronização
 
+> **Emenda 20/12 (Prompt 4):** `flowType: 'pkce'`; roteador ignora `?code=`; tabela `eventos` (só select/insert) sincronizada por união; revisão não regride passo em empate de data.
+
 **Files:** Create `src/progress/store.ts`, `src/progress/sync.ts`, `supabase/migrations/001_progresso.sql`, `src/progress/useProgress.ts`; Test `tests/sync.test.ts`
 
 **Interfaces — Produces:** `loadLocal(): Progress`, `saveLocal(p)` (chave `detetive.progress.v1`, JSON inválido → vazio); `mergeProgress(a,b): Progress` (por chave, `updatedAt` maior vence; união das chaves); `toRows(p, userId)` / `fromRows(rows)` com linhas `{user_id, item_id, data, updated_at}` (`item_id` = `rec:<id>`, `rev:<id>`, `placement`); `supabaseEnabled(): boolean`; `getSupabase()`; `pullAndMerge(local)`, `push(p)`; hook React `useProgress()` → `{progress, update(fn), syncStatus}`.
@@ -158,6 +180,8 @@ SQL: tabela `progresso(user_id uuid references auth.users, item_id text, data js
 - [ ] Implementar; passar; commit.
 
 ### Task 7: DuckDB no navegador + tela de investigação
+
+> **Emenda 20/12 (Prompt 5):** tempo máximo de 10 s com Cancelar (`cancelSent`), 500 linhas na tela com o total, diagnóstico do erro, notas de portabilidade, cartão de conceito antes do primeiro caso, reflexão após acerto, 5 linhas de exemplo por tabela, Ctrl/Cmd+Shift+Enter entrega.
 
 **Files:** Create `src/engine/duckBrowser.ts`, `src/ui/SqlEditor.tsx`, `src/ui/ResultTable.tsx`, `src/ui/SchemaPanel.tsx`, `src/ui/HintPanel.tsx`, `src/ui/CaseScreen.tsx`, `src/ui/InvestigationChallenge.tsx`, `src/ui/styles.css`
 
@@ -169,6 +193,8 @@ Comportamento: Executar (Ctrl/Cmd+Enter) mostra tabela ou erro do DuckDB traduzi
 
 ### Task 8: Desafios de escolha e peças
 
+> **Emenda 20/12 (Prompt 6):** confiança antes de confirmar; `por_que` das opções erradas; peças embaralhadas e "N peças no lugar certo"; linha corrigida no achar-erro leve; cronômetro reutilizável (`tempo_limite`).
+
 **Files:** Create `src/ui/ChoiceChallenge.tsx` (prever-saida e logica), `src/ui/PiecesChallenge.tsx`, `src/ui/BugLineChallenge.tsx` (achar-erro no modo leve)
 
 Mini-tabela de prever-saida exibida como tabela; peças tocáveis montam a consulta numa faixa e podem voltar; resposta conferida localmente (sem DuckDB). Mesma gravação de progresso que a Task 7.
@@ -177,6 +203,8 @@ Mini-tabela de prever-saida exibida como tabela; peças tocáveis montam a consu
 
 ### Task 9: Início, revisão e modo leve
 
+> **Emenda 20/12 (Prompt 7):** Sessão de hoje de 15–20 min (até 3 revisões intercaladas + 1 caso + 1 enigma) com resumo; painel de evolução e exportar CSV no Perfil; revisão leve só com variantes leves.
+
 **Files:** Create `src/ui/Home.tsx`, `src/ui/ReviewScreen.tsx`, `src/ui/ProfileScreen.tsx`, `src/app/useMobile.ts`
 
 Início: "Sessão de hoje" (revisões pendentes → próximo caso não resolvido), lista de casos do distrito com estrelas, mapa (Task 11, só no modo completo). Modo leve: largura < 700px ou alternado no perfil (`localStorage` `detetive.modo`); casos não leves aparecem como "📌 para o computador". Revisão: fila de `dueReviews`, abre o caso no modo de revisão e chama `recordReview`. Perfil: estado da sincronização, login por link mágico (se habilitado), alternar modo, apagar progresso local (com confirmação).
@@ -184,6 +212,8 @@ Início: "Sessão de hoje" (revisões pendentes → próximo caso não resolvido
 - [ ] Implementar; build; commit.
 
 ### Task 10: Nivelamento
+
+> **Emenda 20/12 (Prompt 8):** 10 itens (prever, achar a linha, lógica); domínio só com todos certos e sem "Chute"; formato por distrito.
 
 **Files:** Create `src/ui/PlacementScreen.tsx`, `content/nivelamento/d1.yaml`
 
@@ -194,6 +224,8 @@ Uma pergunta por vez; ao final, conceitos com todas as perguntas certas viram `p
 
 ### Task 11: Mapa da cidade (Phaser)
 
+> **Emenda 20/12 (Prompt 9):** cada distrito com área e chefe; chefe do D1 = "O cadastro fantasma"; saques no mesmo dia vão para o D2.
+
 **Files:** Create `src/map/CityScene.ts`, `src/map/CityMap.tsx`, `src/map/districts.ts`
 
 `districts.ts`: os 13 distritos do spec (número, nome, tema, posição x/y no mapa 960×540). `CityMap` importa Phaser com `import()` dinâmico; distritos trancados em cinza com cadeado; clicar/tocar num aberto rola para a lista de casos. Destrava pelo `isDistrictUnlocked`.
@@ -203,6 +235,8 @@ Uma pergunta por vez; ao final, conceitos com todas as perguntas certas viram `p
 
 ### Task 12: Conteúdo do Distrito 1
 
+> **Emenda 20/12 (Prompt 10):** os 15 casos são reescritos conforme o pacote (gerente Rita; chefe "O cadastro fantasma"; d1-05 e d1-10 com `tempo_limite: 90` e variantes no formato de teste de seleção).
+
 **Files:** Create `content/d1/01-…yaml` … `15-…yaml`
 
 Conceitos (cada um em ≥3 casos): `select-colunas`, `where-filtros`, `ordenacao-limite`, `null-logica`, `operadores-logicos`, `qualidade-dados`. Distribuição de tipos: 6 investigação, 2 prever-saida, 2 achar-erro, 2 dados-sujos, 2 logica, 1 montar-pecas; o 15º (investigação, `chefe: true`, `anti_decoreba: true`) junta todos os conceitos: o cliente com dois saques no mesmo dia em cidades diferentes. História contínua: a detetive recém-chegada à Agência Central do Banco Aurora.
@@ -210,6 +244,8 @@ Conceitos (cada um em ≥3 casos): `select-colunas`, `where-filtros`, `ordenacao
 - [ ] `npm test` (teste de conteúdo cobre tudo); commit.
 
 ### Task 13: Ponta a ponta, publicação e documentação
+
+> **Emenda 20/12 (Prompt 11):** e2e de cancelamento por tempo, read_csv recusado, diagnóstico sem linhas do esperado, reflexão salva, CSV exportado, rota com `?code=`; modo leve sem `.wasm`; CLAUDE.md com cartões e nivelamento.
 
 **Files:** Create `tests/e2e/smoke.cjs`, `netlify.toml`, `docs/SETUP-CONTAS.md`; Modify `scripts/screenshot.sh`, `scripts/screenshot.cjs`, `CLAUDE.md`, `.env.example`, `package.json`
 
