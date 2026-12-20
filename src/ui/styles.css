@@ -40,7 +40,7 @@ section.today, .district, .profile section { background: var(--panel); border: 1
 .case-head { margin-bottom: 12px; }
 .case-grid { display: grid; grid-template-columns: minmax(280px, 2fr) 3fr; gap: 16px; align-items: start; }
 .briefing, .play { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
-.story { white-space: pre-line; }
+.story, .verdict p { white-space: pre-line; }
 .question { background: var(--panel2); border-left: 4px solid var(--accent); padding: 10px 12px; border-radius: 6px; white-space: pre-line; }
 .tag { display: inline-block; font-size: 0.8em; padding: 2px 8px; margin: 2px 4px 2px 0; border-radius: 99px; background: var(--panel2); color: var(--muted); border: 1px solid var(--line); }
 .hint { background: #2b2a1d; border: 1px solid #5c5320; border-radius: 8px; padding: 8px 10px; }

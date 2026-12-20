@@ -1,26 +1,35 @@
-# Jogo Phaser
+# Detetive de Dados
 
-Jogo 2D para navegador (desktop e celular) com **Phaser 4 + Vite + TypeScript**.
-A dona do projeto trabalha em sessões na nuvem do Claude Code e continua pelo celular: responda em **português**.
+Jogo web para aprender SQL → Python → ciência de dados até o nível pleno, com casos de um banco fictício
+(Banco Aurora). Design: `docs/superpowers/specs/2026-12-20-detetive-de-dados-design.md`.
+A dona do projeto trabalha em sessões na nuvem e continua pelo celular: responda em **português**.
 
 ## Comandos
-- `npm run dev` — servidor de desenvolvimento (porta 5173, `--host`)
-- `npm test` — testes (Vitest) da lógica em `src/logic`
-- `npm run typecheck` — checagem de tipos
-- `npm run build` — typecheck + build de produção em `dist/`
-- `bash scripts/screenshot.sh` — builda, abre o jogo no Chromium headless e salva `screenshot.png` (verificação visual)
+- `npm run dev` — servidor de desenvolvimento (porta 5173)
+- `npm test` — testes (Vitest): lógica, motor SQL e **todo o conteúdo** (roda cada consulta oficial no DuckDB)
+- `npm run typecheck` · `npm run build`
+- `npm run e2e` — build + teste de ponta a ponta no Chromium (computador e celular)
+- `bash scripts/screenshot.sh [pasta]` — screenshots de computador e celular
 
 ## Estrutura
-- `src/main.ts` — configuração do `Phaser.Game` (escala FIT 960x540, física arcade)
-- `src/scenes/` — cenas do Phaser (uma classe por arquivo)
-- `src/logic/` — regras do jogo em TypeScript puro, **sem importar Phaser**, sempre com testes em `tests/`
-- `public/assets/` — imagens, sons e fontes (servidos na raiz)
-- `docs/` — design do jogo e planos
+- `src/app/` — roteador por hash (`#/caso/d1-03`), App, modo leve (`useMobile`)
+- `src/data/` — gerador do Banco Aurora (semente 1 = treino, 2 = conferência anti-decoreba)
+- `src/engine/` — guarda (só SELECT/WITH), execução (DuckDB-WASM, tudo vira texto) e comparação de resultados
+- `src/content/` — formato dos casos (`schema.ts`) e carregamento dos YAML
+- `src/progress/` — progresso, estrelas, revisão espaçada, domínio, sync com Supabase (opcional)
+- `src/ui/` — telas React; `src/map/` — mapa da cidade (Phaser, carregado sob demanda)
+- `content/d<N>/*.yaml` — casos; `content/nivelamento/*.yaml` — nivelamento
+- `tests/node/duckNode.ts` — DuckDB em Node para testes
+
+## Como criar um caso
+1. Copie um YAML parecido em `content/d<N>/` (tipos: investigacao, prever-saida, achar-erro, dados-sujos, logica, montar-pecas).
+2. Campos obrigatórios estão em `src/content/schema.ts`; sempre 3 dicas (direção → conceito → esqueleto).
+3. `npm test` confere a consulta oficial nas duas bases, a opção certa de "prever a saída", as peças e a consulta errada.
 
 ## Regras
-- Lógica nova vai em `src/logic` com teste antes (TDD); cenas só orquestram.
-- Todo controle precisa funcionar com **toque** (celular) além de teclado/mouse.
-- Antes de dizer que algo está pronto: `npm test && npm run build` e, se mexeu em visual, `bash scripts/screenshot.sh`.
-- Sessão na nuvem é efêmera: faça commit e push ao fim de cada etapa.
-- Variáveis públicas usam prefixo `VITE_` (ver `.env.example`). Nunca coloque segredos no código ou em `.env` commitado.
-- Use só assets originais ou com licença livre (registre a origem em `public/assets/CREDITS.md`).
+- Lógica nova com teste antes (TDD). Conteúdo novo sempre passa no `npm test`.
+- Tudo precisa funcionar com toque. O modo leve não pode carregar DuckDB, Phaser nem o editor (o e2e confere).
+- Antes de dizer que algo está pronto: `npm test && npm run build && npm run e2e`.
+- Sessão na nuvem é efêmera: commit e push ao fim de cada etapa.
+- Sem segredos no repositório. `VITE_SUPABASE_*` são públicas; a proteção é a RLS (`supabase/migrations/`).
+- Dados 100% sintéticos. Assets só originais ou com licença livre (`public/assets/CREDITS.md`).

@@ -53,3 +53,10 @@ describe('serializeRows', () => {
     expect(serializeRows([])).toBe('(nenhuma linha)');
   });
 });
+
+describe('textos dos casos', () => {
+  it('quebra de linha simples vira espaço; linha em branco separa parágrafos', () => {
+    const c = parseCase(base.replace('historia: h', 'historia: |\n  linha um\n  continua\n\n  novo parágrafo'), 'x.yaml');
+    expect(c.historia).toBe('linha um continua\n\nnovo parágrafo');
+  });
+});

@@ -1,18 +1,22 @@
-// Abre o jogo, clica no centro e salva um screenshot. Falha se houver erro no console.
+// Screenshots do jogo: computador (caso-chefe com resultado) e celular (início e montar peças).
 const { chromium } = require('playwright');
+const out = process.argv[2] || '.';
 (async () => {
-  const out = process.argv[2] || 'screenshot.png';
-  const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto('http://localhost:4173');
-  await page.waitForTimeout(1500);
-  await page.mouse.click(480, 270);
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: out });
-  await browser.close();
-  console.log(`screenshot salvo em ${out}`);
-  if (errors.length) { console.error('Erros no navegador:', errors); process.exit(1); }
-})();
+  const b = await chromium.launch();
+  const desk = await b.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
+  await desk.goto('http://localhost:4173/#/caso/d1-15');
+  await desk.waitForSelector('.cm-content');
+  await desk.click('.cm-content'); await desk.keyboard.press('Control+a');
+  await desk.keyboard.type("SELECT conta_id, data_transacao, cidade, valor\nFROM transacoes\nWHERE tipo = 'saque' AND valor > 1000");
+  await desk.click('text=Executar'); await desk.waitForSelector('.result', { timeout: 90000 });
+  await desk.screenshot({ path: `${out}/computador-caso.png` });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const phone = await ctx.newPage();
+  await phone.goto('http://localhost:4173/'); await phone.waitForSelector('.case-list');
+  await phone.screenshot({ path: `${out}/celular-inicio.png` });
+  await phone.goto('http://localhost:4173/#/caso/d1-13'); await phone.waitForSelector('.bank');
+  await phone.click('.bank .piece >> nth=0'); await phone.click('.bank .piece >> nth=0');
+  await phone.screenshot({ path: `${out}/celular-pecas.png` });
+  await b.close();
+  console.log('screenshots em', out);
+})().catch((e) => { console.error(e); process.exit(1); });

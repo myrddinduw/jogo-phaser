@@ -30,6 +30,11 @@ export function serializeRows(rows: (string | null)[][]): string {
 
 type Raw = Record<string, unknown>;
 
+/** Texto corrido: quebra simples vira espaço; linha em branco e itens "1)" ou "-" mantêm a quebra. */
+export function prose(text: string): string {
+  return text.trim().split(/\n\s*\n/).map((par) => par.replace(/\n(?!\s*(\d+\)|-\s|•))/g, ' ').replace(/[ \t]+/g, ' ')).join('\n\n');
+}
+
 export function parseCase(text: string, file: string): Case {
   const fail = (msg: string): never => { throw new Error(`${file}: ${msg}`); };
   let raw: Raw;
@@ -62,8 +67,8 @@ export function parseCase(text: string, file: string): Case {
   const c: Case = {
     id: str('id')!, distrito: num('distrito')!, ordem: num('ordem')!, titulo: str('titulo')!, tipo,
     conceitos: strList('conceitos')!, chefe: raw.chefe === true,
-    historia: str('historia')!, pergunta: str('pergunta')!, pistas: strList('pistas', false) ?? [],
-    dicas: dicas as [string, string, string], explicacao: str('explicacao')!, alternativa: str('alternativa', false),
+    historia: prose(str('historia')!), pergunta: prose(str('pergunta')!), pistas: strList('pistas', false) ?? [],
+    dicas: dicas as [string, string, string], explicacao: prose(str('explicacao')!), alternativa: str('alternativa', false),
     consultaOficial: str('consulta_oficial', false), permiteVazio: raw.permite_vazio === true,
     correcao: {
       ordem: corr.ordem === true,

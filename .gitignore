@@ -5,4 +5,5 @@ dist/
 .env
 .env.local
 .DS_Store
-screenshot.png
+*.png
+!public/**/*.png

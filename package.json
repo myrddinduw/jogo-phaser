@@ -1,5 +1,5 @@
 {
-  "name": "jogo-phaser",
+  "name": "detetive-de-dados",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e": "bash scripts/e2e.sh"
   },
   "dependencies": {
     "@codemirror/lang-sql": "^6.10.0",
