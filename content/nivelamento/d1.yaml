@@ -1,0 +1,110 @@
+distrito: 1
+itens:
+  - id: n1-01
+    conceitos: [select-colunas]
+    pergunta: Qual consulta mostra só o nome e o e-mail dos clientes?
+    opcoes:
+      - "SELECT * FROM clientes"
+      - "SELECT nome, email FROM clientes"
+      - "SELECT clientes FROM nome, email"
+      - "FROM clientes SELECT nome AND email"
+    resposta: 1
+  - id: n1-02
+    conceitos: [select-colunas]
+    pergunta: "Em SELECT renda_mensal * 12 AS renda_anual FROM clientes, o que o AS faz?"
+    opcoes:
+      - Filtra as linhas
+      - Dá um nome (apelido) para a coluna calculada
+      - Cria uma coluna nova na tabela
+      - Ordena o resultado
+    resposta: 1
+  - id: n1-03
+    conceitos: [where-filtros]
+    pergunta: Quais contas aparecem em "SELECT id FROM contas WHERE saldo > 1000"?
+    opcoes:
+      - Só as contas com saldo maior que 1000
+      - Todas, com o saldo maior que 1000 destacado
+      - As 1000 primeiras contas
+      - Contas com saldo de pelo menos 1000
+    resposta: 0
+  - id: n1-04
+    conceitos: [where-filtros]
+    pergunta: Como buscar clientes cujo nome começa com "Ana"?
+    opcoes:
+      - "WHERE nome = 'Ana%'"
+      - "WHERE nome LIKE 'Ana%'"
+      - "WHERE nome LIKE '%Ana'"
+      - "WHERE nome IN ('Ana')"
+    resposta: 1
+  - id: n1-05
+    conceitos: [ordenacao-limite]
+    pergunta: Como pegar as 5 contas com MAIOR saldo?
+    opcoes:
+      - "SELECT * FROM contas ORDER BY saldo LIMIT 5"
+      - "SELECT * FROM contas LIMIT 5 ORDER BY saldo DESC"
+      - "SELECT * FROM contas ORDER BY saldo DESC LIMIT 5"
+      - "SELECT TOP saldo 5 FROM contas"
+    resposta: 2
+  - id: n1-06
+    conceitos: [ordenacao-limite]
+    pergunta: "Em ORDER BY uf, cidade, o que acontece?"
+    opcoes:
+      - Ordena por cidade e ignora a uf
+      - Ordena por uf e, dentro da mesma uf, por cidade
+      - Dá erro, só pode uma coluna
+      - Ordena pela soma das duas colunas
+    resposta: 1
+  - id: n1-07
+    conceitos: [null-logica]
+    pergunta: Como encontrar clientes sem telefone cadastrado (telefone vazio = NULL)?
+    opcoes:
+      - "WHERE telefone = NULL"
+      - "WHERE telefone = ''"
+      - "WHERE telefone IS NULL"
+      - "WHERE NOT telefone"
+    resposta: 2
+  - id: n1-08
+    conceitos: [null-logica]
+    pergunta: "Se renda_mensal é NULL, qual é o resultado de renda_mensal > 1000?"
+    opcoes:
+      - "FALSE"
+      - "TRUE"
+      - "NULL (desconhecido), e a linha não passa no WHERE"
+      - "0"
+    resposta: 2
+  - id: n1-09
+    conceitos: [operadores-logicos]
+    pergunta: "WHERE uf = 'SP' OR uf = 'RJ' AND segmento = 'private' — o que o banco entende?"
+    opcoes:
+      - "(uf = 'SP' OR uf = 'RJ') AND segmento = 'private'"
+      - "uf = 'SP' OR (uf = 'RJ' AND segmento = 'private')"
+      - Dá erro por falta de parênteses
+      - Só clientes private de SP e RJ
+    resposta: 1
+  - id: n1-10
+    conceitos: [operadores-logicos]
+    pergunta: Qual filtro equivale a "saldo entre 100 e 500, incluindo os extremos"?
+    opcoes:
+      - "saldo > 100 AND saldo < 500"
+      - "saldo BETWEEN 100 AND 500"
+      - "saldo >= 100 OR saldo <= 500"
+      - "saldo IN (100, 500)"
+    resposta: 1
+  - id: n1-11
+    conceitos: [qualidade-dados]
+    pergunta: Você encontrou dois clientes com o mesmo CPF e ids diferentes. O que isso indica?
+    opcoes:
+      - Nada, é normal
+      - Provável cadastro duplicado, que precisa ser tratado antes de contar clientes
+      - Erro do banco de dados, que deve ser reiniciado
+      - Que o CPF não serve como identificador
+    resposta: 1
+  - id: n1-12
+    conceitos: [qualidade-dados]
+    pergunta: Uma renda mensal negativa no cadastro é…
+    opcoes:
+      - Normal para clientes endividados
+      - Um valor impossível que deve ser investigado ou excluído da análise
+      - Sinal de cliente private
+      - Um NULL disfarçado
+    resposta: 1
