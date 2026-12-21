@@ -226,3 +226,58 @@ describe('calibração da confiança', () => {
     ]);
   });
 });
+
+import { apagarHistoria, historiasAtivas, registrarCartaoTecnico, salvarHistoria, tecId, type Historia } from '../src/progress/model';
+
+describe('histórias STAR', () => {
+  const base = { id: 'h1', titulo: 'Painel de dados públicos', tema: 'projeto-dados-publicos', situacao: 'S', tarefa: 'T', acao: 'A', resultado: 'R', palavrasChave: ['sql', 'painel'] };
+  it('salvar grava com updatedAt e sem apagada', () => {
+    const p = salvarHistoria(emptyProgress(), base, new Date('2026-12-21T10:00:00Z'));
+    expect(p.historias.h1).toEqual({ ...base, updatedAt: '2026-12-21T10:00:00.000Z' });
+    expect(emptyProgress().historias).toEqual({});
+  });
+  it('editar troca o conteúdo e a data', () => {
+    let p = salvarHistoria(emptyProgress(), base, new Date('2026-12-21T10:00:00Z'));
+    p = salvarHistoria(p, { ...base, resultado: 'R2' }, new Date('2026-12-22T10:00:00Z'));
+    expect(p.historias.h1).toMatchObject({ resultado: 'R2', updatedAt: '2026-12-22T10:00:00.000Z' });
+  });
+  it('apagar marca apagada (não remove), limpa o texto e some das ativas', () => {
+    let p = salvarHistoria(emptyProgress(), base, new Date('2026-12-21T10:00:00Z'));
+    p = salvarHistoria(p, { ...base, id: 'h2', titulo: 'Hackathon' }, new Date('2026-12-21T11:00:00Z'));
+    p = apagarHistoria(p, 'h1', new Date('2026-12-22T10:00:00Z'));
+    expect(p.historias.h1).toMatchObject({ id: 'h1', apagada: true, updatedAt: '2026-12-22T10:00:00.000Z', situacao: '', resultado: '', palavrasChave: [] });
+    expect(historiasAtivas(p).map((h: Historia) => h.id)).toEqual(['h2']);
+  });
+  it('apagar o que não existe não muda nada; salvar uma apagada não a ressuscita', () => {
+    const p0 = emptyProgress();
+    expect(apagarHistoria(p0, 'x', new Date('2026-12-22T10:00:00Z'))).toBe(p0);
+    const p = apagarHistoria(salvarHistoria(p0, base, new Date('2026-12-21T10:00:00Z')), 'h1', new Date('2026-12-22T10:00:00Z'));
+    expect(salvarHistoria(p, base, new Date('2026-12-23T10:00:00Z'))).toBe(p);
+  });
+  it('ativas: mais recente primeiro', () => {
+    let p = salvarHistoria(emptyProgress(), base, new Date('2026-12-21T10:00:00Z'));
+    p = salvarHistoria(p, { ...base, id: 'h2' }, new Date('2026-12-22T10:00:00Z'));
+    expect(historiasAtivas(p).map((h) => h.id)).toEqual(['h2', 'h1']);
+  });
+});
+
+describe('cartões técnicos na revisão espaçada', () => {
+  it('id de revisão tem o prefixo tec:', () => {
+    expect(tecId('sql-where-having')).toBe('tec:sql-where-having');
+  });
+  it('primeira vez cria a revisão para amanhã (sabendo ou não)', () => {
+    for (const sabia of [true, false]) {
+      const p = registrarCartaoTecnico(emptyProgress(), 'sql-x', sabia, d('2026-12-20'));
+      expect(p.reviews['tec:sql-x']).toMatchObject({ caseId: 'tec:sql-x', step: 0, due: '2026-12-21' });
+      expect(p.records).toEqual({});
+    }
+  });
+  it('depois segue a revisão espaçada de sempre (acerto avança, erro volta)', () => {
+    let p = registrarCartaoTecnico(emptyProgress(), 'sql-x', true, d('2026-12-20'));
+    p = registrarCartaoTecnico(p, 'sql-x', true, d('2026-12-21'));
+    expect(p.reviews['tec:sql-x']).toMatchObject({ step: 1, due: '2026-12-24' });
+    p = registrarCartaoTecnico(p, 'sql-x', false, d('2026-12-24'));
+    expect(p.reviews['tec:sql-x']).toMatchObject({ step: 0, due: '2026-12-25' });
+    expect(dueReviews(p, '2026-12-25')).toEqual(['tec:sql-x']);
+  });
+});

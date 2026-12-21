@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { emptyProgress, eventId, mergeEvents, type CaseRecord, type Progress, type ProgressEvent, type ReviewItem } from './model';
+import { emptyProgress, eventId, mergeEvents, type CaseRecord, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
 
 export { eventId };
@@ -46,19 +46,36 @@ function newestReview(a: ReviewItem | undefined, b: ReviewItem | undefined): Rev
 }
 
 /**
+ * Histórias: vence a versão mais recente (apagar também é uma versão, com a data em que se apagou). No empate,
+ * apagada vence; entre duas edições do mesmo instante, a de maior texto serializado, para dar o mesmo resultado
+ * nos dois sentidos.
+ */
+export function mergeHistoria(a: Historia | undefined, b: Historia | undefined): Historia | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  if (a.updatedAt !== b.updatedAt) return b.updatedAt > a.updatedAt ? b : a;
+  if (!!a.apagada !== !!b.apagada) return b.apagada ? b : a;
+  return JSON.stringify(b) > JSON.stringify(a) ? b : a;
+}
+
+/**
  * Junta o progresso de dois aparelhos: registros de caso campo a campo (mergeRecord), revisões e nivelamento pelo
- * mais recente; eventos se somam (união). Nada se perde.
+ * mais recente; eventos se somam (união); histórias pela versão mais recente (mergeHistoria). Nada se perde.
  */
 export function mergeProgress(a: Progress, b: Progress): Progress {
   const records: Record<string, CaseRecord> = {};
   for (const k of new Set([...Object.keys(a.records), ...Object.keys(b.records)])) records[k] = mergeRecord(a.records[k], b.records[k])!;
   const reviews: Record<string, ReviewItem> = {};
   for (const k of new Set([...Object.keys(a.reviews), ...Object.keys(b.reviews)])) reviews[k] = newestReview(a.reviews[k], b.reviews[k])!;
+  const historias: Record<string, Historia> = {};
+  const ha = a.historias ?? {}, hb = b.historias ?? {};
+  for (const k of new Set([...Object.keys(ha), ...Object.keys(hb)])) historias[k] = mergeHistoria(ha[k], hb[k])!;
   return {
     records,
     reviews,
     placement: newest(a.placement ?? undefined, b.placement ?? undefined) ?? null,
     events: mergeEvents(a.events ?? [], b.events ?? []),
+    historias,
   };
 }
 
@@ -78,6 +95,7 @@ export function toRows(p: Progress, userId: string): ProgressRow[] {
   const rows: ProgressRow[] = [];
   for (const r of Object.values(p.records)) rows.push({ user_id: userId, item_id: `rec:${r.caseId}`, data: r, updated_at: r.updatedAt });
   for (const r of Object.values(p.reviews)) rows.push({ user_id: userId, item_id: `rev:${r.caseId}`, data: r, updated_at: r.updatedAt });
+  for (const h of Object.values(p.historias ?? {})) rows.push({ user_id: userId, item_id: `hist:${h.id}`, data: h, updated_at: h.updatedAt });
   if (p.placement) rows.push({ user_id: userId, item_id: 'placement', data: p.placement, updated_at: p.placement.updatedAt });
   return rows;
 }
@@ -87,6 +105,7 @@ export function fromRows(rows: Pick<ProgressRow, 'item_id' | 'data'>[]): Progres
   for (const row of rows) {
     if (row.item_id.startsWith('rec:')) p.records[row.item_id.slice(4)] = row.data as Progress['records'][string];
     else if (row.item_id.startsWith('rev:')) p.reviews[row.item_id.slice(4)] = row.data as Progress['reviews'][string];
+    else if (row.item_id.startsWith('hist:')) p.historias[row.item_id.slice(5)] = row.data as Historia;
     else if (row.item_id === 'placement') p.placement = row.data as Progress['placement'];
   }
   return p;

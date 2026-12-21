@@ -8,7 +8,7 @@ export interface CaseRecord { caseId: string; solved: boolean; hintsUsed: number
 export interface ReviewItem { caseId: string; step: number; due: string; done?: boolean; ultimaVariante?: number; updatedAt: string }
 
 export type Confianca = 0 | 1 | 2;
-export type ModoEvento = 'caso' | 'revisao' | 'nivelamento' | 'reflexao';
+export type ModoEvento = 'caso' | 'revisao' | 'nivelamento' | 'reflexao' | 'aptidao' | 'case' | 'entrevista';
 /**
  * Uma tentativa registrada. Quem joga analisa esse histórico nos Distritos 9 e 10.
  * modo 'reflexao' não é resposta: é a autoexplicação depois de um acerto, gravada como evento à parte (ver
@@ -23,14 +23,27 @@ export interface Progress {
   reviews: Record<string, ReviewItem>;
   placement: { concepts: string[]; updatedAt: string } | null;
   events: ProgressEvent[];
+  /** Banco de histórias STAR da Sala de Entrevista, por id. Apagar só marca `apagada` (ver apagarHistoria). */
+  historias: Record<string, Historia>;
 }
+
+/**
+ * História no formato STAR escrita por quem joga. `apagada` é lápide: a história fica registrada (sem o texto)
+ * para a sincronização não trazê-la de volta de um aparelho desatualizado.
+ */
+export interface Historia {
+  id: string; titulo: string; tema: string;
+  situacao: string; tarefa: string; acao: string; resultado: string;
+  palavrasChave: string[]; updatedAt: string; apagada?: boolean;
+}
+export type HistoriaNova = Omit<Historia, 'updatedAt' | 'apagada'>;
 
 export const INTERVALOS = [1, 3, 7, 14, 30];
 export const ACERTOS_PARA_DOMINAR = 3;
 
 export const MAX_EVENTS = 5000;
 
-export const emptyProgress = (): Progress => ({ records: {}, reviews: {}, placement: null, events: [] });
+export const emptyProgress = (): Progress => ({ records: {}, reviews: {}, placement: null, events: [], historias: {} });
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export const localDay = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -268,4 +281,43 @@ export function calibration(p: Progress): CalibrationRow[] {
     const acertos = es.filter((e) => e.correto).length;
     return { confianca, rotulo: ROTULOS_CONFIANCA[confianca], respostas: es.length, acertos, taxa: es.length ? acertos / es.length : null };
   });
+}
+
+/** Cria ou edita uma história. Uma história apagada não volta por aqui (o id fica encerrado). */
+export function salvarHistoria(p: Progress, h: HistoriaNova, now: Date): Progress {
+  if (p.historias[h.id]?.apagada) return p;
+  const nova: Historia = {
+    id: h.id, titulo: h.titulo, tema: h.tema, situacao: h.situacao, tarefa: h.tarefa, acao: h.acao, resultado: h.resultado,
+    palavrasChave: [...h.palavrasChave], updatedAt: now.toISOString(),
+  };
+  return { ...p, historias: { ...p.historias, [h.id]: nova } };
+}
+
+/** Apaga uma história: marca `apagada` e limpa o texto, mas mantém o registro (lápide para a sincronização). */
+export function apagarHistoria(p: Progress, id: string, now: Date): Progress {
+  const h = p.historias[id];
+  if (!h) return p;
+  const lapide: Historia = {
+    id, titulo: '', tema: h.tema, situacao: '', tarefa: '', acao: '', resultado: '', palavrasChave: [],
+    updatedAt: now.toISOString(), apagada: true,
+  };
+  return { ...p, historias: { ...p.historias, [id]: lapide } };
+}
+
+/** Histórias não apagadas, a mais recente primeiro. */
+export const historiasAtivas = (p: Progress): Historia[] =>
+  Object.values(p.historias ?? {}).filter((h) => !h.apagada).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+
+/** Id do item de revisão de um cartão técnico da Sala de Entrevista. */
+export const tecId = (cartaoId: string): string => `tec:${cartaoId}`;
+
+/**
+ * Autoavaliação de um cartão técnico ("eu sabia" ou não). Na primeira vez o cartão entra na revisão espaçada para
+ * amanhã; depois segue recordReview (acerto avança 3, 7, 14, 30 dias; erro volta para amanhã).
+ */
+export function registrarCartaoTecnico(p: Progress, cartaoId: string, sabia: boolean, now: Date): Progress {
+  const id = tecId(cartaoId);
+  if (p.reviews[id]) return recordReview(p, id, sabia, now);
+  const item: ReviewItem = { caseId: id, step: 0, due: addDays(localDay(now), INTERVALOS[0]), updatedAt: now.toISOString() };
+  return { ...p, reviews: { ...p.reviews, [id]: item } };
 }
