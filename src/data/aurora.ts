@@ -74,9 +74,11 @@ export function generateAurora(seed: number): AuroraDb {
       seg, date(2015, 2024), ag,
     ]);
   }
+  const dupSrc = new Set<number>();
   for (let k = 0; k < 6; k++) {
     let src: number;
     do src = int(1, 294); while (negRenda.has(src) || futuro.has(src));
+    dupSrc.add(src);
     const orig = clientes.rows[src - 1].slice();
     orig[0] = 295 + k;
     orig[10] = date(2023, 2024);
@@ -150,5 +152,50 @@ export function generateAurora(seed: number): AuroraDb {
   transacoes.rows.sort((a, b) => String(a[2]).localeCompare(String(b[2])) || Number(a[1]) - Number(b[1]));
   transacoes.rows.forEach((r, i) => (r[0] = i + 1));
 
+  plantarAnomaliasD1(seed, clientes, contas, new Set([...negRenda, ...futuro, ...dupSrc]));
   return [agencias, clientes, contas, cartoes, transacoes];
+}
+
+const SEGMENTOS_SUJOS = ['Varejo', 'VAREJO', 'alta renda', 'Alta_Renda', 'privado'];
+/** cidade suja → cidade limpa de origem e UF (a UF continua certa). */
+const CIDADES_SUJAS: [string, string, string][] = [[' São Paulo', 'São Paulo', 'SP'], ['SAO PAULO', 'São Paulo', 'SP'],
+  ['Curitiba ', 'Curitiba', 'PR'], ['rio de janeiro', 'Rio de Janeiro', 'RJ']];
+
+/**
+ * Anomalias que o Distrito 1 acha só com WHERE (emenda 20/12): segmento fora do domínio, cidade suja,
+ * UF que não bate com a cidade e poupança negativa. Cada uma num cliente diferente, fora dos já anômalos e
+ * dos copiados pelos duplicados. Usa um sorteio próprio para não mudar o resto da base. As transações já
+ * foram geradas com a cidade limpa.
+ */
+function plantarAnomaliasD1(seed: number, clientes: Table, contas: Table, ocupados: Set<number>): void {
+  const rnd = mulberry32(seed * 7919 + 17);
+  const int = (min: number, max: number) => min + Math.floor(rnd() * (max - min + 1));
+  const livre = (filtro: (row: Cell[]) => boolean = () => true): Cell[] => {
+    for (;;) {
+      const id = int(1, 294);
+      const row = clientes.rows[id - 1];
+      if (!ocupados.has(id) && filtro(row)) { ocupados.add(id); return row; }
+    }
+  };
+  for (const seg of SEGMENTOS_SUJOS) livre()[9] = seg;
+  for (const [suja, limpa, uf] of CIDADES_SUJAS) {
+    const row = livre((r) => r[3] === limpa);
+    row[3] = suja;
+    row[4] = uf;
+  }
+  const ufs = [...new Set(CIDADES.map(([, uf]) => uf))];
+  for (let k = 0; k < 3; k++) {
+    const row = livre();
+    const outras = ufs.filter((u) => u !== row[4]);
+    row[4] = outras[int(0, outras.length - 1)];
+  }
+  // Poupança não fica negativa: zera o sinal das sorteadas e planta exatamente 3.
+  const poupancas = contas.rows.filter((r) => r[2] === 'poupanca');
+  for (const r of poupancas) if (Number(r[3]) < 0) r[3] = -Number(r[3]);
+  const candidatas = poupancas.filter((r) => !ocupados.has(Number(r[1])) && Number(r[1]) <= 294);
+  for (let k = 0; k < 3; k++) {
+    const r = candidatas.splice(int(0, candidatas.length - 1), 1)[0];
+    ocupados.add(Number(r[1]));
+    r[3] = -(int(1000, 150000) / 100);
+  }
 }

@@ -2,7 +2,9 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateAurora } from '../../src/data/aurora';
+import { mulberry32 } from '../../src/data/rng';
 import { auroraToSql } from '../../src/data/toSql';
+import { LOCKDOWN_SQL } from '../../src/engine/lockdown';
 import { runSelect } from '../../src/engine/runner';
 import type { Exec, RunQuery } from '../../src/engine/types';
 
@@ -11,8 +13,11 @@ const DIST = resolve(dirname(fileURLToPath(import.meta.url)), '../../node_module
 
 export interface NodeRunner { run: RunQuery; exec: Exec }
 
-/** DuckDB (mesmo motor WASM do navegador) rodando em Node, com o Banco Aurora da semente dada. */
-export async function createNodeRunner(seed: number): Promise<NodeRunner> {
+/**
+ * DuckDB (mesmo motor WASM do navegador) rodando em Node, com o Banco Aurora da semente dada.
+ * `embaralhar`: mesmos dados, linhas inseridas noutra ordem física (pega ORDER BY com empate e LIMIT sem desempate).
+ */
+export async function createNodeRunner(seed: number, opts: { embaralhar?: number } = {}): Promise<NodeRunner> {
   const duckdb = require(DIST + 'duckdb-node-blocking.cjs');
   const bundles = {
     mvp: { mainModule: DIST + 'duckdb-mvp.wasm', mainWorker: DIST + 'duckdb-node-mvp.worker.cjs' },
@@ -28,6 +33,17 @@ export async function createNodeRunner(seed: number): Promise<NodeRunner> {
     for (let r = 0; r < t.numRows; r++) rows.push(columns.map((_, c) => t.getChildAt(c)?.get(r) ?? null));
     return { columns, rows };
   };
-  await exec(auroraToSql(generateAurora(seed)));
+  const aurora = generateAurora(seed);
+  if (opts.embaralhar !== undefined) {
+    const rnd = mulberry32(opts.embaralhar);
+    for (const t of aurora) {
+      for (let i = t.rows.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        [t.rows[i], t.rows[j]] = [t.rows[j], t.rows[i]];
+      }
+    }
+  }
+  await exec(auroraToSql(aurora));
+  await exec(LOCKDOWN_SQL);
   return { exec, run: (sql) => runSelect(exec, sql) };
 }

@@ -24,3 +24,19 @@ describe('runSelect (DuckDB)', () => {
     await expect(db.run('SELECT nome FROM WHERE')).rejects.toThrow(/Erro na consulta/);
   });
 });
+
+describe('segurança do DuckDB (emenda 20/12)', () => {
+  it('recusa ler arquivos ou endereços de fora, com mensagem educativa', async () => {
+    await expect(db.run("SELECT * FROM read_csv('https://example.com/x.csv')"))
+      .rejects.toThrow('Aqui não dá para ler arquivos ou endereços de fora do Banco Aurora.');
+    await expect(db.run("SELECT * FROM read_csv('/etc/passwd')"))
+      .rejects.toThrow('Aqui não dá para ler arquivos ou endereços de fora do Banco Aurora.');
+  });
+  it('a configuração fica travada', async () => {
+    await expect(db.exec('SET threads = 1')).rejects.toThrow(/locked/);
+    await expect(db.exec('SET enable_external_access = true')).rejects.toThrow(/locked/);
+  });
+  it('não carrega extensões', async () => {
+    await expect(db.exec('LOAD httpfs')).rejects.toThrow(/disabled/);
+  });
+});

@@ -5,6 +5,7 @@ import ehWasm from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import ehWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 import { generateAurora } from '../data/aurora';
 import { auroraToSql } from '../data/toSql';
+import { LOCKDOWN_SQL } from './lockdown';
 import { runSelect } from './runner';
 import type { Exec, RunQuery } from './types';
 
@@ -40,6 +41,7 @@ async function create(seed: 1 | 2): Promise<RunQuery> {
     return { columns, rows };
   };
   await exec(auroraToSql(generateAurora(seed)));
+  await exec(LOCKDOWN_SQL);
   // Uma consulta por vez: o runner usa uma tabela temporária compartilhada.
   let queue: Promise<unknown> = Promise.resolve();
   return (sql) => {

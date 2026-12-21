@@ -4,8 +4,17 @@ import { serializeRows, type Case } from '../src/content/schema';
 import { compareResults } from '../src/engine/compare';
 import { createNodeRunner, type NodeRunner } from './node/duckNode';
 
-let A: NodeRunner, B: NodeRunner;
-beforeAll(async () => { [A, B] = await Promise.all([createNodeRunner(1), createNodeRunner(2)]); });
+let A: NodeRunner, B: NodeRunner, Aembaralhada: NodeRunner;
+beforeAll(async () => {
+  [A, B, Aembaralhada] = await Promise.all([createNodeRunner(1), createNodeRunner(2), createNodeRunner(1, { embaralhar: 99 })]);
+});
+
+/** Mesmo resultado nas duas ordens físicas: mesma sequência se a ordem importa, mesmo conjunto se não. */
+async function resultadoEstavel(sql: string, ordem: boolean): Promise<boolean> {
+  const [x, y] = [(await A.run(sql)).rows.map((r) => JSON.stringify(r)), (await Aembaralhada.run(sql)).rows.map((r) => JSON.stringify(r))];
+  if (!ordem) { x.sort(); y.sort(); }
+  return JSON.stringify(x) === JSON.stringify(y);
+}
 
 const cases = allCases();
 const withQuery = cases.filter((c) => c.consultaOficial);
@@ -21,6 +30,15 @@ describe('conteúdo', () => {
       const r = await db.run(c.consultaOficial!);
       if (!c.permiteVazio) expect(r.rows.length, `${c.id} vazio`).toBeGreaterThan(0);
     }
+  });
+
+  it('a base embaralhada denuncia LIMIT sem desempate (o teste de estabilidade funciona)', async () => {
+    expect(await resultadoEstavel('SELECT nome FROM clientes ORDER BY uf LIMIT 5', true)).toBe(false);
+    expect(await resultadoEstavel('SELECT id FROM clientes ORDER BY uf, id LIMIT 5', true)).toBe(true);
+  });
+
+  it.each(withQuery.map((c) => [c.id, c] as [string, Case]))('%s: resultado estável com outra ordem física das linhas', async (_id, c) => {
+    expect(await resultadoEstavel(c.consultaOficial!, !!c.correcao.ordem)).toBe(true);
   });
 
   it.each(cases.filter((c) => c.tipo === 'achar-erro').map((c) => [c.id, c] as [string, Case]))('%s: a consulta errada dá resultado diferente', async (_id, c) => {
