@@ -1,0 +1,98 @@
+# Perguntas comportamentais da Sala de Entrevista (sorteadas, cronômetro de 2 min).
+# temas: ids de modelos em modelos-star.yaml, para sugerir uma história do banco. Formato em src/selecao/entrevista.ts.
+perguntas:
+  - id: conte-sobre-voce
+    pt: Conte um pouco sobre você.
+    en: Tell me about yourself.
+    temas: [projeto-dados-publicos, back-office, aprender-rapido]
+    dica: Em até 2 minutos, ligue passado, presente e futuro (o que você fez, o que faz agora, por que esta vaga). Fale de trabalho e estudo, não da vida inteira.
+
+  - id: por-que-dados
+    pt: Por que você quer trabalhar com dados?
+    en: Why do you want to work with data?
+    temas: [projeto-dados-publicos, back-office]
+    dica: Quem entrevista quer um motivo concreto, de preferência um momento em que um dado mudou uma decisão. Evite respostas genéricas como "dados são o futuro".
+
+  - id: conflito
+    pt: Conte sobre um conflito que você teve com alguém da equipe e como resolveu.
+    en: Tell me about a time you had a conflict with a teammate and how you handled it.
+    temas: [hackathon, erro-aprendizado]
+    dica: Mostre que você ouviu o outro lado, separou a pessoa do problema e chegou a um acordo. Não culpe ninguém.
+
+  - id: erro
+    pt: Fale de um erro que você cometeu e do que aprendeu com ele.
+    en: Tell me about a mistake you made and what you learned from it.
+    temas: [erro-aprendizado]
+    dica: Escolha um erro real e pequeno o bastante para contar. O peso está em como você assumiu, corrigiu e o que mudou depois.
+
+  - id: prazo-apertado
+    pt: Conte sobre uma vez em que você teve um prazo muito apertado.
+    en: Describe a time when you had to meet a tight deadline.
+    temas: [hackathon, back-office]
+    dica: Quem entrevista quer ver priorização. Diga o que você cortou, o que manteve e como avisou quem dependia de você.
+
+  - id: equipe
+    pt: Conte sobre um trabalho em equipe de que você se orgulha.
+    en: Tell me about a team project you are proud of.
+    temas: [hackathon, projeto-dados-publicos]
+    dica: Deixe claro qual foi a sua parte (use "eu" nas ações) e qual foi o resultado do grupo, com número.
+
+  - id: por-que-empresa
+    pt: Por que você quer trabalhar nesta empresa?
+    en: Why do you want to work for this company?
+    temas: [projeto-dados-publicos, back-office]
+    dica: Pesquise antes o negócio e a área da vaga. Ligue algo específico da empresa a algo que você já fez ou quer aprender.
+
+  - id: maior-conquista
+    pt: Qual foi a sua maior conquista até agora?
+    en: What is your greatest achievement so far?
+    temas: [projeto-dados-publicos, hackathon, aprender-rapido]
+    dica: Escolha algo que dependeu de você e tem resultado mensurável. Conte o tamanho do desafio antes do resultado.
+
+  - id: feedback-dificil
+    pt: Conte sobre um feedback difícil que você recebeu e o que fez com ele.
+    en: Tell me about a time you received difficult feedback and what you did with it.
+    temas: [erro-aprendizado, back-office]
+    dica: Mostre abertura. Diga o que você mudou na prática depois do feedback e como percebeu a melhora.
+
+  - id: aprender-rapido
+    pt: Conte sobre uma vez em que você precisou aprender algo novo rapidamente.
+    en: Tell me about a time you had to learn something new quickly.
+    temas: [aprender-rapido, projeto-dados-publicos]
+    dica: Quem entrevista quer saber como você aprende. Descreva o método (documentação, projeto pequeno, pedir ajuda) e como conferiu que aprendeu.
+
+  - id: melhoria-processo
+    pt: Fale de uma vez em que você melhorou um processo ou uma rotina.
+    en: Tell me about a time you improved a process or a routine.
+    temas: [back-office]
+    dica: Compare antes e depois com números (tempo, erros, retrabalho). Diga como você convenceu as pessoas a usar o jeito novo.
+
+  - id: explicar-tecnico
+    pt: Conte sobre uma vez em que você explicou um resultado técnico para alguém de fora da área.
+    en: Tell me about a time you explained a technical result to a non-technical audience.
+    temas: [projeto-dados-publicos, hackathon]
+    dica: Mostre que você começou pela conclusão e usou uma comparação simples. Diga o que a pessoa fez com a explicação.
+
+  - id: dados-incompletos
+    pt: Conte sobre uma vez em que você teve que decidir com dados incompletos ou de má qualidade.
+    en: Describe a situation where you had to make a decision with incomplete or messy data.
+    temas: [projeto-dados-publicos, erro-aprendizado]
+    dica: Diga como você mediu o problema nos dados, que hipótese assumiu e como deixou o risco claro para quem ia decidir.
+
+  - id: pressao-varias-tarefas
+    pt: Como você organiza várias tarefas ao mesmo tempo?
+    en: How do you manage several tasks at the same time?
+    temas: [back-office, hackathon]
+    dica: Responda com um exemplo real, não só com uma lista de ferramentas. Mostre um critério de prioridade e como você avisou sobre atrasos.
+
+  - id: pontos-fortes-fracos
+    pt: Qual é um ponto forte e um ponto a desenvolver seu?
+    en: What is one of your strengths and one area you are working to improve?
+    temas: [aprender-rapido, erro-aprendizado]
+    dica: Dê um exemplo para cada um. O ponto a desenvolver precisa ser real e vir com o que você já está fazendo para melhorar.
+
+  - id: onde-se-ve
+    pt: Onde você se vê daqui a alguns anos?
+    en: Where do you see yourself in a few years?
+    temas: [aprender-rapido, projeto-dados-publicos]
+    dica: Mostre direção sem prometer cargo. Ligue o que você quer aprender ao que a vaga oferece.

@@ -1,0 +1,734 @@
+# Cartões técnicos de entrevista de estágio (revisão espaçada como tec:<id>). Formato em src/selecao/entrevista.ts.
+# conferido: true só quando tests/entrevista.test.ts roda o exemplo no DuckDB e confere o `resultado`.
+# Excel e DAX: conferido false (a rede da nuvem não alcança a documentação da Microsoft; confira pelo link da fonte).
+cartoes:
+  # ---------------------------------------------------------------- SQL
+  - id: sql-where-having
+    area: sql
+    pergunta:
+      pt: Qual é a diferença entre WHERE e HAVING?
+      en: What is the difference between WHERE and HAVING?
+    resposta:
+      pt: WHERE filtra linhas antes do agrupamento, então não pode usar funções de agregação. HAVING filtra grupos depois do GROUP BY e pode usar SUM, COUNT e outras agregações.
+      en: WHERE filters rows before grouping, so it cannot use aggregate functions. HAVING filters groups after GROUP BY and can use SUM, COUNT and other aggregates.
+    exemplo: |
+      WITH vendas(loja, valor) AS (VALUES ('A', 10), ('A', 50), ('B', 20), ('B', 5), ('C', 70))
+      SELECT loja, SUM(valor) AS total
+      FROM vendas
+      WHERE valor >= 10
+      GROUP BY loja
+      HAVING SUM(valor) > 30
+      ORDER BY loja
+    resultado: "A, 60 | C, 70"
+    armadilha: Colocar SUM(valor) > 30 no WHERE dá erro; e filtrar no HAVING o que podia ir no WHERE deixa a consulta mais lenta.
+    fonte:
+      nome: "PostgreSQL: Aggregate Functions (tutorial, WHERE × HAVING)"
+      url: https://www.postgresql.org/docs/current/tutorial-agg.html
+    conferido: true
+
+  - id: sql-tipos-join
+    area: sql
+    pergunta:
+      pt: Quais são os tipos de JOIN e quando usar o LEFT JOIN?
+      en: What are the types of JOIN and when do you use a LEFT JOIN?
+    resposta:
+      pt: INNER JOIN fica só com as linhas que têm par nas duas tabelas. LEFT JOIN mantém todas as linhas da tabela da esquerda e completa com NULL quando não há par; RIGHT JOIN é o espelho, e FULL JOIN mantém tudo dos dois lados. Use LEFT JOIN quando quem não tem par também precisa aparecer, como clientes sem pedidos.
+      en: INNER JOIN keeps only rows that have a match in both tables. LEFT JOIN keeps every row from the left table and fills with NULL when there is no match; RIGHT JOIN is the mirror image, and FULL JOIN keeps everything from both sides. Use LEFT JOIN when rows without a match must still show up, such as customers with no orders.
+    exemplo: |
+      WITH clientes(id, nome) AS (VALUES (1, 'Ana'), (2, 'Bia'), (3, 'Caio')),
+      pedidos(cliente_id, valor) AS (VALUES (1, 100), (1, 50), (2, 30))
+      SELECT c.nome, COUNT(p.valor) AS pedidos
+      FROM clientes c
+      LEFT JOIN pedidos p ON p.cliente_id = c.id
+      GROUP BY c.nome
+      ORDER BY c.nome
+    resultado: "Ana, 2 | Bia, 1 | Caio, 0"
+    armadilha: Com INNER JOIN, Caio (sem pedidos) sumiria do resultado sem nenhum aviso.
+    fonte:
+      nome: "DuckDB: FROM e JOIN"
+      url: https://duckdb.org/docs/stable/sql/query_syntax/from
+    conferido: true
+
+  - id: sql-left-join-where
+    area: sql
+    pergunta:
+      pt: Por que um filtro no WHERE pode transformar um LEFT JOIN em INNER JOIN?
+      en: Why can a filter in the WHERE clause turn a LEFT JOIN into an INNER JOIN?
+    resposta:
+      pt: Nas linhas sem par, as colunas da tabela da direita vêm como NULL. Uma condição no WHERE sobre essas colunas descarta essas linhas, porque NULL não passa no teste. Para manter todos da esquerda, coloque a condição no ON.
+      en: In rows without a match, the right table's columns come back as NULL. A WHERE condition on those columns drops those rows, because NULL does not pass the test. To keep every row from the left table, put the condition in the ON clause.
+    exemplo: |
+      WITH clientes(id, nome) AS (VALUES (1, 'Ana'), (2, 'Bia')),
+      pedidos(cliente_id, status) AS (VALUES (1, 'pago'), (2, 'cancelado'))
+      SELECT
+        (SELECT COUNT(*) FROM clientes c LEFT JOIN pedidos p ON p.cliente_id = c.id AND p.status = 'pago') AS filtro_no_on,
+        (SELECT COUNT(*) FROM clientes c LEFT JOIN pedidos p ON p.cliente_id = c.id WHERE p.status = 'pago') AS filtro_no_where
+    resultado: "2, 1"
+    armadilha: O resultado parece certo, só com menos linhas; ninguém percebe que clientes sumiram.
+    fonte:
+      nome: "PostgreSQL: Table Expressions (joined tables)"
+      url: https://www.postgresql.org/docs/current/queries-table-expressions.html
+    conferido: true
+
+  - id: sql-count
+    area: sql
+    pergunta:
+      pt: Qual é a diferença entre COUNT(*), COUNT(coluna) e COUNT(DISTINCT coluna)?
+      en: What is the difference between COUNT(*), COUNT(column) and COUNT(DISTINCT column)?
+    resposta:
+      pt: COUNT(*) conta linhas, com ou sem NULL. COUNT(coluna) conta só as linhas em que a coluna não é NULL. COUNT(DISTINCT coluna) conta os valores diferentes, também sem NULL.
+      en: COUNT(*) counts rows, NULL or not. COUNT(column) counts only rows where the column is not NULL. COUNT(DISTINCT column) counts distinct values, also ignoring NULL.
+    exemplo: |
+      WITH t(x) AS (VALUES (1), (NULL), (1))
+      SELECT COUNT(*) AS linhas, COUNT(x) AS preenchidos, COUNT(DISTINCT x) AS distintos
+      FROM t
+    resultado: "3, 2, 1"
+    armadilha: Usar COUNT(coluna) achando que conta linhas, ou COUNT(*) achando que ignora os vazios.
+    fonte:
+      nome: "DuckDB: Aggregate Functions"
+      url: https://duckdb.org/docs/stable/sql/functions/aggregates
+    conferido: true
+
+  - id: sql-null
+    area: sql
+    pergunta:
+      pt: Por que WHERE coluna = NULL não encontra nada?
+      en: Why does WHERE column = NULL return nothing?
+    resposta:
+      pt: NULL significa valor desconhecido, então qualquer comparação com NULL dá desconhecido, e não verdadeiro. O WHERE só fica com linhas em que a condição é verdadeira. Para testar ausência de valor, use IS NULL ou IS NOT NULL.
+      en: NULL means an unknown value, so any comparison with NULL yields unknown, not true. WHERE keeps only rows where the condition is true. To test for a missing value, use IS NULL or IS NOT NULL.
+    exemplo: |
+      WITH t(id, telefone) AS (VALUES (1, '1111'), (2, NULL))
+      SELECT
+        (SELECT COUNT(*) FROM t WHERE telefone = NULL) AS com_igual,
+        (SELECT COUNT(*) FROM t WHERE telefone IS NULL) AS com_is_null
+    resultado: "0, 1"
+    armadilha: "WHERE telefone <> '1111' também não traz a linha com NULL."
+    fonte:
+      nome: "PostgreSQL: Comparison Functions and Operators (IS NULL)"
+      url: https://www.postgresql.org/docs/current/functions-comparison.html
+    conferido: true
+
+  - id: sql-coalesce
+    area: sql
+    pergunta:
+      pt: Como SUM e AVG tratam NULL, e para que serve COALESCE?
+      en: How do SUM and AVG handle NULL, and what is COALESCE for?
+    resposta:
+      pt: SUM e AVG ignoram NULL, então a média é calculada só sobre os valores preenchidos. COALESCE devolve o primeiro argumento que não é NULL. Use COALESCE(coluna, 0) quando o vazio de fato significa zero.
+      en: SUM and AVG ignore NULL, so the average is computed only over non-missing values. COALESCE returns its first non-NULL argument. Use COALESCE(column, 0) when a missing value really means zero.
+    exemplo: |
+      WITH t(nome, bonus) AS (VALUES ('Ana', 100), ('Bia', NULL))
+      SELECT SUM(bonus) AS soma, AVG(bonus) AS media, AVG(COALESCE(bonus, 0)) AS media_com_zero
+      FROM t
+    resultado: "100, 100.0, 50.0"
+    armadilha: Trocar NULL por zero sem pensar muda a média; às vezes o vazio quer dizer "não se aplica", e não zero.
+    fonte:
+      nome: "PostgreSQL: Conditional Expressions (COALESCE)"
+      url: https://www.postgresql.org/docs/current/functions-conditional.html
+    conferido: true
+
+  - id: sql-distinct
+    area: sql
+    pergunta:
+      pt: O que o DISTINCT faz quando há mais de uma coluna no SELECT?
+      en: What does DISTINCT do when there is more than one column in the SELECT?
+    resposta:
+      pt: DISTINCT remove linhas repetidas considerando todas as colunas do SELECT juntas. Duas linhas só são iguais se forem iguais em todas as colunas. Ele não escolhe uma linha por valor de uma coluna só.
+      en: DISTINCT removes duplicate rows considering all SELECT columns together. Two rows are duplicates only if they match in every column. It does not pick one row per value of a single column.
+    exemplo: |
+      WITH t(uf, cidade) AS (VALUES ('SP', 'Santos'), ('SP', 'Santos'), ('SP', 'Campinas'), ('RJ', 'Niterói'))
+      SELECT DISTINCT uf, cidade
+      FROM t
+      ORDER BY uf, cidade
+    resultado: "RJ, Niterói | SP, Campinas | SP, Santos"
+    armadilha: Usar DISTINCT para esconder linhas duplicadas por um JOIN errado, em vez de corrigir o JOIN.
+    fonte:
+      nome: "DuckDB: SELECT (DISTINCT)"
+      url: https://duckdb.org/docs/stable/sql/query_syntax/select
+    conferido: true
+
+  - id: sql-order-limit
+    area: sql
+    pergunta:
+      pt: Como pegar os N maiores valores com ORDER BY e LIMIT sem errar?
+      en: How do you get the top N values with ORDER BY and LIMIT correctly?
+    resposta:
+      pt: O LIMIT corta o resultado depois do ORDER BY, então ordene de forma decrescente pelo critério e depois limite. Se houver empate, a ordem entre os empatados não é garantida; acrescente uma segunda coluna de desempate. LIMIT não é padrão em todo banco; no SQL Server se usa TOP.
+      en: LIMIT cuts the result after ORDER BY, so sort descending by the criterion and then limit. With ties, the order among tied rows is not guaranteed; add a second tie-breaker column. LIMIT is not standard in every database; SQL Server uses TOP.
+    exemplo: |
+      WITH t(nome, nota) AS (VALUES ('Ana', 9), ('Bia', 8), ('Caio', 9), ('Davi', 7))
+      SELECT nome, nota
+      FROM t
+      ORDER BY nota DESC, nome
+      LIMIT 2
+    resultado: "Ana, 9 | Caio, 9"
+    armadilha: Sem o desempate, o mesmo LIMIT pode devolver linhas diferentes a cada execução.
+    fonte:
+      nome: "PostgreSQL: LIMIT and OFFSET"
+      url: https://www.postgresql.org/docs/current/queries-limit.html
+    conferido: true
+
+  - id: sql-group-by
+    area: sql
+    pergunta:
+      pt: Que colunas podem aparecer no SELECT de uma consulta com GROUP BY?
+      en: Which columns can appear in the SELECT of a query with GROUP BY?
+    resposta:
+      pt: Só as colunas que estão no GROUP BY ou as que estão dentro de uma função de agregação. Cada linha do resultado é um grupo, então uma coluna solta teria vários valores para escolher. Por isso o banco dá erro.
+      en: Only columns listed in GROUP BY or wrapped in an aggregate function. Each result row is one group, so a bare column would have several values to choose from. That is why the database raises an error.
+    exemplo: |
+      WITH t(uf, valor) AS (VALUES ('SP', 10), ('SP', 20), ('RJ', 5))
+      SELECT uf, COUNT(*) AS n, SUM(valor) AS total
+      FROM t
+      GROUP BY uf
+      ORDER BY uf
+    resultado: "RJ, 1, 5 | SP, 2, 30"
+    armadilha: Esquecer uma coluna do SELECT no GROUP BY, ou agrupar por uma coluna a mais e quebrar os grupos sem perceber.
+    fonte:
+      nome: "DuckDB: GROUP BY"
+      url: https://duckdb.org/docs/stable/sql/query_syntax/groupby
+    conferido: true
+
+  - id: sql-union
+    area: sql
+    pergunta:
+      pt: Qual é a diferença entre UNION e UNION ALL?
+      en: What is the difference between UNION and UNION ALL?
+    resposta:
+      pt: As duas empilham os resultados de duas consultas com as mesmas colunas. UNION remove as linhas repetidas, e UNION ALL mantém todas. UNION ALL é mais rápido, porque não precisa procurar duplicatas.
+      en: Both stack the results of two queries with the same columns. UNION removes duplicate rows, while UNION ALL keeps them all. UNION ALL is faster because it does not have to look for duplicates.
+    exemplo: |
+      WITH a(x) AS (VALUES (1), (2)), b(x) AS (VALUES (2), (3))
+      SELECT
+        (SELECT COUNT(*) FROM (SELECT x FROM a UNION SELECT x FROM b) u) AS com_union,
+        (SELECT COUNT(*) FROM (SELECT x FROM a UNION ALL SELECT x FROM b) u) AS com_union_all
+    resultado: "3, 4"
+    armadilha: Usar UNION para somar vendas de dois meses e perder vendas de mesmo valor que eram legítimas.
+    fonte:
+      nome: "PostgreSQL: Combining Queries (UNION)"
+      url: https://www.postgresql.org/docs/current/queries-union.html
+    conferido: true
+
+  - id: sql-case-when
+    area: sql
+    pergunta:
+      pt: Como contar só as linhas que atendem a uma condição, sem filtrar as outras?
+      en: How do you count only rows that meet a condition without filtering out the others?
+    resposta:
+      pt: Use CASE WHEN dentro de uma agregação, como SUM(CASE WHEN condição THEN 1 ELSE 0 END). Assim, na mesma consulta, você tem o total e a parte que atende à condição. É o jeito portável de fazer contagem condicional.
+      en: Put a CASE WHEN inside an aggregate, such as SUM(CASE WHEN condition THEN 1 ELSE 0 END). This way the same query gives you both the total and the part that meets the condition. It is the portable way to do conditional counts.
+    exemplo: |
+      WITH t(status) AS (VALUES ('pago'), ('pago'), ('atrasado'))
+      SELECT SUM(CASE WHEN status = 'atrasado' THEN 1 ELSE 0 END) AS atrasados, COUNT(*) AS total
+      FROM t
+    resultado: "1, 3"
+    armadilha: Filtrar com WHERE status = 'atrasado' e perder o total para calcular a porcentagem.
+    fonte:
+      nome: "PostgreSQL: Conditional Expressions (CASE)"
+      url: https://www.postgresql.org/docs/current/functions-conditional.html
+    conferido: true
+
+  - id: sql-cte
+    area: sql
+    pergunta:
+      pt: Para que serve o WITH (CTE) numa consulta?
+      en: What is a WITH clause (CTE) for in a query?
+    resposta:
+      pt: O WITH dá nome a uma subconsulta, que depois é usada como se fosse uma tabela na consulta principal. Ele deixa consultas longas legíveis, em etapas, e evita repetir a mesma subconsulta. O resultado é o mesmo de escrever a subconsulta dentro do FROM.
+      en: WITH gives a name to a subquery, which the main query then uses as if it were a table. It makes long queries readable, in steps, and avoids repeating the same subquery. The result is the same as writing the subquery inside FROM.
+    exemplo: |
+      WITH vendas(loja, valor) AS (VALUES ('A', 10), ('A', 50), ('B', 20)),
+      por_loja AS (SELECT loja, SUM(valor) AS total FROM vendas GROUP BY loja)
+      SELECT loja, total
+      FROM por_loja
+      WHERE total > (SELECT AVG(total) FROM por_loja)
+    resultado: "A, 60"
+    armadilha: Achar que a CTE fica guardada no banco; ela só existe durante aquela consulta.
+    fonte:
+      nome: "PostgreSQL: WITH Queries (Common Table Expressions)"
+      url: https://www.postgresql.org/docs/current/queries-with.html
+    conferido: true
+
+  # ---------------------------------------------------------------- Excel
+  - id: excel-procv-procx-indice
+    area: excel
+    pergunta:
+      pt: Qual é a diferença entre PROCV, PROCX e ÍNDICE+CORRESP?
+      en: What is the difference between VLOOKUP, XLOOKUP and INDEX+MATCH?
+    resposta:
+      pt: PROCV procura na primeira coluna do intervalo e devolve uma coluna à direita, indicada por número, e por padrão faz correspondência aproximada. PROCX procura em qualquer coluna, devolve de qualquer lado, faz correspondência exata por padrão e aceita um valor para quando não encontra. ÍNDICE+CORRESP faz o mesmo que o PROCX e funciona em versões antigas do Excel.
+      en: VLOOKUP searches the first column of a range and returns a column to its right, given by number, and uses approximate match by default. XLOOKUP searches any column, returns from either side, uses exact match by default and accepts a value for when nothing is found. INDEX+MATCH does the same as XLOOKUP and works in older Excel versions.
+    exemplo: |
+      =PROCV(A2; Clientes!A:D; 3; FALSO)
+      =PROCX(A2; Clientes!A:A; Clientes!C:C; "não achou")
+      =ÍNDICE(Clientes!C:C; CORRESP(A2; Clientes!A:A; 0))
+    armadilha: Esquecer o FALSO no PROCV faz correspondência aproximada e devolve um valor errado sem erro nenhum.
+    fonte:
+      nome: "Microsoft Support: função PROCX (XLOOKUP)"
+      url: https://support.microsoft.com/en-us/office/xlookup-function-b7fd680e-6d10-43e6-84f9-88eae8bf5929
+    conferido: false
+
+  - id: excel-somases
+    area: excel
+    pergunta:
+      pt: Como somar valores com mais de uma condição no Excel?
+      en: How do you sum values with more than one condition in Excel?
+    resposta:
+      pt: Use SOMASES, que recebe primeiro o intervalo a somar e depois pares de intervalo e critério. Todas as condições precisam ser verdadeiras para a linha entrar na soma. Para contar em vez de somar, use CONT.SES com os mesmos pares.
+      en: Use SUMIFS, which takes the range to sum first and then pairs of range and criterion. All conditions must be true for a row to be included. To count instead of sum, use COUNTIFS with the same pairs.
+    exemplo: |
+      =SOMASES(Vendas!D:D; Vendas!B:B; "SP"; Vendas!C:C; ">=1000")
+    armadilha: SOMASE (uma condição) tem o intervalo da soma no fim; SOMASES tem no começo, e trocar a ordem dá resultado errado.
+    fonte:
+      nome: "Microsoft Support: função SOMASES (SUMIFS)"
+      url: https://support.microsoft.com/en-us/office/sumifs-function-c9e748f5-7ea7-455d-9406-611cebce642b
+    conferido: false
+
+  - id: excel-tabela-dinamica
+    area: excel
+    pergunta:
+      pt: Para que serve uma tabela dinâmica?
+      en: What is a PivotTable for?
+    resposta:
+      pt: A tabela dinâmica resume uma base sem fórmulas, agrupando por linhas e colunas e calculando soma, contagem ou média dos valores. É o equivalente a um GROUP BY com agregação no SQL. Quando a base muda, você atualiza a tabela para recalcular.
+      en: A PivotTable summarizes a dataset without formulas, grouping by rows and columns and computing sums, counts or averages. It is the equivalent of a GROUP BY with aggregation in SQL. When the data changes, you refresh the table to recalculate.
+    exemplo: |
+      Linhas: Região · Colunas: Mês · Valores: Soma de Valor
+      (equivale a: SELECT regiao, mes, SUM(valor) FROM vendas GROUP BY regiao, mes)
+    armadilha: Esquecer de atualizar depois de mudar a base, ou deixar a base sem ser tabela formatada e perder linhas novas.
+    fonte:
+      nome: "Microsoft Support: criar uma tabela dinâmica"
+      url: https://support.microsoft.com/en-us/office/create-a-pivottable-to-analyze-worksheet-data-a9a84538-bfe9-40a9-a8e9-f99134456576
+    conferido: false
+
+  - id: excel-referencia-absoluta
+    area: excel
+    pergunta:
+      pt: Qual é a diferença entre referência relativa, absoluta e mista?
+      en: What is the difference between relative, absolute and mixed references?
+    resposta:
+      pt: A referência relativa (A1) muda quando você copia a fórmula. A absoluta ($A$1) fica fixa, e a mista ($A1 ou A$1) fixa só a coluna ou só a linha. A tecla F4 alterna entre elas.
+      en: A relative reference (A1) changes when you copy the formula. An absolute reference ($A$1) stays fixed, and a mixed one ($A1 or A$1) fixes only the column or only the row. The F4 key cycles through them.
+    exemplo: |
+      =B2*$E$1   (copiada para baixo: B3*$E$1, B4*$E$1; a taxa em E1 fica fixa)
+    armadilha: Copiar =B2*E1 para baixo vira B3*E2, que aponta para uma célula vazia e dá zero.
+    fonte:
+      nome: "Microsoft Support: alternar entre referências relativas, absolutas e mistas"
+      url: https://support.microsoft.com/en-us/office/switch-between-relative-absolute-and-mixed-references-dfec08cd-ae65-4f56-839e-5f0d8d0baca9
+    conferido: false
+
+  - id: excel-se-seerro
+    area: excel
+    pergunta:
+      pt: Como usar SE e SEERRO?
+      en: How do you use IF and IFERROR?
+    resposta:
+      pt: SE testa uma condição e devolve um valor se for verdadeira e outro se for falsa. SEERRO devolve o resultado de uma fórmula ou, se ela der erro, um valor alternativo. É comum usar SEERRO em volta de uma busca para trocar o #N/D por um texto.
+      en: IF tests a condition and returns one value if true and another if false. IFERROR returns the result of a formula or, if it errors, an alternative value. It is common to wrap a lookup in IFERROR to replace #N/A with a text.
+    exemplo: |
+      =SE(C2>=1000; "alto"; "baixo")
+      =SEERRO(PROCV(A2; Clientes!A:D; 3; FALSO); "não encontrado")
+    armadilha: SEERRO esconde qualquer erro, inclusive os de fórmula mal escrita; use com cuidado.
+    fonte:
+      nome: "Microsoft Support: função SEERRO (IFERROR)"
+      url: https://support.microsoft.com/en-us/office/iferror-function-c526fd07-caeb-47b8-8bb6-63f3e417f611
+    conferido: false
+
+  - id: excel-cont-ses
+    area: excel
+    pergunta:
+      pt: Qual é a diferença entre CONT.VALORES, CONT.NÚM e CONT.SES?
+      en: What is the difference between COUNTA, COUNT and COUNTIFS?
+    resposta:
+      pt: CONT.NÚM conta só células com número. CONT.VALORES conta células não vazias, de qualquer tipo. CONT.SES conta as linhas que atendem a todas as condições dadas.
+      en: COUNT counts only cells containing numbers. COUNTA counts non-empty cells of any type. COUNTIFS counts rows that meet all the given conditions.
+    exemplo: |
+      =CONT.SES(Vendas!B:B; "SP"; Vendas!E:E; "atrasado")
+    armadilha: Número guardado como texto não entra no CONT.NÚM nem nas somas.
+    fonte:
+      nome: "Microsoft Support: função CONT.SES (COUNTIFS)"
+      url: https://support.microsoft.com/en-us/office/countifs-function-dda3dc6e-f74e-4aee-88bc-aa8c2a866842
+    conferido: false
+
+  - id: excel-remover-duplicadas
+    area: excel
+    pergunta:
+      pt: Como encontrar e tratar valores duplicados numa planilha?
+      en: How do you find and handle duplicate values in a spreadsheet?
+    resposta:
+      pt: Para ver, use a formatação condicional de valores duplicados ou um CONT.SE maior que 1 numa coluna auxiliar. Para tirar, use Dados > Remover Duplicatas, escolhendo as colunas que definem uma linha repetida. Faça uma cópia antes, porque a remoção apaga linhas.
+      en: To find them, use conditional formatting for duplicate values or a COUNTIF greater than 1 in a helper column. To remove them, use Data > Remove Duplicates and choose the columns that define a repeated row. Make a copy first, because removal deletes rows.
+    exemplo: |
+      =CONT.SE($A$2:$A$500; A2)>1   (VERDADEIRO marca o código repetido)
+    armadilha: Escolher colunas de menos no Remover Duplicatas e apagar linhas que eram diferentes.
+    fonte:
+      nome: "Microsoft Support: filtrar valores exclusivos ou remover valores duplicados"
+      url: https://support.microsoft.com/en-us/office/filter-for-unique-values-or-remove-duplicate-values-ccf664b0-81d6-449b-bbe1-8daaec1e83c2
+    conferido: false
+
+  # ---------------------------------------------------------------- Power BI (DAX)
+  - id: powerbi-medida-coluna
+    area: powerbi
+    pergunta:
+      pt: Qual é a diferença entre medida e coluna calculada no Power BI?
+      en: What is the difference between a measure and a calculated column in Power BI?
+    resposta:
+      pt: A coluna calculada é calculada linha a linha na atualização dos dados e fica guardada na tabela, ocupando memória. A medida é calculada na hora, conforme os filtros do visual, e não fica guardada. Para totais, médias e porcentagens que mudam com os filtros, use medida.
+      en: A calculated column is computed row by row when the data is refreshed and is stored in the table, using memory. A measure is computed on the fly according to the visual's filters and is not stored. For totals, averages and percentages that change with filters, use a measure.
+    exemplo: |
+      Margem (coluna) = Vendas[Preco] - Vendas[Custo]
+      Total Vendas (medida) = SUM(Vendas[Valor])
+    armadilha: Criar coluna calculada para um total e ver o mesmo número repetido em todas as linhas.
+    fonte:
+      nome: "Microsoft Learn: criar medidas no Power BI Desktop"
+      url: https://learn.microsoft.com/en-us/power-bi/transform-model/desktop-tutorial-create-measures
+    conferido: false
+
+  - id: powerbi-calculate
+    area: powerbi
+    pergunta:
+      pt: O que faz a função CALCULATE?
+      en: What does the CALCULATE function do?
+    resposta:
+      pt: CALCULATE avalia uma expressão num contexto de filtro modificado. Os filtros que você passa substituem ou acrescentam filtros aos que já vêm do visual. É a função mais usada para medidas como "vendas de SP" ou "vendas do ano anterior".
+      en: CALCULATE evaluates an expression in a modified filter context. The filters you pass replace or add to the filters coming from the visual. It is the most used function for measures like "sales in SP" or "prior-year sales".
+    exemplo: |
+      Vendas SP = CALCULATE(SUM(Vendas[Valor]), Lojas[UF] = "SP")
+    armadilha: Achar que o filtro do CALCULATE soma com o do visual; um filtro na mesma coluna substitui o do visual.
+    fonte:
+      nome: "Microsoft Learn: CALCULATE (DAX)"
+      url: https://learn.microsoft.com/en-us/dax/calculate-function-dax
+    conferido: false
+
+  - id: powerbi-relacionamento-1n
+    area: powerbi
+    pergunta:
+      pt: O que é um relacionamento 1:N (um para muitos) no modelo?
+      en: What is a one-to-many (1:N) relationship in the model?
+    resposta:
+      pt: É a ligação entre uma tabela de dimensão, com uma linha por chave, e uma tabela de fato, com várias linhas por chave. Por padrão o filtro vai do lado 1 para o lado N, então filtrar a dimensão filtra os fatos. É a base do esquema estrela.
+      en: It links a dimension table, with one row per key, to a fact table, with many rows per key. By default the filter flows from the one side to the many side, so filtering the dimension filters the facts. It is the foundation of a star schema.
+    exemplo: |
+      Clientes[ClienteID] (1) ──< Vendas[ClienteID] (N)
+    armadilha: Chave repetida na dimensão vira relacionamento N:N e totais estranhos.
+    fonte:
+      nome: "Microsoft Learn: criar e gerenciar relacionamentos no Power BI Desktop"
+      url: https://learn.microsoft.com/en-us/power-bi/transform-model/desktop-create-and-manage-relationships
+    conferido: false
+
+  - id: powerbi-contexto-filtro
+    area: powerbi
+    pergunta:
+      pt: O que é contexto de filtro e contexto de linha no DAX?
+      en: What are filter context and row context in DAX?
+    resposta:
+      pt: Contexto de filtro é o conjunto de filtros ativos quando uma medida é calculada, vindo de segmentações, eixos e do próprio CALCULATE. Contexto de linha é a linha atual, que existe em colunas calculadas e em funções iteradoras como SUMX. A mesma medida dá números diferentes em cada célula porque o contexto de filtro muda.
+      en: Filter context is the set of active filters when a measure is evaluated, coming from slicers, axes and CALCULATE itself. Row context is the current row, which exists in calculated columns and iterator functions like SUMX. The same measure gives different numbers in each cell because the filter context changes.
+    exemplo: |
+      Total Vendas = SUM(Vendas[Valor])
+      (num gráfico por mês, cada barra calcula a medida com o filtro daquele mês)
+    armadilha: Achar que o contexto de linha filtra sozinho; numa coluna calculada é preciso CALCULATE para virar filtro.
+    fonte:
+      nome: "Microsoft Learn: DAX overview (contexto)"
+      url: https://learn.microsoft.com/en-us/dax/dax-overview
+    conferido: false
+
+  - id: powerbi-sum-sumx
+    area: powerbi
+    pergunta:
+      pt: Qual é a diferença entre SUM e SUMX?
+      en: What is the difference between SUM and SUMX?
+    resposta:
+      pt: SUM soma uma coluna inteira já existente. SUMX percorre uma tabela linha a linha, calcula uma expressão em cada linha e soma os resultados. Use SUMX quando precisa multiplicar ou combinar colunas antes de somar, como preço vezes quantidade.
+      en: SUM adds up an existing column. SUMX iterates over a table row by row, evaluates an expression on each row and sums the results. Use SUMX when you need to multiply or combine columns before summing, such as price times quantity.
+    exemplo: |
+      Receita = SUMX(Vendas, Vendas[Preco] * Vendas[Qtd])
+    armadilha: SUM(Preco) * SUM(Qtd) multiplica os totais e dá um número muito maior que a receita real.
+    fonte:
+      nome: "Microsoft Learn: SUMX (DAX)"
+      url: https://learn.microsoft.com/en-us/dax/sumx-function-dax
+    conferido: false
+
+  - id: powerbi-divide
+    area: powerbi
+    pergunta:
+      pt: Por que usar DIVIDE em vez do operador / no DAX?
+      en: Why use DIVIDE instead of the / operator in DAX?
+    resposta:
+      pt: DIVIDE trata a divisão por zero sozinha e devolve vazio ou um valor alternativo que você informa. Com o operador /, a divisão por zero dá erro ou infinito no visual. Em medidas de taxa e porcentagem, DIVIDE deixa o painel mais limpo.
+      en: DIVIDE handles division by zero on its own and returns blank or an alternative value you provide. With the / operator, dividing by zero produces an error or infinity in the visual. For rate and percentage measures, DIVIDE keeps the report cleaner.
+    exemplo: |
+      Taxa Conversao = DIVIDE([Compras], [Visitas], 0)
+    armadilha: Trocar vazio por 0 pode puxar médias para baixo; escolha o valor alternativo de propósito.
+    fonte:
+      nome: "Microsoft Learn: DIVIDE (DAX)"
+      url: https://learn.microsoft.com/en-us/dax/divide-function-dax
+    conferido: false
+
+  - id: powerbi-esquema-estrela
+    area: powerbi
+    pergunta:
+      pt: O que é esquema estrela e por que ele é recomendado no Power BI?
+      en: What is a star schema and why is it recommended in Power BI?
+    resposta:
+      pt: No esquema estrela, uma tabela de fatos (eventos com números, como vendas) fica no centro, ligada a tabelas de dimensão (quem, o quê, onde, quando). Os filtros correm das dimensões para os fatos por relacionamentos 1:N. Isso deixa as medidas mais simples e o modelo mais rápido.
+      en: In a star schema, a fact table (events with numbers, such as sales) sits in the center, linked to dimension tables (who, what, where, when). Filters flow from dimensions to facts through one-to-many relationships. This keeps measures simpler and the model faster.
+    exemplo: |
+      Vendas (fato) ligada a Calendario, Clientes, Produtos e Lojas (dimensões)
+    armadilha: Juntar tudo numa tabela só e repetir nomes e categorias em milhões de linhas.
+    fonte:
+      nome: "Microsoft Learn: entender o esquema estrela e sua importância para o Power BI"
+      url: https://learn.microsoft.com/en-us/power-bi/guidance/star-schema
+    conferido: false
+
+  # ---------------------------------------------------------------- Estatística
+  - id: est-media-mediana
+    area: estatistica
+    pergunta:
+      pt: Quando usar a média e quando usar a mediana?
+      en: When should you use the mean and when the median?
+    resposta:
+      pt: A média soma tudo e divide pela quantidade, então um valor extremo puxa o resultado. A mediana é o valor do meio dos dados ordenados e quase não se mexe com extremos. Para salários, preços de imóveis e outras distribuições assimétricas, a mediana descreve melhor o caso típico.
+      en: The mean adds everything and divides by the count, so an extreme value pulls it. The median is the middle value of the sorted data and barely moves with extremes. For salaries, house prices and other skewed distributions, the median better describes the typical case.
+    exemplo: |
+      WITH s(salario) AS (VALUES (2000), (2200), (2500), (2600), (30000))
+      SELECT AVG(salario) AS media, PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY salario) AS mediana
+      FROM s
+    resultado: "7860.0, 2500.0"
+    armadilha: Dizer que "o salário médio é 7.860" quando 4 de 5 pessoas ganham até 2.600.
+    fonte:
+      nome: "Python docs: statistics (mean, median)"
+      url: https://docs.python.org/3/library/statistics.html
+    conferido: true
+
+  - id: est-desvio-padrao
+    area: estatistica
+    pergunta:
+      pt: O que o desvio-padrão mede, e por que existem duas fórmulas?
+      en: What does standard deviation measure, and why are there two formulas?
+    resposta:
+      pt: O desvio-padrão mede o quanto os valores se espalham em torno da média, na mesma unidade dos dados. O populacional divide por n e serve quando você tem todos os dados. O amostral divide por n − 1 e serve para estimar a população a partir de uma amostra, dando um valor um pouco maior.
+      en: Standard deviation measures how spread out values are around the mean, in the same unit as the data. The population version divides by n and is used when you have all the data. The sample version divides by n − 1 and is used to estimate the population from a sample, giving a slightly larger value.
+    exemplo: |
+      WITH t(x) AS (VALUES (2), (4), (4), (4), (5), (5), (7), (9))
+      SELECT ROUND(CAST(STDDEV_POP(x) AS NUMERIC), 2) AS populacional, ROUND(CAST(STDDEV_SAMP(x) AS NUMERIC), 2) AS amostral
+      FROM t
+    resultado: "2.00, 2.14"
+    armadilha: No Excel, DESVPAD.P é o populacional e DESVPAD.A o amostral; no pandas, std() é amostral por padrão.
+    fonte:
+      nome: "Python docs: statistics (pstdev, stdev)"
+      url: https://docs.python.org/3/library/statistics.html
+    conferido: true
+
+  - id: est-correlacao-causalidade
+    area: estatistica
+    pergunta:
+      pt: Correlação implica causalidade?
+      en: Does correlation imply causation?
+    resposta:
+      pt: Não. Duas variáveis podem andar juntas por acaso, por uma terceira variável que causa as duas, ou com a causa no sentido contrário. Além disso, a correlação de Pearson mede só relação linear e pode dar zero com uma relação forte em curva. Para falar em causa, é preciso um experimento, como um teste A/B, ou um desenho de estudo que controle os fatores.
+      en: No. Two variables may move together by chance, because a third variable drives both, or with causation running the other way. Also, Pearson correlation measures only linear relationships and can be zero with a strong curved relationship. To claim causation you need an experiment, such as an A/B test, or a study design that controls for other factors.
+    exemplo: |
+      WITH t(x, y) AS (VALUES (-2, 4), (-1, 1), (0, 0), (1, 1), (2, 4))
+      SELECT ROUND(CAST(CORR(x, y) AS NUMERIC), 2) AS correlacao   -- y = x²: dependência total, correlação zero
+      FROM t
+    resultado: "0.00"
+    armadilha: Ver que clientes com app gastam mais e concluir que o app faz gastar mais; talvez quem já gasta mais instale o app.
+    fonte:
+      nome: "Python docs: statistics (correlation)"
+      url: https://docs.python.org/3/library/statistics.html
+    conferido: false
+
+  - id: est-teste-ab
+    area: estatistica
+    pergunta:
+      pt: Como funciona um teste A/B?
+      en: How does an A/B test work?
+    resposta:
+      pt: Você divide as pessoas ao acaso em dois grupos, mostra a versão atual para um e a nova para o outro e compara uma métrica definida antes, como a taxa de conversão. O sorteio faz os grupos serem parecidos em todo o resto, então a diferença pode ser atribuída à mudança. Antes de concluir, confira se a diferença é maior do que o acaso explicaria, com um teste estatístico.
+      en: You randomly split people into two groups, show the current version to one and the new version to the other, and compare a metric chosen in advance, such as conversion rate. Randomization makes the groups alike in everything else, so the difference can be attributed to the change. Before concluding, check whether the difference is larger than chance would explain, using a statistical test.
+    exemplo: |
+      WITH t(grupo, comprou) AS (VALUES ('A', 1), ('A', 0), ('A', 0), ('A', 0), ('B', 1), ('B', 1), ('B', 0), ('B', 0))
+      SELECT grupo, AVG(comprou) AS conversao
+      FROM t
+      GROUP BY grupo
+      ORDER BY grupo
+    resultado: "A, 0.25 | B, 0.5"
+    armadilha: Olhar o resultado todo dia e parar quando ficar favorável; isso aumenta muito a chance de falso positivo.
+    fonte:
+      nome: "NIST/SEMATECH e-Handbook of Statistical Methods: hypothesis tests"
+      url: https://www.itl.nist.gov/div898/handbook/prc/section1/prc13.htm
+    conferido: false
+
+  - id: est-valor-p
+    area: estatistica
+    pergunta:
+      pt: O que é o valor-p?
+      en: What is a p-value?
+    resposta:
+      pt: O valor-p é a probabilidade de observar um resultado tão extremo quanto o obtido, ou mais, supondo que a hipótese nula seja verdadeira. Valor-p pequeno (por exemplo, abaixo de 0,05) indica que os dados seriam pouco prováveis se não houvesse efeito. Ele não é a probabilidade de a hipótese nula ser verdadeira, nem mede o tamanho do efeito.
+      en: The p-value is the probability of observing a result at least as extreme as the one obtained, assuming the null hypothesis is true. A small p-value (for instance, below 0.05) means the data would be unlikely if there were no effect. It is not the probability that the null hypothesis is true, nor does it measure effect size.
+    exemplo: |
+      Teste A/B: conversão de 10,0% (A) e 11,5% (B), valor-p = 0,03.
+      Leitura: se não houvesse diferença real, uma diferença desse tamanho apareceria em cerca de 3% dos testes.
+    armadilha: "Dizer que valor-p = 0,03 significa 97% de chance de B ser melhor."
+    fonte:
+      nome: "NIST/SEMATECH e-Handbook of Statistical Methods: hypothesis tests"
+      url: https://www.itl.nist.gov/div898/handbook/prc/section1/prc13.htm
+    conferido: false
+
+  - id: est-vies-selecao
+    area: estatistica
+    pergunta:
+      pt: O que é viés de seleção?
+      en: What is selection bias?
+    resposta:
+      pt: É quando a amostra analisada não representa a população sobre a qual você quer concluir, por causa de como ela foi escolhida. Um exemplo é analisar só clientes que responderam a uma pesquisa, que tendem a ser os mais satisfeitos ou os mais insatisfeitos. O resultado pode sair muito diferente da realidade, por mais dados que você tenha.
+      en: It happens when the sample you analyze does not represent the population you want to draw conclusions about, because of how it was selected. An example is analyzing only customers who answered a survey, who tend to be the most or the least satisfied. The result can be far from reality, no matter how much data you have.
+    exemplo: |
+      Estudar inadimplência só com clientes aprovados no crédito: quem foi recusado nunca aparece nos dados.
+    armadilha: Achar que uma amostra grande corrige o viés; ela só deixa o número errado mais preciso.
+    fonte:
+      nome: "NIST/SEMATECH e-Handbook of Statistical Methods"
+      url: https://www.itl.nist.gov/div898/handbook/
+    conferido: false
+
+  - id: est-outlier-quartis
+    area: estatistica
+    pergunta:
+      pt: Como identificar um outlier?
+      en: How do you identify an outlier?
+    resposta:
+      pt: Uma regra comum usa os quartis, com IQR igual a Q3 menos Q1. Valores abaixo de Q1 − 1,5 × IQR ou acima de Q3 + 1,5 × IQR são candidatos a outlier e aparecem como pontos no boxplot. Antes de tirar, investigue, porque pode ser erro de digitação ou um caso real importante, como uma fraude.
+      en: A common rule uses quartiles, with IQR equal to Q3 minus Q1. Values below Q1 − 1.5 × IQR or above Q3 + 1.5 × IQR are outlier candidates and show up as points in a box plot. Before removing them, investigate; they may be typos or important real cases, such as fraud.
+    exemplo: |
+      WITH t(x) AS (VALUES (10), (12), (13), (14), (15), (16), (18), (60))
+      SELECT PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY x) AS q1,
+             PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY x) AS q3
+      FROM t
+    resultado: "12.75, 16.5"
+    armadilha: Apagar outliers só para o gráfico ficar bonito, sem entender de onde vieram.
+    fonte:
+      nome: "NIST/SEMATECH e-Handbook of Statistical Methods: what are outliers in the data?"
+      url: https://www.itl.nist.gov/div898/handbook/prc/section1/prc16.htm
+    conferido: false
+
+  # ---------------------------------------------------------------- Python
+  - id: py-lista-dicionario
+    area: python
+    pergunta:
+      pt: Qual é a diferença entre lista e dicionário em Python?
+      en: What is the difference between a list and a dictionary in Python?
+    resposta:
+      pt: A lista guarda itens em ordem e você acessa pela posição, começando em 0. O dicionário guarda pares chave e valor, e você acessa pela chave. Procurar uma chave num dicionário é rápido, enquanto procurar um valor numa lista precisa percorrer os itens.
+      en: A list stores items in order and you access them by position, starting at 0. A dictionary stores key-value pairs and you access values by key. Looking up a key in a dictionary is fast, while finding a value in a list requires scanning the items.
+    exemplo: |
+      notas = [7, 9, 8]                      # notas[0] == 7
+      saldo = {"ana": 120.0, "bia": 75.5}    # saldo["bia"] == 75.5
+    armadilha: Acessar uma chave que não existe dá KeyError; use saldo.get("caio", 0) quando ela pode faltar.
+    fonte:
+      nome: "Python docs: Data Structures (tutorial)"
+      url: https://docs.python.org/3/tutorial/datastructures.html
+    conferido: false
+
+  - id: py-groupby
+    area: python
+    pergunta:
+      pt: Como funciona o groupby do pandas?
+      en: How does pandas groupby work?
+    resposta:
+      pt: O groupby separa o DataFrame em grupos pelos valores de uma ou mais colunas, aplica uma agregação a cada grupo e junta o resultado. É o equivalente ao GROUP BY do SQL. Com agg você calcula várias agregações de uma vez.
+      en: groupby splits the DataFrame into groups by the values of one or more columns, applies an aggregation to each group and combines the results. It is the equivalent of SQL's GROUP BY. With agg you can compute several aggregations at once.
+    exemplo: |
+      df.groupby("uf")["valor"].agg(["count", "sum", "mean"])
+    armadilha: Por padrão, linhas com NaN na coluna de agrupamento somem do resultado (use dropna=False para mantê-las).
+    fonte:
+      nome: "pandas: DataFrame.groupby"
+      url: https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.groupby.html
+    conferido: false
+
+  - id: py-merge
+    area: python
+    pergunta:
+      pt: Como juntar dois DataFrames no pandas?
+      en: How do you join two DataFrames in pandas?
+    resposta:
+      pt: Use merge, informando a coluna de ligação em on e o tipo de junção em how, que pode ser inner, left, right ou outer. O padrão é inner, como o INNER JOIN do SQL. O parâmetro validate confere se a ligação é um para um ou um para muitos.
+      en: Use merge, giving the join column in on and the join type in how, which can be inner, left, right or outer. The default is inner, like SQL's INNER JOIN. The validate parameter checks whether the relationship is one-to-one or one-to-many.
+    exemplo: |
+      clientes.merge(pedidos, on="cliente_id", how="left", validate="one_to_many")
+    armadilha: Chave repetida dos dois lados multiplica as linhas sem aviso; confira len() antes e depois.
+    fonte:
+      nome: "pandas: DataFrame.merge"
+      url: https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html
+    conferido: false
+
+  - id: py-copia-referencia
+    area: python
+    pergunta:
+      pt: Qual é a diferença entre copiar e referenciar um objeto em Python?
+      en: What is the difference between copying and referencing an object in Python?
+    resposta:
+      pt: Atribuir b = a não copia nada; as duas variáveis apontam para o mesmo objeto, e mudar b muda a. Para ter um objeto independente, use a.copy() ou copy.deepcopy(a) quando houver objetos dentro de objetos. No pandas, use df.copy() antes de alterar um pedaço de outro DataFrame.
+      en: Assigning b = a copies nothing; both names point to the same object, and changing b changes a. To get an independent object, use a.copy(), or copy.deepcopy(a) when there are nested objects. In pandas, use df.copy() before modifying a slice of another DataFrame.
+    exemplo: |
+      a = [1, 2]
+      b = a
+      b.append(3)      # a também vira [1, 2, 3]
+      c = a.copy()     # c é independente
+    armadilha: Alterar um recorte de DataFrame e receber o SettingWithCopyWarning, sem saber se o original mudou.
+    fonte:
+      nome: "Python docs: copy (shallow and deep copy)"
+      url: https://docs.python.org/3/library/copy.html
+    conferido: false
+
+  - id: py-loc-iloc
+    area: python
+    pergunta:
+      pt: Qual é a diferença entre loc e iloc no pandas?
+      en: What is the difference between loc and iloc in pandas?
+    resposta:
+      pt: loc seleciona por rótulo, isto é, pelo nome do índice e das colunas, e aceita condições. iloc seleciona por posição inteira, começando em 0. Em loc o fim do intervalo entra no resultado; em iloc não entra.
+      en: loc selects by label, meaning index and column names, and accepts boolean conditions. iloc selects by integer position, starting at 0. With loc the end of a slice is included; with iloc it is not.
+    exemplo: |
+      df.loc[df["uf"] == "SP", ["nome", "valor"]]
+      df.iloc[0:3, 0:2]
+    armadilha: Depois de filtrar, o índice fica com buracos, e loc[0] pode não existir mais.
+    fonte:
+      nome: "pandas: Indexing and selecting data"
+      url: https://pandas.pydata.org/docs/user_guide/indexing.html
+    conferido: false
+
+  - id: py-nan
+    area: python
+    pergunta:
+      pt: Como o pandas trata valores ausentes?
+      en: How does pandas handle missing values?
+    resposta:
+      pt: Valores ausentes aparecem como NaN ou None e são encontrados com isna(). As agregações como sum e mean ignoram os ausentes por padrão. Você decide entre remover com dropna() ou preencher com fillna(), conforme o que o vazio significa.
+      en: Missing values show up as NaN or None and are found with isna(). Aggregations such as sum and mean skip missing values by default. You choose between dropping them with dropna() or filling them with fillna(), depending on what the missing value means.
+    exemplo: |
+      df["renda"].isna().sum()        # quantos faltam
+      df["renda"].fillna(df["renda"].median())
+    armadilha: Comparar com == np.nan sempre dá False; use isna().
+    fonte:
+      nome: "pandas: Working with missing data"
+      url: https://pandas.pydata.org/docs/user_guide/missing_data.html
+    conferido: false
+
+  - id: py-value-counts
+    area: python
+    pergunta:
+      pt: Como ver a distribuição de uma coluna categórica no pandas?
+      en: How do you see the distribution of a categorical column in pandas?
+    resposta:
+      pt: Use value_counts(), que conta quantas vezes cada valor aparece, do mais frequente para o menos frequente. Com normalize=True ele mostra proporções em vez de contagens. Por padrão os NaN ficam de fora; use dropna=False para contá-los.
+      en: Use value_counts(), which counts how often each value appears, from most to least frequent. With normalize=True it shows proportions instead of counts. By default NaN values are left out; use dropna=False to count them.
+    exemplo: |
+      df["canal"].value_counts(normalize=True, dropna=False)
+    armadilha: Esquecer dropna=False e não perceber que boa parte da coluna está vazia.
+    fonte:
+      nome: "pandas: Series.value_counts"
+      url: https://pandas.pydata.org/docs/reference/api/pandas.Series.value_counts.html
+    conferido: false
