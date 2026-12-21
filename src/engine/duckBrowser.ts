@@ -5,7 +5,7 @@ import ehWasm from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import ehWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 import type { Setor } from '../selecao/cases';
 import { chaveInstancia, sqlDeCarga } from './carga';
-import { cacheDeInstancias } from './instancias';
+import { cacheDeInstancias, manterMesmaBase } from './instancias';
 import { runSelect } from './runner';
 import { serialRunner } from './serialRunner';
 import type { Exec, Prepare, RunQuery } from './types';
@@ -27,7 +27,7 @@ function gunzipWasm(url: string): Promise<string> {
   return wasmBlobUrl;
 }
 
-interface Instancia { run: RunQuery; cancel: () => void }
+interface Instancia { run: RunQuery; cancel: () => void; fechar: () => void }
 
 async function create(seed: 1 | 2, base: Setor | undefined, descartar: () => void): Promise<Instancia> {
   const bundle = WASM_GZ ? BUNDLES.eh! : await duckdb.selectBundle(BUNDLES);
@@ -58,7 +58,8 @@ async function create(seed: 1 | 2, base: Setor | undefined, descartar: () => voi
     // O banco não parou nem cancelado: descarta esta instância (só ela); a próxima consulta cria outra.
     onStuck: () => { descartar(); void worker.terminate(); },
   });
-  return fila;
+  // Base que deixou de ser usada (outro setor aberto): termina o worker e libera a memória.
+  return { ...fila, fechar: () => { void db.terminate().catch(() => undefined); worker.terminate(); } };
 }
 
 /** Pedido de cada chave, para `create` saber semente e setor. */
@@ -66,7 +67,7 @@ const pedidos = new Map<string, { seed: 1 | 2; base?: Setor }>();
 const instancias = cacheDeInstancias<Instancia>((chave, descartar) => {
   const { seed, base } = pedidos.get(chave)!;
   return create(seed, base, descartar);
-});
+}, { manter: manterMesmaBase }); // vivas: a base em uso (sementes 1 e 2) e o Projeto 1; as de outros setores fecham
 const instancia = (seed: 1 | 2, base?: Setor): Promise<Instancia> => {
   const chave = chaveInstancia(seed, base);
   pedidos.set(chave, { seed, base });
@@ -76,7 +77,7 @@ const instancia = (seed: 1 | 2, base?: Setor): Promise<Instancia> => {
 /**
  * Banco Aurora no navegador. Semente 1 = base de treino; 2 = base de conferência anti-decoreba.
  * `base`: setor de um case da Sala de Cases; as tabelas dele entram junto com o Aurora, antes da trava (outra
- * instância, criada só quando o case pede).
+ * instância, criada só quando o case pede). Ao abrir uma base, as instâncias de outros setores são terminadas.
  * Cada consulta tem tempo máximo de 10 s (TEMPO_MAXIMO_MS); uma por vez em cada base.
  */
 export async function getBrowserRunner(seed: 1 | 2, base?: Setor): Promise<RunQuery> {

@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cacheDeInstancias } from '../src/engine/instancias';
+import { cacheDeInstancias, manterMesmaBase } from '../src/engine/instancias';
+import { chaveInstancia } from '../src/engine/carga';
 import { QueryError } from '../src/engine/runner';
 import { MSG_CANCELADA } from '../src/engine/serialRunner';
 
-interface Fake { id: number; cancel: () => void }
+interface Fake { id: number; cancel: () => void; fechar: () => void }
 
 /** Criação falsa: cada instância fica carregando até `carregar(i)`/`falhar(i)`; guarda o `descartar` de cada uma. */
 function fabrica() {
   const criadas: { chave: string; ok: (f: Fake) => void; erro: (e: Error) => void; descartar: () => void; inst: Fake }[] = [];
   const criar = vi.fn((chave: string, descartar: () => void) => new Promise<Fake>((ok, erro) => {
-    criadas.push({ chave, ok, erro, descartar, inst: { id: criadas.length, cancel: vi.fn<() => void>() } });
+    criadas.push({ chave, ok, erro, descartar, inst: { id: criadas.length, cancel: vi.fn<() => void>(), fechar: vi.fn<() => void>() } });
   }));
   const carregar = (i: number) => criadas[i].ok(criadas[i].inst);
   return { criar, criadas, carregar };
@@ -96,5 +97,61 @@ describe('cacheDeInstancias', () => {
     c.cancelar();
     expect(f.criadas[1].inst.cancel).toHaveBeenCalledTimes(1);
     expect(f.criadas[0].inst.cancel).not.toHaveBeenCalled();
+  });
+});
+
+describe('só as instâncias da base em uso ficam vivas (achado da revisão final)', () => {
+  const k = chaveInstancia;
+  it('manterMesmaBase: fica a mesma base (sementes 1 e 2) e o Projeto 1; os outros setores saem', () => {
+    const manter = (nova: string) => (existente: string) => manterMesmaBase(nova, existente);
+    expect(manter(k(1, 'telecom'))(k(2, 'telecom'))).toBe(true);
+    expect(manter(k(1, 'telecom'))(k(1))).toBe(true);
+    expect(manter(k(1, 'telecom'))(k(2))).toBe(true);
+    expect(manter(k(1, 'telecom'))(k(1, 'banco'))).toBe(false);
+    expect(manter(k(2))(k(1, 'banco'))).toBe(false);
+    expect(manter(k(2))(k(1))).toBe(true);
+  });
+
+  it('abrir outra base fecha as instâncias dos outros setores e tira do cache', async () => {
+    const f = fabrica();
+    const c = cacheDeInstancias(f.criar, { manter: manterMesmaBase });
+    const abrir = async (chave: string) => { const p = c.obter(chave); f.carregar(f.criadas.length - 1); return p; };
+    await abrir(k(1)); await abrir(k(1, 'telecom')); await abrir(k(2, 'telecom'));
+    expect(f.criadas.map((x) => x.inst.fechar).every((fn) => !(fn as ReturnType<typeof vi.fn>).mock.calls.length)).toBe(true);
+    await abrir(k(1, 'banco'));
+    expect(f.criadas[0].inst.fechar).not.toHaveBeenCalled(); // Projeto 1
+    expect(f.criadas[1].inst.fechar).toHaveBeenCalledTimes(1);
+    expect(f.criadas[2].inst.fechar).toHaveBeenCalledTimes(1);
+    expect(f.criadas[3].inst.fechar).not.toHaveBeenCalled();
+    // voltar ao telecom cria outra (a velha foi fechada) e fecha a do banco
+    const t = c.obter(k(1, 'telecom'));
+    expect(f.criar).toHaveBeenCalledTimes(5);
+    f.carregar(4);
+    expect((await t).id).toBe(4);
+    expect(f.criadas[3].inst.fechar).toHaveBeenCalledTimes(1);
+    // Cancelar não alcança as fechadas
+    c.cancelar();
+    expect(f.criadas[1].inst.cancel).not.toHaveBeenCalled();
+    expect(f.criadas[4].inst.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('instância de outro setor ainda carregando é fechada quando terminar de carregar', async () => {
+    const f = fabrica();
+    const c = cacheDeInstancias(f.criar, { manter: manterMesmaBase });
+    void c.obter(k(1, 'telecom')).catch(() => undefined);
+    const b = c.obter(k(1, 'banco')); f.carregar(1); await b;
+    expect(f.criadas[0].inst.fechar).not.toHaveBeenCalled();
+    f.carregar(0);
+    await Promise.resolve(); await Promise.resolve();
+    expect(f.criadas[0].inst.fechar).toHaveBeenCalledTimes(1);
+    expect(f.criadas[1].inst.fechar).not.toHaveBeenCalled();
+  });
+
+  it('sem a opção manter, nada é fechado (comportamento antigo)', async () => {
+    const f = fabrica();
+    const c = cacheDeInstancias(f.criar);
+    const a = c.obter(k(1, 'telecom')); f.carregar(0); await a;
+    const b = c.obter(k(1, 'banco')); f.carregar(1); await b;
+    expect(f.criadas[0].inst.fechar).not.toHaveBeenCalled();
   });
 });
