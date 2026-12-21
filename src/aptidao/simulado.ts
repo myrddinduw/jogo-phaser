@@ -10,7 +10,7 @@ import { aptId, categoriaDeAptId } from './trilha';
 import type { CategoriaAptidao, Dificuldade, Questao } from './types';
 import { criarRng, embaralhar, inteiro } from './comum';
 import {
-  INTERVALOS, addDays, localDay, recordEvent, recordReview,
+  INTERVALOS, addDays, localDay, recordEvent, recordReview, revisadoEm,
   type Confianca, type Progress, type ProgressEvent, type ReviewItem,
 } from '../progress/model';
 
@@ -252,12 +252,25 @@ export function eventosDoSimulado(e: EstadoSimulado): ProgressEvent[] {
   return out;
 }
 
-/** Erro numa categoria: o item `apt:<categoria>` volta ao passo 0 (revisão amanhã); encerrado, reabre. */
+/**
+ * Erro numa categoria: o item `apt:<categoria>` volta ao passo 0 (revisão amanhã); encerrado, reabre.
+ * Item aberto é só reagendado, sem contar como revisão feita (não passa por recordReview, que gravaria revisadoEm):
+ * fica o vencimento mais cedo, então uma revisão já vencida continua vencida. Sem mudança, o progresso volta igual
+ * (registrar o mesmo simulado duas vezes não muda nada).
+ */
 export function agendarRevisaoApt(p: Progress, c: CategoriaAptidao, agora: Date): Progress {
   const id = aptId(c);
   const item = p.reviews[id];
-  if (item && !item.done) return recordReview(p, id, false, agora);
-  const novo: ReviewItem = { caseId: id, step: 0, due: addDays(localDay(agora), INTERVALOS[0]), updatedAt: agora.toISOString() };
+  const amanha = addDays(localDay(agora), INTERVALOS[0]);
+  if (item && !item.done) {
+    const due = item.due < amanha ? item.due : amanha;
+    if (item.step === 0 && item.due === due) return p;
+    const visto = revisadoEm(item);
+    const novo: ReviewItem = { ...item, step: 0, due, updatedAt: agora.toISOString() };
+    if (visto !== undefined) novo.revisadoEm = visto;
+    return { ...p, reviews: { ...p.reviews, [id]: novo } };
+  }
+  const novo: ReviewItem = { caseId: id, step: 0, due: amanha, updatedAt: agora.toISOString() };
   return { ...p, reviews: { ...p.reviews, [id]: novo } };
 }
 

@@ -4,8 +4,16 @@ export interface CaseRecord { caseId: string; solved: boolean; hintsUsed: number
 /**
  * done=true é uma "lápide": a revisão acabou, mas fica registrada para a sincronização não ressuscitá-la.
  * ultimaVariante: qual versão do item foi usada na última revisão (0 = original), para não repetir.
+ * revisadoEm: instante da última revisão feita (só recordReview grava). updatedAt muda também quando o item é
+ * reagendado sem revisão (erro no simulado reabre `apt:`), então não serve para saber se houve revisão hoje.
  */
-export interface ReviewItem { caseId: string; step: number; due: string; done?: boolean; ultimaVariante?: number; updatedAt: string }
+export interface ReviewItem {
+  caseId: string; step: number; due: string; done?: boolean; ultimaVariante?: number; revisadoEm?: string; updatedAt: string;
+}
+
+/** Instante da última revisão feita do item; itens antigos (sem revisadoEm) usam updatedAt se já foram revisados. */
+export const revisadoEm = (r: ReviewItem): string | undefined =>
+  r.revisadoEm ?? (r.ultimaVariante !== undefined ? r.updatedAt : undefined);
 
 export type Confianca = 0 | 1 | 2;
 export type ModoEvento = 'caso' | 'revisao' | 'nivelamento' | 'reflexao' | 'aptidao' | 'case' | 'entrevista';
@@ -73,7 +81,7 @@ export function recordReview(p: Progress, caseId: string, correct: boolean, now:
   const item = p.reviews[caseId];
   if (!item || item.done) return p;
   const today = localDay(now), ts = now.toISOString();
-  const base = { caseId, ultimaVariante: variante, updatedAt: ts };
+  const base = { caseId, ultimaVariante: variante, revisadoEm: ts, updatedAt: ts };
   let next: ReviewItem;
   if (!correct) next = { ...base, step: 0, due: addDays(today, INTERVALOS[0]) };
   else if (item.step + 1 >= INTERVALOS.length) next = { ...item, ...base, step: item.step + 1, done: true };

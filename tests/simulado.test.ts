@@ -354,3 +354,51 @@ describe('para a integração (B4)', () => {
     expect(itemDaTrilha(p, hoje)).toEqual({ tipo: 'revisao', itemId: 'apt:matrizes', categoria: 'matrizes' });
   });
 });
+
+describe('simulado com revisão apt: já aberta (achado da revisão final)', () => {
+  // apt:porcentagem vence em 20/12; no dia 21 um simulado erra porcentagem.
+  function cenario() {
+    let p = agendarRevisaoApt(emptyProgress(), 'porcentagem', new Date('2026-12-19T12:00:00'));
+    const hoje = new Date('2026-12-21T09:00:00').getTime();
+    let e = iniciarSimulado(10, 42, hoje);
+    for (let i = 0; i < e.itens.length; i++) {
+      const q = questaoDoItem(e.itens[e.atual]);
+      e = responder(e, (q.resposta + 1) % q.opcoes.length, hoje + 1000 * (i + 1));
+    }
+    e = entregar(e, hoje + 60_000);
+    return { p, e };
+  }
+
+  it('errar a categoria no simulado não marca a revisão vencida como feita hoje', async () => {
+    const { itemTrilhaDoDia } = await import('../src/progress/session');
+    const { p: antes, e } = cenario();
+    expect(itemTrilhaDoDia(antes, '2026-12-21')).toMatchObject({ caseId: 'apt:porcentagem', done: false });
+    const p = registrarSimulado(antes, e, new Date(e.fim!));
+    expect(itemTrilhaDoDia(p, '2026-12-21')).toMatchObject({ caseId: 'apt:porcentagem', done: false, correct: null });
+    // continua vencida: o vencimento mais cedo fica
+    expect(p.reviews['apt:porcentagem'].due).toBe('2026-12-20');
+    expect(p.reviews['apt:porcentagem'].step).toBe(0);
+  });
+
+  it('item revisado num dia anterior e reagendado hoje pelo simulado não conta como revisado hoje', async () => {
+    const { itemTrilhaDoDia } = await import('../src/progress/session');
+    const { recordReview } = await import('../src/progress/model');
+    const { e } = cenario();
+    let p = agendarRevisaoApt(emptyProgress(), 'porcentagem', new Date('2026-12-10T12:00:00'));
+    p = recordReview(p, 'apt:porcentagem', true, new Date('2026-12-11T12:00:00'), 0); // passo 1, vence 14/12
+    p = registrarSimulado(p, e, new Date(e.fim!));
+    expect(p.reviews['apt:porcentagem']).toMatchObject({ step: 0, due: '2026-12-14' });
+    expect(itemTrilhaDoDia(p, '2026-12-21')).toMatchObject({ caseId: 'apt:porcentagem', done: false });
+  });
+
+  it('registrar o mesmo simulado duas vezes não muda nada na segunda', () => {
+    const { p: antes, e } = cenario();
+    const uma = registrarSimulado(antes, e, new Date(e.fim!));
+    const duas = registrarSimulado(uma, e, new Date(e.fim!));
+    expect(duas).toEqual(uma);
+    // também com o item encerrado antes (reabre na primeira, igual na segunda)
+    const fechado: Progress = { ...antes, reviews: { 'apt:porcentagem': { caseId: 'apt:porcentagem', step: 5, due: '2026-12-01', done: true, updatedAt: 'x' } } };
+    const a = registrarSimulado(fechado, e, new Date(e.fim!));
+    expect(registrarSimulado(a, e, new Date(e.fim!))).toEqual(a);
+  });
+});

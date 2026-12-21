@@ -2,7 +2,7 @@ import { isMobileFriendly, type Case } from '../content/schema';
 import type { CategoriaAptidao } from '../aptidao/types';
 import { categoriaDeAptId, itemDaTrilha } from '../aptidao/trilha';
 import {
-  addDays, isAnswerEvent, isDistrictUnlocked, localDay, reviewQueue, tipoDoItemDeRevisao, type Progress, type ProgressEvent,
+  addDays, isAnswerEvent, isDistrictUnlocked, localDay, reviewQueue, revisadoEm, tipoDoItemDeRevisao, type Progress, type ProgressEvent,
 } from './model';
 
 export const MAX_REVISOES_SESSAO = 3;
@@ -29,12 +29,12 @@ const eventoDeCaso = (e: ProgressEvent): boolean => MODOS_DE_CASO.includes(e.mod
 const dayOf = (isoTs: string | undefined): string | undefined => (isoTs ? localDay(new Date(isoTs)) : undefined);
 const eventsOfDay = (p: Progress, today: string): ProgressEvent[] => p.events.filter((e) => dayOf(e.at) === today);
 
-/** Revisões já feitas hoje (recordReview sempre grava ultimaVariante), da mais antiga para a mais nova. */
+/** Revisões já feitas hoje (recordReview grava revisadoEm), da mais antiga para a mais nova. */
 function reviewsDoneToday(p: Progress, today: string): string[] {
   const porEvento = eventsOfDay(p, today).filter((e) => e.modo === 'revisao').map((e) => e.caseId);
   const porItem = Object.values(p.reviews)
-    .filter((r) => r.ultimaVariante !== undefined && dayOf(r.updatedAt) === today)
-    .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).map((r) => r.caseId);
+    .filter((r) => dayOf(revisadoEm(r)) === today)
+    .sort((a, b) => revisadoEm(a)!.localeCompare(revisadoEm(b)!)).map((r) => r.caseId);
   return [...new Set([...porEvento, ...porItem])];
 }
 
@@ -43,7 +43,7 @@ function reviewResult(p: Progress, today: string, caseId: string): Pick<SessionI
   // Só a primeira resposta da revisão conta (como em recordReview e recordAnswer).
   if (es.length) return { done: true, correct: es[0].correto };
   const r = p.reviews[caseId];
-  if (r && r.ultimaVariante !== undefined && dayOf(r.updatedAt) === today) return { done: true, correct: !!r.done || r.step > 0 };
+  if (r && dayOf(revisadoEm(r)) === today) return { done: true, correct: !!r.done || r.step > 0 };
   return { done: false, correct: null };
 }
 
@@ -101,8 +101,8 @@ const ehDaTrilha = (id: string) => tipoDoItemDeRevisao(id) === 'apt' ? categoria
  */
 export function itemTrilhaDoDia(p: Progress, today: string): SessionItem {
   const feita = Object.values(p.reviews)
-    .filter((r) => ehDaTrilha(r.caseId) && r.ultimaVariante !== undefined && dayOf(r.updatedAt) === today)
-    .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))[0];
+    .filter((r) => ehDaTrilha(r.caseId) && dayOf(revisadoEm(r)) === today)
+    .sort((a, b) => revisadoEm(a)!.localeCompare(revisadoEm(b)!))[0];
   if (feita) return { kind: 'trilha', caseId: feita.caseId, done: true, correct: !!feita.done || feita.step > 0, trilha: trilhaDaRevisao(feita.caseId) };
   const vencida = Object.values(p.reviews)
     .filter((r) => ehDaTrilha(r.caseId) && !r.done && r.due <= today)
@@ -152,7 +152,7 @@ export function casesPerDay(p: Progress, today: string, dias = 7): { dia: string
   const porDia = new Map<string, Set<string>>();
   const marca = (dia: string | undefined, caseId: string) => { if (!dia) return; if (!porDia.has(dia)) porDia.set(dia, new Set()); porDia.get(dia)!.add(caseId); };
   for (const r of Object.values(p.records)) if (r.solved) marca(dayOf(r.solvedAt), r.caseId);
-  for (const r of Object.values(p.reviews)) if (r.ultimaVariante !== undefined && tipoDoItemDeRevisao(r.caseId) === 'caso') marca(dayOf(r.updatedAt), r.caseId);
+  for (const r of Object.values(p.reviews)) if (tipoDoItemDeRevisao(r.caseId) === 'caso') marca(dayOf(revisadoEm(r)), r.caseId);
   for (const e of p.events) if (eventoDeCaso(e)) marca(dayOf(e.at), e.caseId);
   return Array.from({ length: dias }, (_, i) => {
     const dia = addDays(today, i - dias + 1);
