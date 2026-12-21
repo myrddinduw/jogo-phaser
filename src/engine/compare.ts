@@ -2,6 +2,9 @@ import type { CompareRules, QueryResult, Verdict } from './types';
 
 type Cell = string | null;
 
+// Chaves de linha montadas com JSON.stringify, sem separador de controle: '\u0001' no código vira byte de controle
+// no .js minificado, e a hospedagem da página do claude.ai recusa o arquivo.
+
 function asNumber(v: Cell): number | null {
   if (v === null) return null;
   const t = v.trim();
@@ -10,7 +13,7 @@ function asNumber(v: Cell): number | null {
 
 /** Chave exata (números normalizados: 10.50 = 10.5); serve para o caminho rápido, sem tolerância. */
 function cellKey(v: Cell): string {
-  if (v === null) return '\u0000NULL';
+  if (v === null) return 'n';
   const n = asNumber(v);
   return n !== null ? `#${n.toString()}` : `s${v}`;
 }
@@ -27,7 +30,7 @@ function cellEq(a: Cell, b: Cell, tol: number): boolean {
   return a === b;
 }
 
-const rowKey = (r: Cell[]) => r.map(cellKey).join('\u0001');
+const rowKey = (r: Cell[]) => JSON.stringify(r.map(cellKey));
 const rowEq = (a: Cell[], b: Cell[], tol: number) => a.every((c, i) => cellEq(c, b[i], tol));
 const plural = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`;
 
@@ -87,7 +90,7 @@ function diagnose(user: Cell[][], expected: Cell[][], tol: number) {
 }
 
 /** Forma da linha: texto e NULL exatos, número vira '#'. Só linhas da mesma forma podem casar com tolerância. */
-const forma = (r: Cell[]) => r.map((c) => (asNumber(c) !== null ? '#' : cellKey(c))).join('\u0001');
+const forma = (r: Cell[]) => JSON.stringify(r.map((c) => (asNumber(c) !== null ? '#' : cellKey(c))));
 
 /** Acima disto (pares candidatos num grupo), o pareamento máximo vira guloso em ordem, para não travar a tela. */
 const LIMITE_ARESTAS = 2_000_000;
@@ -177,7 +180,7 @@ function sameColumn(a: Cell[], b: Cell[], tol: number): boolean {
     const nums: number[] = [];
     const outros: string[] = [];
     for (const x of xs) { const n = asNumber(x); if (n !== null) nums.push(n); else outros.push(cellKey(x)); }
-    return { nums: nums.sort((p, q) => p - q), outros: outros.sort().join('\u0001') };
+    return { nums: nums.sort((p, q) => p - q), outros: JSON.stringify(outros.sort()) };
   };
   const x = split(a);
   const y = split(b);
