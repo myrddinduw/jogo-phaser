@@ -1,0 +1,82 @@
+/* Sala de Testes: simulado, treino e resultado. Carregado junto com as telas (chunk sob demanda). */
+.apt-sala, .apt-treino, .apt-painel, .apt-resultado, .simulado { max-width: 860px; margin: 0 auto; }
+.apt-painel ul { padding-left: 20px; }
+.apt-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.apt-botoes .button { margin: 0; }
+.apt-fraco-taxa { display: block; margin-top: 2px; }
+.apt-andamento { background: var(--panel2); border-left: 4px solid var(--accent); padding: 8px 12px; border-radius: 6px; }
+
+.apt-categorias { list-style: none; padding: 0; margin: 4px 0; }
+.apt-categorias a { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr minmax(150px, auto); gap: 12px; align-items: center;
+  min-height: 48px; padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; border-radius: 8px; }
+.apt-categorias a:hover { background: var(--panel2); }
+.apt-categorias .nome { font-weight: 600; }
+
+.apt-questao { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 8px 0 12px; }
+.apt-enunciado { white-space: pre-line; font-size: 1.05rem; margin-top: 0; }
+.apt-tabela { max-height: none; margin: 8px 0 12px; }
+.apt-tabela td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.apt-tabela td, .apt-tabela th { font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+.apt-grafico { margin: 8px 0 12px; }
+.apt-grafico figcaption { font-weight: 600; margin-bottom: 6px; }
+.apt-grafico ul { list-style: none; padding: 0; margin: 0; }
+.apt-grafico li { display: grid; grid-template-columns: minmax(70px, max-content) 1fr minmax(48px, max-content); gap: 8px; align-items: center; padding: 3px 0; }
+.apt-grafico .trilho { background: var(--panel2); border-radius: 4px; height: 20px; overflow: hidden; }
+.apt-grafico .barra { display: block; height: 100%; background: var(--accent); }
+.apt-grafico .val { font-variant-numeric: tabular-nums; text-align: right; }
+
+.apt-figura { max-width: 340px; margin: 8px auto 12px; background: #0f1118; border-radius: 8px; padding: 6px; }
+.apt-figura svg, .apt-opcao .fig svg { display: block; }
+
+.apt-opcoes { gap: 6px; }
+.apt-opcao { display: flex; gap: 10px; align-items: flex-start; width: 100%; margin: 0; font-family: inherit; min-height: 48px; }
+.apt-opcao .letra { font-weight: 700; color: var(--accent); min-width: 1.2em; }
+.apt-opcao .txt { flex: 1; }
+.apt-opcoes.grade { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.apt-opcao.com-figura { flex-direction: column; align-items: center; padding: 6px; }
+.apt-opcao .fig { width: 100%; max-width: 110px; }
+.apt-opcao.certa { border-color: var(--ok); outline: 2px solid var(--ok); outline-offset: -3px; opacity: 1; }
+.apt-opcao.errada { border-color: var(--bad); outline: 2px solid var(--bad); outline-offset: -3px; opacity: 1; }
+.apt-opcao:disabled { opacity: 0.75; }
+.apt-opcao.certa:disabled, .apt-opcao.errada:disabled { opacity: 1; }
+
+/* Simulado */
+.sim-topo { position: sticky; top: 0; z-index: 6; background: var(--bg); padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
+.sim-relogio { margin: 0; font-size: 1.4em; font-weight: 700; display: inline-block; margin-right: 12px; }
+.sim-contagem { display: inline-block; margin: 0; color: var(--muted); }
+.sim-numeros { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.sim-num { min-width: 44px; min-height: 44px; padding: 0; margin: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.sim-num.respondida { background: #24402f; border-color: var(--ok); }
+.sim-num.pulada { background: #3d3520; border-color: var(--accent); border-style: dashed; }
+.sim-num.atual { outline: 3px solid var(--text); outline-offset: -3px; font-weight: 700; }
+.sim-aviso { background: #3a2420; border: 1px solid var(--bad); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.sim-acoes { justify-content: space-between; }
+.sim-confirmar { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+.sim-confirmar .caixa { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; max-width: 420px; width: 100%; }
+.sim-confirmar h3 { margin-top: 0; }
+
+/* Resultado */
+.apt-nota { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+.apt-nota p { margin: 4px 0; }
+.apt-nota .grande { font-size: 1.6em; }
+.apt-revisao { background: var(--panel2); border-left: 4px solid var(--accent); padding: 8px 12px; border-radius: 6px; }
+.apt-erradas { padding-left: 0; list-style: none; }
+.apt-erradas > li { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.apt-erradas summary { cursor: pointer; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
+.apt-explicacao { white-space: pre-line; }
+.apt-resultado .stat-list li { grid-template-columns: minmax(140px, 1fr) 2fr minmax(50px, auto); }
+
+@media (max-width: 700px) {
+  .app.light main:has(.simulado) { padding-top: 0; }
+  .apt-categorias a { grid-template-columns: 1fr auto; gap: 4px 10px; }
+  .apt-categorias a .bar { grid-column: 1 / -1; grid-row: 2; }
+  .apt-opcoes.grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .apt-questao { padding: 10px 10px; }
+  .apt-figura { max-width: 270px; }
+  /* Uma linha só, rolando de lado: com 25 questões a barra não engole a tela. */
+  .sim-numeros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+  .sim-num { flex: 0 0 44px; }
+  .apt-resultado .stat-list li { grid-template-columns: 1fr auto; }
+  .apt-resultado .stat-list li .bar { grid-column: 1 / -1; grid-row: 2; }
+}
