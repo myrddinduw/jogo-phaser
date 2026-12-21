@@ -4,7 +4,30 @@ import type { CompareRules } from '../engine/types';
 export const TIPOS = ['investigacao', 'prever-saida', 'achar-erro', 'dados-sujos', 'logica', 'montar-pecas'] as const;
 export type Tipo = (typeof TIPOS)[number];
 
+export const AREAS = ['atendimento', 'cadastro', 'marketing', 'produtos', 'transacoes', 'cartoes', 'cobranca', 'fraude',
+  'credito', 'risco', 'engenharia', 'regulacao'] as const;
+export type Area = (typeof AREAS)[number];
+export type Dificuldade = 1 | 2 | 3;
+
+/** Tabela de exemplo criada como TEMP TABLE: colunas no formato "nome TIPO"; cada linha tem um valor por coluna. */
 export interface MiniTabela { nome: string; colunas: string[]; linhas: (string | number | null)[][] }
+
+/**
+ * Explicação de cada opção errada, mostrada depois da resposta. No YAML:
+ *   por_que:
+ *     1: "NULL <> texto é desconhecido, não verdadeiro."
+ * A chave é o índice da opção (0 = primeira); não pode ser a resposta certa.
+ */
+export type PorQue = Record<number, string>;
+
+/** Versão alternativa de um caso prever-saida/logica, usada nas revisões. Campos omitidos vêm do caso. */
+export interface Variante {
+  pergunta: string; consulta?: string; tabela?: MiniTabela;
+  opcoes: string[]; resposta: number; porQue: PorQue;
+}
+
+/** Etapa de um caso de investigação em várias partes: o caso só resolve quando todas passam. */
+export interface Etapa { pergunta: string; consultaOficial: string; correcao: CompareRules }
 
 export interface Case {
   id: string; distrito: number; ordem: number; titulo: string; tipo: Tipo; conceitos: string[]; chefe: boolean;
@@ -15,6 +38,19 @@ export interface Case {
   consulta?: string; tabela?: MiniTabela;
   opcoes?: string[]; resposta?: number;
   pecas?: string[]; respostaPecas?: number[];
+  /** Área do banco (padrão 'atendimento' no Distrito 1; obrigatória do 2 em diante). */
+  area: Area; dificuldade: Dificuldade; minutos: number;
+  /** Pergunta de autoexplicação mostrada depois do acerto (resposta livre, não corrigida). */
+  reflexao?: string;
+  /** Pedir "Chute / Acho que sim / Tenho certeza" antes de entregar (padrão: prever-saida e logica). */
+  pedirConfianca: boolean;
+  /** Modo cronometrado (segundos), só em prever-saida e logica. */
+  tempoLimite?: number;
+  porQue: PorQue;
+  variantes: Variante[];
+  etapas?: Etapa[];
+  /** A consulta oficial pode usar sintaxe própria do DuckDB (a explicação deve citar a diferença). */
+  permiteDuckdb: boolean;
 }
 
 export interface PlacementItem { id: string; pergunta: string; opcoes: string[]; resposta: number; conceitos: string[] }
@@ -33,6 +69,64 @@ type Raw = Record<string, unknown>;
 /** Texto corrido: quebra simples vira espaço; linha em branco e itens "1)" ou "-" mantêm a quebra. */
 export function prose(text: string): string {
   return text.trim().split(/\n\s*\n/).map((par) => par.replace(/\n(?!\s*(\d+\)|-\s|•))/g, ' ').replace(/[ \t]+/g, ' ')).join('\n\n');
+}
+
+/** Lê e valida uma tabela de exemplo. `fail` recebe a mensagem já com o contexto do chamador. */
+export function parseMiniTabela(v: unknown, fail: (msg: string) => never, exigeMini = false): MiniTabela {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return fail('tabela deve ter nome, colunas e linhas');
+  const t = v as Raw;
+  if (typeof t.nome !== 'string' || !/^[a-z_][a-z0-9_]*$/.test(t.nome)) return fail('nome de tabela inválido');
+  if (exigeMini && !t.nome.endsWith('_mini')) fail(`a tabela "${t.nome}" deve terminar em _mini`);
+  if (!Array.isArray(t.colunas) || t.colunas.length === 0) return fail('tabela sem colunas');
+  // Em lista YAML em fluxo, "[saldo DECIMAL(12,2)]" chega partido na vírgula: junta de volta os pedaços com parêntese aberto.
+  const colunas: string[] = [];
+  for (const parte of t.colunas.map((x) => String(x).trim())) {
+    const ultima = colunas[colunas.length - 1];
+    if (ultima !== undefined && (ultima.split('(').length > ultima.split(')').length)) colunas[colunas.length - 1] = `${ultima},${parte}`;
+    else colunas.push(parte);
+  }
+  for (const col of colunas) if (!/^[a-z_][a-z0-9_]*\s+\S/i.test(col.trim())) fail(`coluna "${col}" deve ter o formato "nome TIPO"`);
+  if (!Array.isArray(t.linhas)) return fail('tabela sem linhas');
+  const linhas = t.linhas as unknown[];
+  linhas.forEach((l, i) => {
+    if (!Array.isArray(l) || l.length !== colunas.length) fail(`a linha ${i + 1} da tabela deve ter ${colunas.length} valores`);
+    for (const x of l as unknown[]) if (x !== null && typeof x !== 'string' && typeof x !== 'number') fail(`valor inválido na linha ${i + 1} da tabela`);
+  });
+  return { nome: t.nome, colunas, linhas: linhas as MiniTabela['linhas'] };
+}
+
+function parseCorrecao(v: unknown): CompareRules & { antiDecoreba: boolean } {
+  const corr = (v ?? {}) as Raw;
+  return {
+    ordem: corr.ordem === true,
+    tolerancia: typeof corr.tolerancia === 'number' ? corr.tolerancia : 0.001,
+    nomesColunas: corr.nomes_colunas === true,
+    antiDecoreba: corr.anti_decoreba === true,
+  };
+}
+
+function parsePorQue(v: unknown, nOpcoes: number, resposta: number, fail: (msg: string) => never): PorQue {
+  if (v === undefined || v === null) return {};
+  if (typeof v !== 'object' || Array.isArray(v)) return fail('"por_que" deve mapear o número da opção para o texto');
+  const out: PorQue = {};
+  for (const [k, txt] of Object.entries(v as Raw)) {
+    const i = Number(k);
+    if (!Number.isInteger(i) || i < 0 || i >= nOpcoes) fail(`"por_que" cita a opção ${k}, que não existe`);
+    if (i === resposta) fail(`"por_que" é só para opções erradas (a ${k} é a certa)`);
+    if (typeof txt !== 'string' || !txt.trim()) fail(`"por_que" da opção ${k} está vazio`);
+    out[i] = prose(String(txt));
+  }
+  return out;
+}
+
+function parseOpcoes(raw: Raw, fail: (msg: string) => never): { opcoes: string[]; resposta: number } {
+  if (!Array.isArray(raw.opcoes) || raw.opcoes.length < 2) return fail('"opcoes" deve ser lista com pelo menos 2 itens');
+  const opcoes = raw.opcoes.map(String);
+  const resposta = raw.resposta;
+  if (typeof resposta !== 'number' || !Number.isInteger(resposta) || resposta < 0 || resposta >= opcoes.length) {
+    return fail(`resposta ${String(resposta)} não aponta para uma opção`);
+  }
+  return { opcoes, resposta };
 }
 
 export function parseCase(text: string, file: string): Case {
@@ -62,7 +156,6 @@ export function parseCase(text: string, file: string): Case {
   if (!TIPOS.includes(tipo)) fail(`tipo desconhecido "${tipo}" (use: ${TIPOS.join(', ')})`);
   const dicas = strList('dicas')!;
   if (dicas.length !== 3) fail(`precisa de exatamente 3 dicas (tem ${dicas.length})`);
-  const corr = (raw.correcao ?? {}) as Raw;
 
   const c: Case = {
     id: str('id')!, distrito: num('distrito')!, ordem: num('ordem')!, titulo: str('titulo')!, tipo,
@@ -70,29 +163,87 @@ export function parseCase(text: string, file: string): Case {
     historia: prose(str('historia')!), pergunta: prose(str('pergunta')!), pistas: strList('pistas', false) ?? [],
     dicas: dicas as [string, string, string], explicacao: prose(str('explicacao')!), alternativa: str('alternativa', false),
     consultaOficial: str('consulta_oficial', false), permiteVazio: raw.permite_vazio === true,
-    correcao: {
-      ordem: corr.ordem === true,
-      tolerancia: typeof corr.tolerancia === 'number' ? corr.tolerancia : 0.001,
-      nomesColunas: corr.nomes_colunas === true,
-      antiDecoreba: corr.anti_decoreba === true,
-    },
+    correcao: parseCorrecao(raw.correcao),
     consultaErrada: str('consulta_errada', false), linhaDoErro: num('linha_do_erro', false),
     consulta: str('consulta', false), opcoes: strList('opcoes', false), resposta: num('resposta', false),
     pecas: strList('pecas', false),
     respostaPecas: Array.isArray(raw.resposta_pecas) ? (raw.resposta_pecas as unknown[]).map(Number) : undefined,
+    area: 'atendimento', dificuldade: 1, minutos: 8, reflexao: str('reflexao', false),
+    pedirConfianca: tipo === 'prever-saida' || tipo === 'logica', porQue: {}, variantes: [], permiteDuckdb: false,
   };
-  if (raw.tabela) {
-    const t = raw.tabela as Raw;
-    c.tabela = { nome: String(t.nome), colunas: (t.colunas as unknown[]).map(String), linhas: t.linhas as MiniTabela['linhas'] };
+  if (raw.tabela) c.tabela = parseMiniTabela(raw.tabela, (m) => fail(`tabela: ${m}`));
+
+  const bool = (k: string): boolean | undefined => {
+    const v = raw[k];
+    if (v === undefined || v === null) return undefined;
+    if (typeof v !== 'boolean') return fail(`"${k}" deve ser true ou false`);
+    return v;
+  };
+  if (raw.area !== undefined && raw.area !== null) {
+    if (!AREAS.includes(raw.area as Area)) fail(`area desconhecida "${String(raw.area)}" (use: ${AREAS.join(', ')})`);
+    c.area = raw.area as Area;
+  } else if (c.distrito >= 2) fail('campo obrigatório "area" a partir do Distrito 2');
+  const dif = num('dificuldade', false);
+  if (dif !== undefined) {
+    if (dif !== 1 && dif !== 2 && dif !== 3) fail('"dificuldade" deve ser 1, 2 ou 3');
+    c.dificuldade = dif as Dificuldade;
+  }
+  const min = num('minutos', false);
+  if (min !== undefined) { if (!(min > 0)) fail('"minutos" deve ser maior que zero'); c.minutos = min; }
+  c.pedirConfianca = bool('pedir_confianca') ?? c.pedirConfianca;
+  c.permiteDuckdb = bool('permite_duckdb') ?? false;
+  const escolha = tipo === 'prever-saida' || tipo === 'logica';
+  const tl = num('tempo_limite', false);
+  if (tl !== undefined) {
+    if (!escolha) fail('"tempo_limite" só vale para prever-saida e logica');
+    if (!Number.isInteger(tl) || tl <= 0) fail('"tempo_limite" deve ser um número inteiro de segundos maior que zero');
+    c.tempoLimite = tl;
   }
 
   const need = (k: keyof Case, yamlKey: string) => { if (c[k] === undefined) fail(`tipo ${tipo} exige "${yamlKey}"`); };
-  if (tipo === 'investigacao' || tipo === 'dados-sujos' || tipo === 'achar-erro' || tipo === 'montar-pecas') need('consultaOficial', 'consulta_oficial');
+  const precisaOficial = (tipo === 'investigacao' && !raw.etapas) || tipo === 'dados-sujos' || tipo === 'achar-erro' || tipo === 'montar-pecas';
+  if (precisaOficial) need('consultaOficial', 'consulta_oficial');
   if (tipo === 'achar-erro') { need('consultaErrada', 'consulta_errada'); need('linhaDoErro', 'linha_do_erro'); }
   if (tipo === 'prever-saida') { need('consulta', 'consulta'); need('tabela', 'tabela'); }
   if (tipo === 'prever-saida' || tipo === 'logica') {
     need('opcoes', 'opcoes'); need('resposta', 'resposta');
     if (c.resposta! < 0 || c.resposta! >= c.opcoes!.length) fail(`resposta ${c.resposta} não aponta para uma opção`);
+  }
+  if (raw.por_que !== undefined && raw.por_que !== null) {
+    if (!escolha) fail('"por_que" só vale para prever-saida e logica');
+    c.porQue = parsePorQue(raw.por_que, c.opcoes!.length, c.resposta!, fail);
+  }
+  if (raw.variantes !== undefined && raw.variantes !== null) {
+    if (!escolha) fail('"variantes" só vale para prever-saida e logica');
+    if (!Array.isArray(raw.variantes)) fail('"variantes" deve ser lista');
+    c.variantes = (raw.variantes as unknown[]).map((v, i) => {
+      const vfail = (m: string): never => fail(`variante ${i + 1}: ${m}`);
+      if (!v || typeof v !== 'object') return vfail('formato inválido');
+      const rv = v as Raw;
+      const { opcoes, resposta } = parseOpcoes(rv, vfail);
+      if (tipo === 'logica' && (typeof rv.pergunta !== 'string' || !rv.pergunta.trim())) vfail('variante de logica precisa da própria "pergunta"');
+      const variante: Variante = {
+        pergunta: typeof rv.pergunta === 'string' ? prose(rv.pergunta) : c.pergunta, opcoes, resposta,
+        porQue: parsePorQue(rv.por_que, opcoes.length, resposta, vfail),
+      };
+      if (tipo === 'prever-saida') {
+        variante.consulta = rv.consulta !== undefined && rv.consulta !== null ? String(rv.consulta).trimEnd() : c.consulta;
+        variante.tabela = rv.tabela ? parseMiniTabela(rv.tabela, (m) => vfail(`tabela: ${m}`)) : c.tabela;
+      }
+      return variante;
+    });
+  }
+  if (raw.etapas !== undefined && raw.etapas !== null) {
+    if (tipo !== 'investigacao') fail('"etapas" só vale para investigacao');
+    if (!Array.isArray(raw.etapas) || raw.etapas.length === 0) fail('"etapas" deve ser lista com pelo menos uma etapa');
+    c.etapas = (raw.etapas as unknown[]).map((e, i) => {
+      const efail = (m: string): never => fail(`etapa ${i + 1}: ${m}`);
+      const re = (e ?? {}) as Raw;
+      if (typeof re.pergunta !== 'string' || !re.pergunta.trim()) efail('campo obrigatório "pergunta"');
+      if (re.consulta_oficial === undefined || re.consulta_oficial === null) efail('campo obrigatório "consulta_oficial"');
+      const { ordem, tolerancia, nomesColunas } = parseCorrecao(re.correcao);
+      return { pergunta: prose(String(re.pergunta)), consultaOficial: String(re.consulta_oficial).trimEnd(), correcao: { ordem, tolerancia, nomesColunas } };
+    });
   }
   if (tipo === 'montar-pecas') {
     need('pecas', 'pecas'); need('respostaPecas', 'resposta_pecas');

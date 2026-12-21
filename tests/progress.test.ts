@@ -7,6 +7,7 @@ const mk = (id: string, distrito: number, conceitos: string[], chefe = false): C
   id, distrito, ordem: 1, titulo: id, tipo: 'investigacao', conceitos, chefe, historia: '', pergunta: '', pistas: [],
   dicas: ['a', 'b', 'c'], explicacao: '', permiteVazio: false, correcao: { ordem: false, tolerancia: 0.001, nomesColunas: false, antiDecoreba: false },
   consultaOficial: 'SELECT 1',
+  area: 'atendimento', dificuldade: 1, minutos: 8, pedirConfianca: false, porQue: {}, variantes: [], permiteDuckdb: false,
 });
 
 describe('datas', () => {

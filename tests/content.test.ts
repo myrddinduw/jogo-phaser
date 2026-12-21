@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { allCases } from '../src/content/index';
-import { serializeRows, type Case } from '../src/content/schema';
+import { serializeRows, type Case, type MiniTabela } from '../src/content/schema';
 import { compareResults } from '../src/engine/compare';
 import { createNodeRunner, type NodeRunner } from './node/duckNode';
 
@@ -14,6 +14,18 @@ async function resultadoEstavel(sql: string, ordem: boolean): Promise<boolean> {
   const [x, y] = [(await A.run(sql)).rows.map((r) => JSON.stringify(r)), (await Aembaralhada.run(sql)).rows.map((r) => JSON.stringify(r))];
   if (!ordem) { x.sort(); y.sort(); }
   return JSON.stringify(x) === JSON.stringify(y);
+}
+
+/** Cria a tabela de exemplo como TEMP TABLE, roda a consulta e devolve a saída como texto de opção. */
+async function rodarNaMini(t: MiniTabela, sql: string): Promise<string> {
+  const lit = (v: string | number | null) => (v === null ? 'NULL' : typeof v === 'number' ? String(v) : `'${v.replace(/'/g, "''")}'`);
+  await A.exec(`CREATE OR REPLACE TEMP TABLE ${t.nome} (${t.colunas.join(', ')})`);
+  try {
+    if (t.linhas.length) await A.exec(`INSERT INTO ${t.nome} VALUES ${t.linhas.map((r) => `(${r.map(lit).join(', ')})`).join(', ')}`);
+    return serializeRows((await A.run(sql)).rows);
+  } finally {
+    await A.exec(`DROP TABLE IF EXISTS ${t.nome}`);
+  }
 }
 
 const cases = allCases();
@@ -49,15 +61,28 @@ describe('conteúdo', () => {
   });
 
   it.each(cases.filter((c) => c.tipo === 'prever-saida').map((c) => [c.id, c] as [string, Case]))('%s: a opção certa é a saída real', async (_id, c) => {
-    const t = c.tabela!;
-    const lit = (v: string | number | null) => (v === null ? 'NULL' : typeof v === 'number' ? String(v) : `'${v.replace(/'/g, "''")}'`);
-    await A.exec(`CREATE OR REPLACE TEMP TABLE ${t.nome} (${t.colunas.join(', ')})`);
-    if (t.linhas.length) await A.exec(`INSERT INTO ${t.nome} VALUES ${t.linhas.map((r) => `(${r.map(lit).join(', ')})`).join(', ')}`);
-    const r = await A.run(c.consulta!);
-    await A.exec(`DROP TABLE ${t.nome}`);
-    expect(serializeRows(r.rows)).toBe(c.opcoes![c.resposta!]);
+    expect(await rodarNaMini(c.tabela!, c.consulta!)).toBe(c.opcoes![c.resposta!]);
     expect(new Set(c.opcoes).size).toBe(c.opcoes!.length);
   });
+
+  const variantes = cases.filter((c) => c.tipo === 'prever-saida').flatMap((c) => c.variantes.map((v, i) => [`${c.id} variante ${i + 1}`, v] as const));
+  it.each(variantes)('%s: a variante roda e produz o texto da opção certa', async (_id, v) => {
+    expect(await rodarNaMini(v.tabela!, v.consulta!)).toBe(v.opcoes[v.resposta]);
+    expect(new Set(v.opcoes).size).toBe(v.opcoes.length);
+  });
+
+  it('variantes de logica têm opções distintas', () => {
+    for (const c of cases.filter((x) => x.tipo === 'logica')) for (const v of c.variantes) expect(new Set(v.opcoes).size, c.id).toBe(v.opcoes.length);
+  });
+
+  it('as etapas de investigação rodam nas bases A e B e dão resultado estável', async () => {
+    for (const c of cases) for (const [i, e] of (c.etapas ?? []).entries()) {
+      for (const db of [A, B]) expect((await db.run(e.consultaOficial)).rows.length, `${c.id} etapa ${i + 1}`).toBeGreaterThan(0);
+      expect(await resultadoEstavel(e.consultaOficial, e.correcao.ordem), `${c.id} etapa ${i + 1}`).toBe(true);
+    }
+  });
+
+  it.todo('nenhuma consulta oficial usa sintaxe que portabilityNotes marca, salvo com permite_duckdb e explicação citando a diferença');
 
   it.each(cases.filter((c) => c.tipo === 'montar-pecas').map((c) => [c.id, c] as [string, Case]))('%s: as peças certas formam a consulta oficial', async (_id, c) => {
     const montada = c.respostaPecas!.map((i) => c.pecas![i]).join(' ');
@@ -105,5 +130,42 @@ describe('anti-decoreba', () => {
     const chumbada = c.consultaOficial!.replace(/WHERE[\s\S]*?(ORDER BY)/, `WHERE conta_id IN (${ids}) AND tipo = 'saque' AND valor > 1000\n  $1`);
     expect(compareResults(await A.run(chumbada), a, c.correcao).ok).toBe(true);
     expect(compareResults(await B.run(chumbada), await B.run(c.consultaOficial!), c.correcao).ok).toBe(false);
+  });
+});
+
+import { fillGap, type ConceptCard } from '../src/content/concepts';
+import { allConceptCards, conceptCard } from '../src/content/index';
+import { auroraSchema } from '../src/data/schema';
+
+describe('cartões de conceito', () => {
+  const cards = allConceptCards();
+  it('cada conceito citado nos casos do Distrito 1 tem cartão, e os ids dos cartões são únicos', () => {
+    for (const k of new Set(casesOfDistrict(1).flatMap((c) => c.conceitos))) expect(conceptCard(k), `cartão de ${k}`).toBeDefined();
+    expect(new Set(cards.map((c) => c.id)).size).toBe(cards.length);
+  });
+
+  it('nomes de mini-tabelas terminam em _mini (cartões) e nenhuma tabela de exemplo colide com o Banco Aurora', () => {
+    const aurora = new Set(auroraSchema().map((t) => t.name));
+    for (const c of cards) expect(c.exemploResolvido.tabelaMini.nome, c.id).toMatch(/_mini$/);
+    const nomes = [
+      ...cards.map((c) => c.exemploResolvido.tabelaMini.nome),
+      ...cases.flatMap((c) => [c.tabela?.nome, ...c.variantes.map((v) => v.tabela?.nome)]).filter((n): n is string => !!n),
+    ];
+    for (const n of nomes) expect(aurora.has(n), n).toBe(false);
+  });
+
+  it.each(cards.map((c) => [c.id, c] as [string, ConceptCard]))('%s: o exemplo resolvido roda na tabela_mini e produz o resultado', async (_id, c) => {
+    expect(await rodarNaMini(c.exemploResolvido.tabelaMini, c.exemploResolvido.consulta)).toBe(c.exemploResolvido.resultado);
+  });
+
+  it.each(cards.map((c) => [c.id, c] as [string, ConceptCard]))('%s: a opção certa da lacuna produz o mesmo resultado, e as erradas não', async (_id, c) => {
+    const t = c.exemploResolvido.tabelaMini;
+    expect(await rodarNaMini(t, fillGap(c, c.exemploLacuna.resposta))).toBe(c.exemploResolvido.resultado);
+    expect(new Set(c.exemploLacuna.opcoes).size).toBe(c.exemploLacuna.opcoes.length);
+    for (let i = 0; i < c.exemploLacuna.opcoes.length; i++) {
+      if (i === c.exemploLacuna.resposta) continue;
+      const saida = await rodarNaMini(t, fillGap(c, i)).catch(() => 'erro');
+      expect(saida, `opção ${i}: ${c.exemploLacuna.opcoes[i]}`).not.toBe(c.exemploResolvido.resultado);
+    }
   });
 });

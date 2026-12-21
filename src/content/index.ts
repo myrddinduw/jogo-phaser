@@ -1,9 +1,12 @@
+import { parseConcepts, type ConceptCard } from './concepts';
 import { parseCase, parsePlacement, type Case, type PlacementItem } from './schema';
 
 const caseFiles = import.meta.glob('/content/d*/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const placementFiles = import.meta.glob('/content/nivelamento/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const conceptFiles = import.meta.glob('/content/conceitos/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 let cache: Case[] | null = null;
+let conceptCache: ConceptCard[] | null = null;
 
 export function allCases(): Case[] {
   if (!cache) {
@@ -24,3 +27,11 @@ export function placementItems(distrito: number): PlacementItem[] {
   }
   return [];
 }
+
+export function allConceptCards(): ConceptCard[] {
+  conceptCache ??= Object.entries(conceptFiles).flatMap(([file, text]) => parseConcepts(text, file));
+  return conceptCache;
+}
+
+export const conceptCard = (id: string): ConceptCard | undefined => allConceptCards().find((c) => c.id === id);
+export const conceptCards = (distrito: number): ConceptCard[] => allConceptCards().filter((c) => c.distrito === distrito);
