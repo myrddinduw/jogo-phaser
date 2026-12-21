@@ -188,3 +188,31 @@ describe('marcar cartão técnico', () => {
     expect(p.events[0].correto).toBe(false);
   });
 });
+
+describe('salvarRascunho (história apagada em outro aparelho)', () => {
+  it('editar uma história cujo id já tem lápide salva com id novo e avisa', async () => {
+    const { emptyProgress, salvarHistoria, apagarHistoria, historiasAtivas } = await import('../src/progress/model');
+    const { salvarRascunho } = await import('../src/selecao/entrevistaUi');
+    const agora = new Date('2026-12-21T12:00:00Z');
+    let p = salvarHistoria(emptyProgress(), { id: 'h1', titulo: 'T', tema: 'hackathon', situacao: 's', tarefa: 't', acao: 'a', resultado: 'r', palavrasChave: [] }, new Date('2026-12-20T10:00:00Z'));
+    const r = { ...rascunhoDeHistoria(p.historias.h1), titulo: 'Editado' };
+    p = apagarHistoria(p, 'h1', new Date('2026-12-20T11:00:00Z')); // chegou pela sincronização
+    const out = salvarRascunho(p, r, agora, () => 0);
+    expect(out.id).not.toBe('h1');
+    expect(out.progress.historias.h1.apagada).toBe(true);
+    expect(historiasAtivas(out.progress).map((h) => [h.id, h.titulo])).toEqual([[out.id, 'Editado']]);
+    expect(out.aviso).toMatch(/apagada/);
+  });
+
+  it('história nova ou editada normalmente: salva e avisa "História salva."', async () => {
+    const { emptyProgress, historiasAtivas } = await import('../src/progress/model');
+    const { salvarRascunho } = await import('../src/selecao/entrevistaUi');
+    const agora = new Date('2026-12-21T12:00:00Z');
+    const nova = salvarRascunho(emptyProgress(), { ...rascunhoVazio('hackathon'), titulo: 'A', acao: 'x' }, agora, () => 0);
+    expect(nova.aviso).toBe('História salva.');
+    const editada = salvarRascunho(nova.progress, { ...rascunhoDeHistoria(nova.progress.historias[nova.id]), titulo: 'B' }, agora);
+    expect(editada.id).toBe(nova.id);
+    expect(editada.aviso).toBe('História salva.');
+    expect(historiasAtivas(editada.progress).map((h) => h.titulo)).toEqual(['B']);
+  });
+});

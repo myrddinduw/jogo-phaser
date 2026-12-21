@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { apagarHistoria, historiasAtivas, salvarHistoria, type Historia } from '../../../progress/model';
+import { apagarHistoria, historiasAtivas, type Historia } from '../../../progress/model';
 import { useProgress } from '../../../progress/useProgress';
 import { LETRAS, modeloStar, modelosStar, type Letra } from '../../../selecao/entrevista';
 import {
-  guardarRascunho, historiaDoRascunho, lerRascunho, limparRascunho, novoIdHistoria, rascunhoDeHistoria,
-  rascunhoPronto, rascunhoVazio, temNumero, type Rascunho,
+  guardarRascunho, lerRascunho, limparRascunho, rascunhoDeHistoria,
+  rascunhoPronto, rascunhoVazio, salvarRascunho, temNumero, type Rascunho,
 } from '../../../selecao/entrevistaUi';
 
 export const ROTULOS_LETRA: Record<Letra, string> = {
@@ -33,12 +33,10 @@ export function Historias() {
         onCancelar={() => { setRascunho(null); setAviso(null); }}
         onSalvar={() => {
           const agora = new Date();
-          update((p) => {
-            const id = rascunho.id ?? novoIdHistoria(p.historias, agora);
-            return salvarHistoria(p, historiaDoRascunho(rascunho, id), agora);
-          });
+          let aviso = '';
+          update((p) => { const r = salvarRascunho(p, rascunho, agora); aviso = r.aviso; return r.progress; });
           setRascunho(null);
-          setAviso('História salva.');
+          setAviso(aviso);
         }} />
     );
   }

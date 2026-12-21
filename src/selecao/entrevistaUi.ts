@@ -1,5 +1,5 @@
 import {
-  localDay, recordEvent, registrarCartaoTecnico, tecId, type Historia, type HistoriaNova, type Progress, type ProgressEvent, type ReviewItem,
+  localDay, recordEvent, registrarCartaoTecnico, salvarHistoria, tecId, type Historia, type HistoriaNova, type Progress, type ProgressEvent, type ReviewItem,
 } from '../progress/model';
 import { sortearPergunta, type AreaTecnica, type CartaoTecnico, type PerguntaComportamental } from './entrevista';
 
@@ -121,6 +121,25 @@ export const historiaDoRascunho = (r: Rascunho, id: string): HistoriaNova => ({
   id, titulo: r.titulo.trim(), tema: r.tema, situacao: r.situacao.trim(), tarefa: r.tarefa.trim(),
   acao: r.acao.trim(), resultado: r.resultado.trim(), palavrasChave: separarPalavras(r.palavras),
 });
+
+export const AVISO_HISTORIA_SALVA = 'História salva.';
+export const AVISO_HISTORIA_APAGADA = 'Essa história tinha sido apagada (talvez em outro aparelho). O texto foi salvo como uma história nova.';
+
+/**
+ * Salva o rascunho: história nova ganha id novo; a editada fica com o mesmo id, salvo se ele já é uma lápide (a
+ * história foi apagada, por exemplo em outro aparelho, enquanto era editada aqui). salvarHistoria não ressuscita
+ * lápides, então aí o texto vai para um id novo, com um aviso, em vez de se perder.
+ */
+export function salvarRascunho(
+  p: Progress, r: Rascunho, agora: Date, rand: () => number = Math.random,
+): { progress: Progress; id: string; aviso: string } {
+  const apagada = r.id !== null && !!p.historias[r.id]?.apagada;
+  const id = r.id === null || apagada ? novoIdHistoria(p.historias, agora, rand) : r.id;
+  return {
+    progress: salvarHistoria(p, historiaDoRascunho(r, id), agora), id,
+    aviso: apagada ? AVISO_HISTORIA_APAGADA : AVISO_HISTORIA_SALVA,
+  };
+}
 
 const CHAVE_RASCUNHO = 'detetive.entrevista.rascunho';
 
