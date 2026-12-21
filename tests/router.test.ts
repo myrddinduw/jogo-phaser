@@ -78,5 +78,33 @@ describe('rotas da Sala de Cases', () => {
   });
   it('ida e volta', () => {
     for (const h of ['#/selecao/cases', '#/selecao/case/bi-painel']) expect(routeToHash(parseRoute(h))).toBe(h);
+    });
+  });
+});
+
+import { CATEGORIAS } from '../src/aptidao';
+import { CATEGORIAS_ROTA } from '../src/app/router';
+
+describe('rotas da Sala de Testes', () => {
+  it('lê sala, simulados e treino por categoria', () => {
+    expect(parseRoute('#/selecao/testes')).toEqual({ name: 'selecao-testes' });
+    expect(parseRoute('#/selecao/simulado/10')).toEqual({ name: 'selecao-simulado', tipo: 10 });
+    expect(parseRoute('#/selecao/simulado/20')).toEqual({ name: 'selecao-simulado', tipo: 20 });
+    expect(parseRoute('#/selecao/treino/matrizes')).toEqual({ name: 'selecao-treino', categoria: 'matrizes' });
+  });
+  it('recusa simulado de outro tamanho e categoria desconhecida', () => {
+    expect(parseRoute('#/selecao/simulado/15')).toEqual({ name: 'inicio' });
+    expect(parseRoute('#/selecao/simulado')).toEqual({ name: 'inicio' });
+    expect(parseRoute('#/selecao/treino/xadrez')).toEqual({ name: 'inicio' });
+    expect(parseRoute('#/selecao/treino')).toEqual({ name: 'inicio' });
+    expect(parseRoute('#/selecao/testes/extra')).toEqual({ name: 'inicio' });
+  });
+  it('ida e volta preserva o hash', () => {
+    for (const h of ['#/selecao/testes', '#/selecao/simulado/10', '#/selecao/simulado/20', '#/selecao/treino/logica']) {
+      expect(routeToHash(parseRoute(h))).toBe(h);
+    }
+  });
+  it('a lista de categorias do roteador é a mesma da Sala de Testes', () => {
+    expect([...CATEGORIAS_ROTA]).toEqual(CATEGORIAS);
   });
 });
