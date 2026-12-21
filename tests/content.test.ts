@@ -124,22 +124,27 @@ describe('Distrito 1', () => {
     for (const k of D1) expect(cs.filter((c) => c.conceitos.includes(k)).length, k).toBeGreaterThanOrEqual(3);
     expect([...new Set(cs.flatMap((c) => c.conceitos))].sort()).toEqual([...D1].sort());
   });
-  it('tem 15 casos com a distribuição de tipos do pacote e exatamente um caso-chefe anti-decoreba', () => {
+  it('tem 17 casos com a distribuição de tipos do pacote e exatamente um caso-chefe anti-decoreba', () => {
     const cs = casesOfDistrict(1);
-    expect(cs).toHaveLength(15);
+    expect(cs).toHaveLength(17);
     const porTipo: Record<string, number> = {};
     for (const c of cs) porTipo[c.tipo] = (porTipo[c.tipo] ?? 0) + 1;
-    expect(porTipo).toEqual({ investigacao: 6, 'prever-saida': 2, 'achar-erro': 2, 'dados-sujos': 2, logica: 2, 'montar-pecas': 1 });
+    expect(porTipo).toEqual({ investigacao: 6, 'prever-saida': 2, 'achar-erro': 2, 'dados-sujos': 2, logica: 4, 'montar-pecas': 1 });
     const chefes = cs.filter((c) => c.chefe);
     expect(chefes).toHaveLength(1);
     expect(chefes[0].id).toBe('d1-15');
     expect(chefes[0].correcao.antiDecoreba).toBe(true);
   });
+  it('ordem 1..N sem repetir, com o chefe por último', () => {
+    const cs = casesOfDistrict(1);
+    expect(cs.map((c) => c.ordem)).toEqual(cs.map((_, i) => i + 1));
+    expect(cs[cs.length - 1].chefe).toBe(true);
+  });
   it('todo caso tem reflexão, e os de lógica são cronometrados (90 s) com pelo menos 2 variantes', () => {
     const cs = casesOfDistrict(1);
     for (const c of cs) expect(c.reflexao, c.id).toBeTruthy();
     const logica = cs.filter((c) => c.tipo === 'logica');
-    expect(logica.map((c) => c.id).sort()).toEqual(['d1-05', 'd1-10']);
+    expect(logica.map((c) => c.id).sort()).toEqual(['d1-05', 'd1-10', 'd1-16', 'd1-17']);
     for (const c of logica) {
       expect(c.tempoLimite, c.id).toBe(90);
       expect(c.variantes.length, c.id).toBeGreaterThanOrEqual(2);
@@ -151,6 +156,29 @@ describe('Distrito 1', () => {
     expect(txt((await A.run('SELECT NULL AND FALSE, NULL OR TRUE, NOT NULL')).rows[0])).toBe(c.opcoes![c.resposta!]);
     const v = c.variantes[0];
     expect(txt((await A.run('SELECT NULL AND TRUE, NULL OR FALSE, NULL = NULL')).rows[0])).toBe(v.opcoes[v.resposta]);
+  });
+  it('d1-16: sem parênteses o AND vem antes do OR (resposta e 1ª variante conferidas no DuckDB)', async () => {
+    const fichas = "(VALUES ('Ana', 'alta_renda', 9000), ('Beto', 'private', 15000), ('Caio', 'private', 40000), ('Dora', 'varejo', 30000)) AS t(nome, segmento, renda_mensal)";
+    const nomes = async (where: string) => {
+      const r = (await A.run(`SELECT nome FROM ${fichas} WHERE ${where} ORDER BY nome`)).rows.map((x) => x[0]!);
+      return r.length === 1 ? `Só ${r[0]}` : `${r.slice(0, -1).join(', ')} e ${r[r.length - 1]}`;
+    };
+    const c = casesOfDistrict(1).find((x) => x.id === 'd1-16')!;
+    expect(c.historia + c.pergunta).toContain("segmento = 'alta_renda' OR segmento = 'private' AND renda_mensal > 20000");
+    expect(await nomes("segmento = 'alta_renda' OR segmento = 'private' AND renda_mensal > 20000")).toBe(c.opcoes![c.resposta!]);
+    const v = c.variantes[0];
+    expect(v.pergunta).toContain("(segmento = 'alta_renda' OR segmento = 'private') AND renda_mensal > 20000");
+    expect(await nomes("(segmento = 'alta_renda' OR segmento = 'private') AND renda_mensal > 20000")).toBe(v.opcoes[v.resposta]);
+  });
+  it('d1-17: <> não deixa passar NULL (resposta e 1ª variante conferidas no DuckDB)', async () => {
+    const fichas = "(VALUES ('SP'), ('RJ'), (NULL), ('MG'), (NULL)) AS t(uf)";
+    const conta = async (where: string) => (await A.run(`SELECT count(*) FROM ${fichas} WHERE ${where}`)).rows[0][0];
+    const c = casesOfDistrict(1).find((x) => x.id === 'd1-17')!;
+    expect(c.historia + c.pergunta).toContain("WHERE uf <> 'SP'");
+    expect(await conta("uf <> 'SP'")).toBe(c.opcoes![c.resposta!]);
+    const v = c.variantes[0];
+    expect(v.pergunta).toContain("WHERE NOT (uf = 'SP')");
+    expect(await conta("NOT (uf = 'SP')")).toBe(v.opcoes[v.resposta]);
   });
 });
 
