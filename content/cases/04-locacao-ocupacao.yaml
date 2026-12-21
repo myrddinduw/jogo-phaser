@@ -1,0 +1,80 @@
+id: locacao-ocupacao
+setor: locacao
+titulo: Comprar mais SUVs?
+empresa: Rodavia Locadora
+contexto: |
+  A Rodavia Locadora tem 150 carros: 60 econômicos, 45 intermediários, 30 SUVs e 15 executivos.
+  A diretoria quer saber se vale comprar mais SUVs para a frota de abril.
+  Você tem as locações de março de 2024, um mês de 31 dias.
+base: locacao
+etapas:
+  - tipo: pedido
+    pergunta: Qual é a pergunta de negócio?
+    opcoes:
+      - A demanda por SUV justifica aumentar essa parte da frota?
+      - Qual é o carro mais bonito da frota?
+      - Quantos carros a locadora tem?
+      - Qual filial tem mais funcionários?
+    resposta: 0
+    por_que:
+      1: Gosto não decide compra de frota.
+      2: Você já sabe a resposta pelo contexto; ela não ajuda a decidir.
+      3: Não tem relação com a compra de SUVs.
+  - tipo: estrutura
+    pergunta: Como você estrutura a análise?
+    opcoes:
+      - "Ocupação (dias alugados ÷ dias disponíveis) × receita por carro × sazonalidade, por categoria"
+      - "Preço de compra de um SUV novo"
+      - "Número de locações de cada filial, sem separar categoria"
+      - "Opinião dos atendentes sobre o que os clientes pedem"
+    resposta: 0
+    por_que:
+      1: O preço importa depois; primeiro você precisa saber se o SUV é usado.
+      2: Sem separar a categoria, você não vê o SUV.
+      3: Ajuda como pista, mas não mede a demanda.
+  - tipo: estimativa
+    pergunta: |
+      Uma locadora saudável aluga cada carro em cerca de 75% dos dias. Quantas diárias os 30 SUVs fariam em
+      março (31 dias) com essa ocupação?
+    unidade: diárias
+    faixa: [600, 800]
+    referencia: 700
+    raciocinio: 30 carros × 31 dias = 930 dias disponíveis; 75% de 930 ≈ 700 diárias.
+  - tipo: sql
+    pergunta: Para cada categoria, mostre quantas locações e quantas diárias (soma dos dias) houve em março.
+    dicas:
+      - A categoria está em loc_carros; as locações, em loc_locacoes. Ligue pelo id do carro.
+      - Agrupe por categoria. COUNT(*) conta locações e SUM(l.dias) soma as diárias.
+      - "SELECT c.categoria, COUNT(*), SUM(l.dias) FROM loc_locacoes l JOIN loc_carros c ON … GROUP BY c.categoria"
+    consulta_oficial: |
+      SELECT c.categoria, COUNT(*) AS locacoes, SUM(l.dias) AS diarias
+      FROM loc_locacoes l
+      JOIN loc_carros c ON c.id = l.carro_id
+      GROUP BY c.categoria
+      ORDER BY c.categoria
+    correcao:
+      anti_decoreba: true
+    explicacao: |
+      Com as diárias de cada categoria, a ocupação é diárias ÷ (carros × 31). Atenção: um carro que ficou parado
+      o mês todo não aparece no JOIN, então use o tamanho da frota do contexto, não a contagem de carros do resultado.
+  - tipo: indicadores
+    pergunta: Escolha 2 ou 3 indicadores para decidir a compra.
+    opcoes:
+      - Taxa de ocupação por categoria (diárias ÷ dias disponíveis)
+      - Receita por carro no mês, por categoria
+      - Duração média da locação
+      - Total de carros na frota
+      - Número de filiais
+      - Quilometragem média dos carros
+    certos: [0, 1]
+    aceitaveis: [2]
+    por_que:
+      3: É o tamanho da frota, não o uso dela.
+      4: Não mede demanda por categoria.
+      5: Mede desgaste e manutenção, não se falta carro.
+  - tipo: recomendacao
+    pergunta: Escreva em até 3 frases o que você recomenda para a diretoria.
+    exemplo: |
+      Os SUVs ficaram alugados em só 31% dos dias de março (291 diárias para 30 carros), contra mais de 70% nas
+      outras categorias. Recomendo não comprar SUVs agora e testar uma promoção de SUV para famílias em abril.
+      O risco é março ser um mês fraco para SUV, então compare com outros meses antes de decidir.

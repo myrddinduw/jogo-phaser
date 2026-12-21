@@ -1,0 +1,85 @@
+id: cimento-participacao
+setor: cimento
+titulo: Quem levou o Nordeste?
+empresa: Cimentos Pedraluz
+contexto: |
+  A Cimentos Pedraluz vende cimento em 15 estados e acompanha as vendas de todo o mercado por região.
+  No 1º semestre de 2024, a empresa tinha perto de 29% do mercado do Nordeste.
+  A diretoria comercial quer saber como ficou a participação em cada região no 2º semestre.
+base: cimento
+etapas:
+  - tipo: pedido
+    pergunta: Qual é a pergunta de negócio?
+    opcoes:
+      - Em quais regiões a Pedraluz ganhou ou perdeu participação de mercado no 2º semestre?
+      - Quantas toneladas a Pedraluz vendeu no ano?
+      - Qual é o preço do saco de cimento?
+      - Quantas fábricas a empresa tem?
+    resposta: 0
+    por_que:
+      1: Volume sozinho engana. Você pode vender mais e perder mercado, se o mercado cresceu mais.
+      2: Preço pode ser uma causa, mas não é a pergunta.
+      3: Não diz nada sobre participação.
+  - tipo: estrutura
+    pergunta: Como você estrutura a análise?
+    opcoes:
+      - "Participação = vendas da Pedraluz ÷ vendas do mercado, por região e período; depois quem ganhou o que ela perdeu"
+      - "Vendas da Pedraluz por estado, sem olhar o mercado"
+      - "Custo de produção de cada fábrica"
+      - "Pesquisa de satisfação com os clientes"
+    resposta: 0
+    por_que:
+      1: Sem o mercado, você não sabe se a queda é da empresa ou do setor inteiro.
+      2: É uma árvore de custo; não mede participação.
+      3: Pode ajudar a explicar depois, mas não mostra onde a participação mudou.
+  - tipo: estimativa
+    pergunta: |
+      O Nordeste comprou cerca de 1,7 milhão de toneladas no 2º semestre. Se a Pedraluz tivesse mantido 29% de
+      participação, quantas mil toneladas ela teria vendido lá?
+    unidade: mil toneladas
+    faixa: [450, 540]
+    referencia: 493
+    raciocinio: 1.700 mil × 29% ≈ 493 mil toneladas. Compare com o que ela vendeu de fato na consulta.
+  - tipo: sql
+    pergunta: |
+      Para cada região, no 2º semestre (trimestres '2024-T3' e '2024-T4'), mostre o total vendido pelo mercado e o
+      total vendido pela Pedraluz, em toneladas.
+    dicas:
+      - Tudo está em cim_mercado. Filtre os trimestres e agrupe por região.
+      - O total do mercado é SUM(toneladas). Para somar só a Pedraluz, some toneladas quando empresa = 'Pedraluz' e 0 quando não.
+      - "SELECT regiao, SUM(toneladas), SUM(CASE WHEN empresa = 'Pedraluz' THEN toneladas ELSE 0 END) FROM cim_mercado WHERE … GROUP BY regiao"
+    consulta_oficial: |
+      SELECT regiao,
+             SUM(toneladas) AS mercado,
+             SUM(CASE WHEN empresa = 'Pedraluz' THEN toneladas ELSE 0 END) AS pedraluz
+      FROM cim_mercado
+      WHERE trimestre IN ('2024-T3', '2024-T4')
+      GROUP BY regiao
+      ORDER BY regiao
+    correcao:
+      anti_decoreba: true
+    explicacao: |
+      Com o mercado e a empresa na mesma linha, a participação é pedraluz ÷ mercado. No Nordeste ela despencou,
+      enquanto nas outras regiões ficou parecida com a do 1º semestre.
+  - tipo: indicadores
+    pergunta: Escolha 2 ou 3 indicadores para a diretoria comercial.
+    opcoes:
+      - Participação de mercado por região e trimestre
+      - Participação de cada concorrente por região
+      - Toneladas vendidas pela Pedraluz
+      - Preço da ação da empresa
+      - Número de estados atendidos
+      - Consumo de energia das fábricas
+    certos: [0, 1]
+    aceitaveis: [2]
+    por_que:
+      3: Mede o humor do mercado financeiro, não a disputa por clientes.
+      4: Já é conhecido e não muda com a perda de mercado.
+      5: É um indicador de custo industrial, não de mercado.
+  - tipo: recomendacao
+    pergunta: Escreva em até 3 frases o que você recomenda para a diretoria comercial.
+    exemplo: |
+      A participação da Pedraluz no Nordeste caiu de 29% no 1º semestre para 13% no 2º, enquanto nas outras regiões
+      ficou perto de 30%. Recomendo entender o avanço da Rochedo na região e preparar uma proposta de preço e prazo
+      para os maiores clientes do Nordeste. O risco é entrar numa guerra de preços, então defina antes até onde a
+      margem aguenta.

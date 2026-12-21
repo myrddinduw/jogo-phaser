@@ -1,0 +1,107 @@
+id: bi-painel
+setor: bi
+titulo: Um painel de uma página
+empresa: Mercados Tucanú
+contexto: |
+  A rede Mercados Tucanú tem 3 lojas e vende também por app.
+  O diretor quer um painel de uma página para acompanhar 2024 mês a mês.
+  Você recebeu a tabela de resumo mensal e vai decidir o que entra no painel e com qual gráfico.
+base: bi
+etapas:
+  - tipo: pedido
+    pergunta: Qual pergunta o painel precisa responder?
+    opcoes:
+      - Estamos batendo a meta de vendas, e o que puxa o resultado (loja e canal)?
+      - Quantas linhas tem a tabela de vendas?
+      - Qual é a cor oficial da marca?
+      - Quais produtos estão em promoção hoje?
+    resposta: 0
+    por_que:
+      1: É um detalhe técnico, não uma pergunta de negócio.
+      2: Não ajuda o diretor a decidir nada.
+      3: É assunto do dia a dia da loja, não do acompanhamento do ano.
+  - tipo: estrutura
+    pergunta: Como você organiza o painel?
+    opcoes:
+      - "Topo: receita do mês × meta; meio: evolução mensal; base: quebra por loja e por canal"
+      - "Um gráfico para cada coluna da tabela, na ordem em que aparecem"
+      - "Só uma tabela com todos os números"
+      - "Um gráfico de pizza com cada mês como fatia"
+    resposta: 0
+    por_que:
+      1: Segue a tabela, não a pergunta; o diretor teria de montar a história sozinho.
+      2: Tem tudo, mas não destaca nada; o diretor não vê a meta de relance.
+      3: Pizza com 12 fatias é ilegível e não mostra tendência.
+  - tipo: estimativa
+    pergunta: |
+      Cada loja física fatura cerca de 200 mil reais por mês. Quanto a rede fatura por mês nas lojas físicas,
+      juntando as 3, sem contar o app?
+    unidade: mil reais
+    faixa: [540, 660]
+    referencia: 600
+    raciocinio: 3 × 200 mil = 600 mil reais por mês. Um número de referência ajuda a perceber erro de escala no painel.
+  - tipo: grafico
+    pergunta: Escolha o gráfico certo para cada pergunta do painel.
+    consulta_apoio: |
+      SELECT mes, SUM(receita) AS receita, SUM(meta) AS meta
+      FROM bi_vendas_mensais
+      GROUP BY mes
+      ORDER BY mes
+    itens:
+      - pergunta: Como a receita total evoluiu ao longo dos 12 meses?
+        opcoes: [Linha, Pizza, Dispersão, Cartão com um número]
+        resposta: 0
+        por_que:
+          1: Pizza mostra partes de um todo, não evolução no tempo.
+          2: Dispersão relaciona duas medidas; aqui o eixo é o tempo.
+          3: Um número só não mostra a tendência.
+      - pergunta: Qual loja faturou mais no ano?
+        opcoes: [Barras, Linha, Pizza com 12 fatias, Dispersão]
+        resposta: 0
+        por_que:
+          1: Linha sugere continuidade entre lojas, que são categorias separadas.
+          2: Doze fatias são ilegíveis, e a pergunta compara 3 lojas, não 12 meses.
+          3: Não há segunda medida para relacionar.
+      - pergunta: A receita do mês passado bateu a meta?
+        opcoes: [Cartão com o número e a meta ao lado, Dispersão, Pizza, Tabela com todos os meses]
+        resposta: 0
+        por_que:
+          1: Não há relação entre duas medidas para mostrar.
+          2: Pizza não compara um valor com uma meta.
+          3: A resposta fica escondida no meio de muitos números.
+      - pergunta: Quanto o app representa da receita do ano?
+        opcoes: [Rosca com 2 fatias (loja física e app), Dispersão, Linha de cada loja, Tabela com todas as linhas]
+        resposta: 0
+        por_que:
+          1: Não há duas medidas para relacionar.
+          2: Mostra o tempo, não a fatia do app no total.
+          3: O diretor teria de fazer a conta de cabeça.
+      - pergunta: Existe relação entre o número de pedidos e a receita das lojas?
+        opcoes: [Dispersão, Pizza, Cartão com um número, Rosca]
+        resposta: 0
+        por_que:
+          1: Pizza não relaciona duas medidas.
+          2: Um número só não mostra relação.
+          3: Rosca é parte de um todo, como a pizza.
+  - tipo: indicadores
+    pergunta: Escolha 2 ou 3 indicadores para o topo do painel.
+    opcoes:
+      - Receita do mês × meta (% atingido)
+      - Participação do app na receita
+      - Crescimento sobre o mês anterior
+      - Número de linhas da tabela
+      - Total de lojas da rede
+      - Média de todas as colunas
+    certos: [0, 1]
+    aceitaveis: [2]
+    por_que:
+      3: Não é um indicador de negócio.
+      4: Quase nunca muda; não precisa de destaque.
+      5: Misturar colunas diferentes numa média não significa nada.
+  - tipo: recomendacao
+    pergunta: Escreva em até 3 frases o que o painel mostrou e o que você recomenda.
+    exemplo: |
+      O painel mostra a rede abaixo da meta de abril a agosto, e só a loja Litoral explica isso: ela ficou abaixo da
+      meta nesses 5 meses. Recomendo rever a meta da Litoral para a baixa temporada e dar destaque ao app, que mais
+      que dobrou de janeiro a dezembro. O risco é baixar a meta e acomodar a equipe, então use a média dos últimos
+      anos como referência.

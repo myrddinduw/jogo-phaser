@@ -1,0 +1,86 @@
+id: varejo-queda-loja
+setor: varejo
+titulo: A loja que parou de vender
+empresa: Cosméticos Lumiara
+contexto: |
+  A Cosméticos Lumiara tem 6 lojas em Pernambuco.
+  O faturamento da loja Shopping Norte caiu cerca de 40% de julho para agosto de 2024, e a gerente regional quer
+  saber o motivo antes de mexer na equipe.
+base: varejo
+etapas:
+  - tipo: pedido
+    pergunta: Qual é a pergunta de negócio?
+    opcoes:
+      - O que explica a queda de vendas da loja Shopping Norte em agosto?
+      - Qual é a loja que mais vende na rede?
+      - A equipe da Shopping Norte deve ser trocada?
+      - Quanto a rede vai faturar no Natal?
+    resposta: 0
+    por_que:
+      1: Comparar lojas não explica o que mudou numa delas.
+      2: Essa é uma decisão possível no fim, não a pergunta; começar por ela é pular a análise.
+      3: Previsão de Natal não ajuda a entender a queda de agosto.
+  - tipo: estrutura
+    pergunta: Como você quebra o problema?
+    opcoes:
+      - "Faturamento = número de vendas × ticket médio, por categoria e mês; depois causas (estoque, preço, movimento do shopping)"
+      - "Só o movimento do shopping"
+      - "Faturamento da rede inteira por mês"
+      - "Avaliação de desempenho de cada vendedor"
+    resposta: 0
+    por_que:
+      1: Uma causa só, escolhida antes de olhar os dados.
+      2: O total da rede dilui a queda de uma loja.
+      3: Vai direto às pessoas sem saber se a causa é delas.
+  - tipo: estimativa
+    pergunta: |
+      A loja vende 4 categorias em quantidades parecidas. Se uma delas parar de vender, em quantos por cento cai
+      o número de vendas da loja?
+    unidade: "%"
+    faixa: [20, 30]
+    referencia: 25
+    raciocinio: |
+      Uma de 4 partes iguais é 1/4 = 25% das vendas. Em faturamento a queda pode ser maior, se a categoria que
+      parou for a mais cara (perfume custa mais que um batom).
+  - tipo: sql
+    pergunta: |
+      Na loja Shopping Norte, de julho a setembro de 2024 (meses '2024-07' a '2024-09'), mostre para cada mês e
+      categoria quantas vendas houve e quanto a loja faturou.
+    dicas:
+      - O nome da loja está em var_lojas; as vendas, em var_vendas. Filtre pelo nome da loja e pelo mês.
+      - Agrupe por mês e categoria. COUNT(*) dá as vendas e SUM(v.valor) o faturamento.
+      - "SELECT v.mes, v.categoria, COUNT(*), SUM(v.valor) FROM var_vendas v JOIN var_lojas l ON … WHERE … GROUP BY v.mes, v.categoria"
+    consulta_oficial: |
+      SELECT v.mes, v.categoria, COUNT(*) AS vendas, SUM(v.valor) AS faturamento
+      FROM var_vendas v
+      JOIN var_lojas l ON l.id = v.loja_id
+      WHERE l.nome = 'Shopping Norte' AND v.mes >= '2024-07'
+      GROUP BY v.mes, v.categoria
+      ORDER BY v.mes, v.categoria
+    correcao:
+      anti_decoreba: true
+    explicacao: |
+      Abrir o total por categoria e mês mostra onde a queda está. Aqui só a perfumaria despencou: o resto da loja
+      vendeu como sempre, o que aponta para estoque, não para a equipe.
+  - tipo: indicadores
+    pergunta: Escolha 2 ou 3 indicadores para a gerente acompanhar.
+    opcoes:
+      - Faturamento por categoria e mês, em cada loja
+      - Ruptura (dias sem estoque) por produto
+      - Ticket médio por venda
+      - Faturamento total da rede
+      - Número de funcionários da loja
+      - Seguidores da marca nas redes
+    certos: [0, 1]
+    aceitaveis: [2]
+    por_que:
+      3: O total da rede esconde a queda de uma loja só.
+      4: Não mostra o que vendeu nem o que faltou.
+      5: Não mede as vendas da loja.
+  - tipo: recomendacao
+    pergunta: Escreva em até 3 frases o que você recomenda para a gerente regional.
+    exemplo: |
+      A queda da Shopping Norte vem da perfumaria, que caiu de 8 vendas em julho para 2 em agosto e 2 em setembro,
+      enquanto as outras categorias seguiram iguais. Recomendo checar o estoque e a reposição de perfumes da loja
+      nesta semana, antes de mexer na equipe. O risco é a causa ser outra, como uma concorrente nova no shopping,
+      então confirme com quem trabalha na loja.

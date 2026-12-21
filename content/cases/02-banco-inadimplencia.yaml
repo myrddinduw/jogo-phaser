@@ -1,0 +1,83 @@
+id: banco-inadimplencia
+setor: banco
+titulo: O canal que não paga
+empresa: Banco Aurora
+contexto: |
+  O Banco Aurora vende empréstimos por 4 canais: agência, app, internet e correspondentes (lojas parceiras).
+  A área de crédito viu a inadimplência subir no 1º semestre de 2024 e quer saber se algum canal puxa essa alta.
+  Aqui, inadimplente é o contrato com mais de 90 dias de atraso.
+base: banco
+etapas:
+  - tipo: pedido
+    pergunta: Qual é a pergunta de negócio?
+    opcoes:
+      - Algum canal de venda tem inadimplência bem maior que os outros?
+      - Qual canal vende mais empréstimos?
+      - Quanto o banco lucrou com empréstimos no semestre?
+      - Quais clientes devem ser cobrados hoje?
+    resposta: 0
+    por_que:
+      1: Vender mais não é o problema; um canal pode vender muito e pagar bem.
+      2: Lucro mistura muita coisa e não aponta o canal.
+      3: É uma tarefa da cobrança, não a pergunta da área de crédito.
+  - tipo: estrutura
+    pergunta: Qual árvore de hipóteses você usaria?
+    opcoes:
+      - "Canal × perfil de quem contrata (renda, produto, valor) × época da contratação (safra)"
+      - "Só o app, porque é o canal mais novo"
+      - "Taxa de juros do mercado no semestre"
+      - "Número de funcionários por agência"
+    resposta: 0
+    por_que:
+      1: Escolhe o culpado antes de olhar os dados.
+      2: Fator externo afeta todos os canais; não explica diferença entre eles.
+      3: Não tem ligação direta com o atraso de quem contratou.
+  - tipo: estimativa
+    pergunta: |
+      O banco tem 900 contratos de empréstimo. Se a inadimplência saudável para crédito pessoal fica perto de 4%,
+      quantos contratos inadimplentes você esperaria?
+    unidade: contratos
+    faixa: [25, 50]
+    referencia: 36
+    raciocinio: 900 × 4% = 36. Se a base mostrar o dobro disso, vale procurar de onde vem o excesso.
+  - tipo: sql
+    pergunta: |
+      Para cada canal, mostre quantos contratos foram feitos e quantos estão inadimplentes (dias_atraso maior que 90).
+      Os contratos estão em ban_emprestimos; cliente_id aponta para clientes, do Aurora.
+    dicas:
+      - Agrupe ban_emprestimos por canal.
+      - Para contar só uma parte das linhas dentro do grupo, some 1 quando a condição vale e 0 quando não vale.
+      - "SELECT canal, COUNT(*), SUM(CASE WHEN dias_atraso > 90 THEN 1 ELSE 0 END) FROM ban_emprestimos GROUP BY canal"
+    consulta_oficial: |
+      SELECT canal,
+             COUNT(*) AS contratos,
+             SUM(CASE WHEN dias_atraso > 90 THEN 1 ELSE 0 END) AS inadimplentes
+      FROM ban_emprestimos
+      GROUP BY canal
+      ORDER BY canal
+    correcao:
+      anti_decoreba: true
+    explicacao: |
+      SUM(CASE WHEN … THEN 1 ELSE 0 END) conta, dentro de cada grupo, só as linhas que atendem a regra. É a forma
+      mais cobrada em entrevista para ter total e parte na mesma linha e depois calcular a taxa.
+  - tipo: indicadores
+    pergunta: Escolha 2 ou 3 indicadores para a área de crédito acompanhar.
+    opcoes:
+      - Taxa de inadimplência (atraso acima de 90 dias) por canal
+      - Inadimplência por safra (mês de contratação) em cada canal
+      - Perda esperada em reais por canal
+      - Número de agências
+      - Saldo médio da conta corrente
+      - Downloads do app no mês
+    certos: [0, 1]
+    aceitaveis: [2]
+    por_que:
+      3: Não diz nada sobre quem paga ou não paga.
+      4: É de outro produto; não mede o atraso dos empréstimos.
+      5: Mede uso do app, não risco de crédito.
+  - tipo: recomendacao
+    pergunta: Escreva em até 3 frases o que você recomenda para a área de crédito.
+    exemplo: |
+      A inadimplência do canal correspondente é de 24% (53 de 225 contratos), contra no máximo 7% nos outros
+      canais. Recomendo revisar a análise de crédito feita nas lojas parceiras e acompanhar a taxa por parceiro
+      todo mês. O risco é derrubar as vendas desse canal, então combine a mudança com a área comercial.
