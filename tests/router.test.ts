@@ -78,7 +78,6 @@ describe('rotas da Sala de Cases', () => {
   });
   it('ida e volta', () => {
     for (const h of ['#/selecao/cases', '#/selecao/case/bi-painel']) expect(routeToHash(parseRoute(h))).toBe(h);
-    });
   });
 });
 
