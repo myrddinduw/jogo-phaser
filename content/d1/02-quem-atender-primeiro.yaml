@@ -1,0 +1,36 @@
+id: d1-02
+distrito: 1
+ordem: 2
+titulo: Quem atender primeiro
+tipo: investigacao
+conceitos: [ordenacao-limite, where-filtros, select-colunas]
+area: atendimento
+dificuldade: 1
+minutos: 8
+historia: |
+  Rita tem agenda para só 10 ligações hoje e quer começar pelos clientes alta_renda que mais ganham.
+  "Me passa a lista já na ordem de quem eu ligo primeiro."
+pergunta: |
+  Liste os 10 clientes alta_renda de maior renda: id, nome e renda_mensal, da maior renda para a menor.
+  Em caso de empate na renda, o menor id vem primeiro.
+pistas:
+  - A ordem importa nesta resposta.
+dicas:
+  - Primeiro filtre o segmento, depois ordene e só então corte a lista.
+  - ORDER BY aceita mais de uma coluna (a segunda desempata a primeira); LIMIT corta o resultado.
+  - "SELECT id, nome, renda_mensal FROM clientes WHERE segmento = '…' ORDER BY renda_mensal DESC, … LIMIT …"
+explicacao: |
+  ORDER BY renda_mensal DESC põe a maior renda no topo e LIMIT 10 corta a lista. O desempate não é detalhe:
+  na base de treino, Bruno Almeida aparece duas vezes (ids 32 e 296, mesmo CPF, um cadastro duplicado) com a
+  mesma renda, 38850.17, bem no 8º e 9º lugares. Sem o ", id" no ORDER BY, o banco pode devolver os dois em
+  qualquer ordem, e se o empate caísse na 10ª posição, cada execução poderia mostrar uma pessoa diferente.
+  Ordenação com LIMIT sempre precisa de desempate.
+consulta_oficial: |
+  SELECT id, nome, renda_mensal
+  FROM clientes
+  WHERE segmento = 'alta_renda'
+  ORDER BY renda_mensal DESC, id
+  LIMIT 10
+correcao:
+  ordem: true
+reflexao: O que poderia acontecer se o empate caísse exatamente na 10ª posição e você não tivesse desempate?

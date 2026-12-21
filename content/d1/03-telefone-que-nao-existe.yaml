@@ -1,0 +1,57 @@
+id: d1-03
+distrito: 1
+ordem: 3
+titulo: O telefone que não existe
+tipo: prever-saida
+conceitos: [null-logica]
+area: atendimento
+dificuldade: 1
+minutos: 4
+historia: |
+  Rita pediu "todo mundo cujo telefone não é o da Ana" para um teste de SMS.
+  Antes de rodar no banco de verdade, preveja o resultado numa tabelinha de três clientes.
+pergunta: Olhe a tabela e a consulta. O que ela retorna?
+dicas:
+  - Bruno não tem telefone cadastrado (NULL).
+  - Qualquer comparação com NULL, inclusive <>, dá desconhecido.
+  - "Só passa quem tem telefone e ele é diferente do da Ana."
+explicacao: |
+  Ana fica de fora porque o telefone é igual. Bruno também some: NULL <> '(11) 91111-1111' não é verdadeiro
+  nem falso, é desconhecido, e o WHERE só deixa passar o verdadeiro. Para incluir quem não tem telefone, seria
+  preciso escrever OR telefone IS NULL.
+tabela:
+  nome: clientes_mini
+  colunas: [id INTEGER, nome VARCHAR, telefone VARCHAR]
+  linhas:
+    - [1, Ana, "(11) 91111-1111"]
+    - [2, Bruno, null]
+    - [3, Carla, "(21) 92222-2222"]
+consulta: |
+  SELECT nome
+  FROM clientes_mini
+  WHERE telefone <> '(11) 91111-1111'
+opcoes:
+  - "Carla"
+  - "Bruno | Carla"
+  - "Ana | Bruno | Carla"
+  - "(nenhuma linha)"
+resposta: 0
+por_que:
+  1: "NULL <> texto é desconhecido, não verdadeiro; o WHERE só deixa passar o verdadeiro."
+  2: "Ana tem exatamente o telefone comparado, então <> dá falso para ela."
+  3: "Carla tem um telefone diferente do da Ana: para ela a condição é verdadeira."
+variantes:
+  - consulta: |
+      SELECT nome
+      FROM clientes_mini
+      WHERE NOT (telefone = '(11) 91111-1111')
+    opcoes:
+      - "Carla"
+      - "Bruno | Carla"
+      - "Ana"
+      - "(nenhuma linha)"
+    resposta: 0
+    por_que:
+      1: "Para Bruno, telefone = '…' é desconhecido, e NOT desconhecido continua desconhecido."
+      2: "Para Ana a igualdade é verdadeira, e o NOT a transforma em falso."
+reflexao: Por que Bruno, que não tem o telefone da Ana, mesmo assim não aparece?

@@ -1,0 +1,33 @@
+id: d1-08
+distrito: 1
+ordem: 8
+titulo: Dinheiro parado
+tipo: investigacao
+conceitos: [where-filtros, ordenacao-limite, select-colunas]
+area: produtos
+dificuldade: 1
+minutos: 8
+historia: |
+  Conta bloqueada com dinheiro dentro é cliente que não consegue usar o próprio saldo.
+  Rita quer ligar para essas pessoas, começando por quem tem mais dinheiro preso.
+pergunta: |
+  Liste id, cliente_id e saldo das contas bloqueadas com saldo positivo, do maior saldo para o menor
+  (empate: menor id primeiro).
+pistas:
+  - As contas estão na tabela contas; o status vem em minúsculas ('bloqueada').
+dicas:
+  - Duas condições ao mesmo tempo, depois a ordem.
+  - AND exige as duas condições; ORDER BY … DESC põe o maior primeiro e a segunda coluna desempata.
+  - "SELECT id, cliente_id, saldo FROM contas WHERE status = '…' AND saldo > 0 ORDER BY saldo DESC, id"
+explicacao: |
+  status = 'bloqueada' AND saldo > 0 deixa passar só quem cumpre as duas condições. Na base de treino a maior é a
+  conta 358, com 78998.53 parados. O ", id" no fim do ORDER BY não muda nada se não houver empate, mas
+  garante a mesma ordem sempre, em qualquer base.
+consulta_oficial: |
+  SELECT id, cliente_id, saldo
+  FROM contas
+  WHERE status = 'bloqueada' AND saldo > 0
+  ORDER BY saldo DESC, id
+correcao:
+  ordem: true
+reflexao: Para que serve o ", id" no ORDER BY se não houver nenhum empate?

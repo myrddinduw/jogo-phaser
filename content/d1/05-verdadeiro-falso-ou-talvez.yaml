@@ -1,0 +1,67 @@
+id: d1-05
+distrito: 1
+ordem: 5
+titulo: Verdadeiro, falso ou talvez
+tipo: logica
+conceitos: [null-logica, operadores-logicos]
+area: atendimento
+dificuldade: 2
+minutos: 3
+tempo_limite: 90
+historia: |
+  Rita treina a equipe para os testes de seleção do banco: perguntas rápidas, com cronômetro.
+  No SQL uma condição pode ser verdadeira, falsa ou desconhecida (NULL). Você tem 90 segundos.
+pergunta: Quanto valem, nesta ordem, NULL AND FALSE, NULL OR TRUE e NOT NULL?
+dicas:
+  - Pense em NULL como "não sei".
+  - Num AND, um FALSE já decide tudo; num OR, um TRUE já decide tudo. NOT de "não sei" continua "não sei".
+  - "\"não sei\" E falso = ?; \"não sei\" OU verdadeiro = ?; NÃO \"não sei\" = ?"
+explicacao: |
+  "Não sei" E falso é falso, seja qual for o valor que falta. "Não sei" OU verdadeiro é verdadeiro pelo mesmo motivo.
+  Mas NOT NULL continua NULL: negar algo desconhecido não o torna conhecido. É a lógica de três valores do SQL,
+  e o que explica por que linhas com NULL somem de filtros sem você perceber.
+opcoes:
+  - "FALSE, TRUE, NULL"
+  - "NULL, NULL, NULL"
+  - "FALSE, TRUE, TRUE"
+  - "NULL, TRUE, FALSE"
+resposta: 0
+por_que:
+  1: "Quando a outra parte já decide (FALSE no AND, TRUE no OR), o valor que falta não importa."
+  2: "NOT NULL não vira TRUE: negar o desconhecido continua desconhecido."
+  3: "Num AND basta uma parte falsa para tudo ser falso, mesmo com a outra desconhecida."
+variantes:
+  - pergunta: Quanto valem, nesta ordem, NULL AND TRUE, NULL OR FALSE e NULL = NULL?
+    opcoes:
+      - "NULL, NULL, NULL"
+      - "TRUE, FALSE, TRUE"
+      - "NULL, FALSE, TRUE"
+      - "FALSE, NULL, NULL"
+    resposta: 0
+    por_que:
+      1: "Com TRUE no AND ou FALSE no OR, o resultado depende do valor que falta, e ele é desconhecido."
+      2: "NULL = NULL não é TRUE: dois valores desconhecidos não são \"iguais\", são desconhecidos."
+      3: "NULL AND TRUE depende só do NULL, então continua NULL."
+  - pergunta: |
+      Quantidade de PIX da Agência Central nos primeiros dias do mês: 3, 6, 11, 18, 27, …
+      Mantido o padrão, qual é o próximo número?
+    opcoes: ["38", "36", "39", "54"]
+    resposta: 0
+    por_que:
+      1: "36 seria somar 9 de novo; as diferenças crescem: +3, +5, +7, +9, +11."
+      2: "As diferenças são números ímpares crescentes (+3, +5, +7, +9); a próxima é +11."
+      3: "Não é dobrar: olhe a diferença entre um número e o seguinte."
+  - pergunta: |
+      A taxa de clientes sem e-mail no cadastro subiu de 8% para 10%.
+      Quanto isso é em pontos percentuais e em porcentagem?
+    opcoes:
+      - "2 p.p. e 25%"
+      - "2 p.p. e 2%"
+      - "25 p.p. e 2%"
+      - "2 p.p. e 20%"
+    resposta: 0
+    por_que:
+      1: "2% confunde pontos percentuais com variação relativa: (10 − 8) ÷ 8 = 25%."
+      2: "Inverteu: a diferença simples (10 − 8) é que se mede em p.p."
+      3: "20% seria dividir por 10 (o valor novo); a variação usa o valor de partida, 8."
+reflexao: Por que NOT NULL não vira TRUE?

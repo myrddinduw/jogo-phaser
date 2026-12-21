@@ -124,13 +124,33 @@ describe('Distrito 1', () => {
     for (const k of D1) expect(cs.filter((c) => c.conceitos.includes(k)).length, k).toBeGreaterThanOrEqual(3);
     expect([...new Set(cs.flatMap((c) => c.conceitos))].sort()).toEqual([...D1].sort());
   });
-  it('tem 15 casos, todos os tipos e exatamente um caso-chefe anti-decoreba', () => {
+  it('tem 15 casos com a distribuição de tipos do pacote e exatamente um caso-chefe anti-decoreba', () => {
     const cs = casesOfDistrict(1);
     expect(cs).toHaveLength(15);
-    expect(new Set(cs.map((c) => c.tipo)).size).toBe(6);
+    const porTipo: Record<string, number> = {};
+    for (const c of cs) porTipo[c.tipo] = (porTipo[c.tipo] ?? 0) + 1;
+    expect(porTipo).toEqual({ investigacao: 6, 'prever-saida': 2, 'achar-erro': 2, 'dados-sujos': 2, logica: 2, 'montar-pecas': 1 });
     const chefes = cs.filter((c) => c.chefe);
     expect(chefes).toHaveLength(1);
+    expect(chefes[0].id).toBe('d1-15');
     expect(chefes[0].correcao.antiDecoreba).toBe(true);
+  });
+  it('todo caso tem reflexão, e os de lógica são cronometrados (90 s) com pelo menos 2 variantes', () => {
+    const cs = casesOfDistrict(1);
+    for (const c of cs) expect(c.reflexao, c.id).toBeTruthy();
+    const logica = cs.filter((c) => c.tipo === 'logica');
+    expect(logica.map((c) => c.id).sort()).toEqual(['d1-05', 'd1-10']);
+    for (const c of logica) {
+      expect(c.tempoLimite, c.id).toBe(90);
+      expect(c.variantes.length, c.id).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('d1-05: a resposta (e a da 1ª variante) é o que o DuckDB devolve de verdade', async () => {
+    const txt = (r: (string | null)[]) => r.map((v) => (v === null ? 'NULL' : v.toUpperCase())).join(', ');
+    const c = casesOfDistrict(1).find((x) => x.id === 'd1-05')!;
+    expect(txt((await A.run('SELECT NULL AND FALSE, NULL OR TRUE, NOT NULL')).rows[0])).toBe(c.opcoes![c.resposta!]);
+    const v = c.variantes[0];
+    expect(txt((await A.run('SELECT NULL AND TRUE, NULL OR FALSE, NULL = NULL')).rows[0])).toBe(v.opcoes[v.resposta]);
   });
 });
 
@@ -138,7 +158,10 @@ describe('anti-decoreba', () => {
   it.each(cases.filter((c) => c.correcao.antiDecoreba).map((c) => [c.id, c] as [string, Case]))('%s: consulta com ids chumbados passa em A e falha em B', async (_id, c) => {
     const a = await A.run(c.consultaOficial!);
     const ids = a.rows.map((r) => r[0]).join(', ');
-    const chumbada = c.consultaOficial!.replace(/WHERE[\s\S]*?(ORDER BY)/, `WHERE conta_id IN (${ids}) AND tipo = 'saque' AND valor > 1000\n  $1`);
+    expect(a.rows.length).toBeGreaterThan(0);
+    // Quem "decora" a base A copia os ids que achou em vez de escrever as regras do filtro.
+    const chumbada = c.consultaOficial!.replace(/WHERE[\s\S]*?(ORDER BY)/, `WHERE id IN (${ids})\n$1`);
+    expect(chumbada).not.toBe(c.consultaOficial);
     expect(compareResults(await A.run(chumbada), a, c.correcao).ok).toBe(true);
     expect(compareResults(await B.run(chumbada), await B.run(c.consultaOficial!), c.correcao).ok).toBe(false);
   });
@@ -155,14 +178,17 @@ describe('cartões de conceito', () => {
     expect(new Set(cards.map((c) => c.id)).size).toBe(cards.length);
   });
 
-  it('nomes de mini-tabelas terminam em _mini (cartões) e nenhuma tabela de exemplo colide com o Banco Aurora', () => {
+  it('nomes de mini-tabelas terminam em _mini (cartões, casos e variantes) e nenhuma colide com o Banco Aurora', () => {
     const aurora = new Set(auroraSchema().map((t) => t.name));
-    for (const c of cards) expect(c.exemploResolvido.tabelaMini.nome, c.id).toMatch(/_mini$/);
     const nomes = [
-      ...cards.map((c) => c.exemploResolvido.tabelaMini.nome),
-      ...cases.flatMap((c) => [c.tabela?.nome, ...c.variantes.map((v) => v.tabela?.nome)]).filter((n): n is string => !!n),
-    ];
-    for (const n of nomes) expect(aurora.has(n), n).toBe(false);
+      ...cards.map((c) => [c.id, c.exemploResolvido.tabelaMini.nome] as const),
+      ...cases.flatMap((c) => [c.tabela?.nome, ...c.variantes.map((v) => v.tabela?.nome)].map((n) => [c.id, n] as const)),
+    ].filter((x): x is readonly [string, string] => !!x[1]);
+    expect(nomes.length).toBeGreaterThan(cards.length);
+    for (const [dono, n] of nomes) {
+      expect(n, dono).toMatch(/_mini$/);
+      expect(aurora.has(n), n).toBe(false);
+    }
   });
 
   it.each(cards.map((c) => [c.id, c] as [string, ConceptCard]))('%s: o exemplo resolvido roda na tabela_mini e produz o resultado', async (_id, c) => {

@@ -1,0 +1,32 @@
+id: d1-11
+distrito: 1
+ordem: 11
+titulo: Segmentos que não existem
+tipo: dados-sujos
+conceitos: [qualidade-dados, where-filtros]
+area: cadastro
+dificuldade: 2
+minutos: 8
+historia: |
+  O relatório de segmentos da agência fechou com números estranhos. Rita desconfia de digitação:
+  pelas regras do banco, só existem três segmentos, varejo, alta_renda e private, escritos assim.
+pergunta: Liste id, nome e segmento de quem tem segmento fora de varejo, alta_renda e private, ordenado por id.
+pistas:
+  - "'Varejo' com V maiúsculo não é igual a 'varejo'."
+dicas:
+  - Você quer quem NÃO está numa lista de valores válidos.
+  - NOT IN (…) compara com cada item da lista; a comparação diferencia maiúsculas e espaços.
+  - "SELECT id, nome, segmento FROM clientes WHERE segmento NOT IN ('…', '…', '…') ORDER BY id"
+explicacao: |
+  NOT IN deixa passar quem não é igual a nenhum valor da lista. Aparecem 5 cadastros: 'Varejo', 'VAREJO',
+  'alta renda', 'Alta_Renda' e 'privado'. Para o banco, cada um é um segmento diferente, e por isso o relatório
+  por segmento saiu torto. Cuidado com uma armadilha que volta no Distrito 3: se a coluna (ou a lista) tiver
+  NULL, NOT IN dá desconhecido e a linha some sem aviso.
+consulta_oficial: |
+  SELECT id, nome, segmento
+  FROM clientes
+  WHERE segmento NOT IN ('varejo', 'alta_renda', 'private')
+  ORDER BY id
+correcao:
+  ordem: true
+reflexao: Um cliente com segmento NULL apareceria nesse resultado? Por quê?

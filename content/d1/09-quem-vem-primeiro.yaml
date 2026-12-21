@@ -1,0 +1,61 @@
+id: d1-09
+distrito: 1
+ordem: 9
+titulo: Quem vem primeiro na fila
+tipo: prever-saida
+conceitos: [ordenacao-limite]
+area: transacoes
+dificuldade: 2
+minutos: 4
+historia: |
+  O caixa eletrônico registrou quatro saques e Rita quer conferir a fila do relatório.
+  Preveja quais ids aparecem, e em que ordem.
+pergunta: Olhe a tabela e a consulta. O que ela retorna?
+dicas:
+  - A primeira coluna do ORDER BY manda; a segunda só desempata dentro dela.
+  - cidade em ordem alfabética (Curitiba antes de Recife); dentro de cada cidade, o maior valor primeiro.
+  - "Ordene tudo, e só depois pegue as 3 primeiras linhas."
+explicacao: |
+  Primeiro ordena por cidade: Curitiba (ids 2 e 4) vem antes de Recife (ids 3 e 1). Dentro de cada cidade,
+  valor DESC põe o maior valor primeiro: 2 (500) antes de 4 (100), 3 (500) antes de 1 (300). LIMIT 3 corta
+  depois de ordenar: 2, 4, 3.
+tabela:
+  nome: saques_mini
+  colunas: [id INTEGER, cidade VARCHAR, valor INTEGER]
+  linhas:
+    - [1, Recife, 300]
+    - [2, Curitiba, 500]
+    - [3, Recife, 500]
+    - [4, Curitiba, 100]
+consulta: |
+  SELECT id
+  FROM saques_mini
+  ORDER BY cidade, valor DESC
+  LIMIT 3
+opcoes:
+  - "2 | 4 | 3"
+  - "2 | 3 | 1"
+  - "3 | 2 | 1"
+  - "4 | 2 | 1"
+resposta: 0
+por_que:
+  1: "Essa seria a ordem por valor DESC primeiro; aqui a cidade vem antes."
+  2: "Recife não vem antes de Curitiba em ordem alfabética crescente."
+  3: "Dentro de Curitiba, valor DESC põe 500 (id 2) antes de 100 (id 4)."
+variantes:
+  - consulta: |
+      SELECT id
+      FROM saques_mini
+      ORDER BY valor DESC, cidade
+      LIMIT 2
+    opcoes:
+      - "2 | 3"
+      - "3 | 2"
+      - "2 | 4"
+      - "3 | 1"
+    resposta: 0
+    por_que:
+      1: "Os dois têm 500; aí a cidade desempata e Curitiba vem antes de Recife."
+      2: "Agora o valor manda primeiro: os dois saques de 500 vêm antes de todos."
+      3: "Agora o valor manda primeiro: o de 300 só viria em terceiro."
+reflexao: Em que momento o LIMIT age, antes ou depois do ORDER BY?

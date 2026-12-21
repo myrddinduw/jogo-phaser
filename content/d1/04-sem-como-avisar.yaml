@@ -1,0 +1,31 @@
+id: d1-04
+distrito: 1
+ordem: 4
+titulo: Sem como avisar
+tipo: investigacao
+conceitos: [null-logica, operadores-logicos, select-colunas]
+area: cadastro
+dificuldade: 1
+minutos: 8
+historia: |
+  O banco vai mudar a tarifa e precisa avisar todo mundo. Rita quer a lista de quem está com o cadastro
+  incompleto: falta o telefone ou falta o e-mail. O time de cadastro liga para essas pessoas primeiro.
+pergunta: Liste id e nome dos clientes sem telefone ou sem e-mail, ordenados por id.
+pistas:
+  - Quem não tem telefone tem NULL na coluna telefone (não um texto vazio).
+dicas:
+  - São duas condições, e basta uma delas ser verdadeira.
+  - "Para testar NULL use IS NULL (com = NULL nada passa); para \"uma ou outra\", use OR."
+  - "SELECT id, nome FROM clientes WHERE telefone IS NULL OR … ORDER BY id"
+explicacao: |
+  IS NULL é o único jeito de perguntar "está vazio?": telefone = NULL dá desconhecido para todas as linhas.
+  OR deixa passar quem não tem um, o outro ou os dois contatos. Na base de treino são 51 clientes: 31 sem
+  telefone, 25 sem e-mail e 5 sem nenhum dos dois (contados uma vez só, porque cada linha aparece no máximo uma vez).
+consulta_oficial: |
+  SELECT id, nome
+  FROM clientes
+  WHERE telefone IS NULL OR email IS NULL
+  ORDER BY id
+correcao:
+  ordem: true
+reflexao: Se 31 não têm telefone e 25 não têm e-mail, por que o resultado não tem 56 linhas?

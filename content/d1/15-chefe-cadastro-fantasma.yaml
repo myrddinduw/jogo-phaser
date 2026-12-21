@@ -1,0 +1,46 @@
+id: d1-15
+distrito: 1
+ordem: 15
+titulo: O cadastro fantasma
+tipo: investigacao
+chefe: true
+conceitos: [select-colunas, where-filtros, ordenacao-limite, null-logica, operadores-logicos, qualidade-dados]
+area: cadastro
+dificuldade: 3
+minutos: 15
+historia: |
+  🎯 Caso-chefe da Agência Central.
+  A auditoria chegou sem avisar e quer uma lista única de cadastros para revisar. Rita confia em você:
+  "Não quero nomes copiados de relatório antigo. Quero uma consulta que funcione em qualquer dia."
+pergunta: |
+  Liste id e nome, por id, dos clientes que caem em pelo menos uma destas regras:
+  - sem nenhum contato (sem telefone E sem e-mail);
+  - renda negativa;
+  - nascimento depois de 01/01/2025;
+  - segmento fora de varejo, alta_renda e private.
+pistas:
+  - Não escreva ids na consulta; ela será conferida numa outra base, com outros clientes.
+  - Cada regra é uma condição; algumas têm partes dentro.
+dicas:
+  - Escreva as quatro regras separadas e depois junte com OR.
+  - "\"Sem nenhum contato\" precisa das duas partes ao mesmo tempo: use parênteses em volta do AND, e IS NULL para testar vazio."
+  - "WHERE (telefone IS NULL AND email IS NULL) OR renda_mensal < 0 OR data_nascimento > DATE '2025-01-01' OR segmento NOT IN (…) ORDER BY id"
+explicacao: |
+  Você juntou tudo do distrito: colunas certas, filtros, IS NULL, AND dentro de parênteses e OR entre as regras,
+  datas fixas, NOT IN para valores fora do domínio e ORDER BY para uma lista estável. Sem os parênteses,
+  "telefone IS NULL AND email IS NULL OR …" até daria certo (AND vem antes de OR), mas ninguém que lê a
+  consulta teria certeza; parênteses deixam a intenção explícita.
+  O fantasma ainda tem mais um esconderijo: clientes cadastrados duas vezes com o mesmo CPF. Para achar
+  repetições você vai precisar de agrupamentos, o assunto da Tesouraria, no próximo distrito.
+consulta_oficial: |
+  SELECT id, nome
+  FROM clientes
+  WHERE (telefone IS NULL AND email IS NULL)
+     OR renda_mensal < 0
+     OR data_nascimento > DATE '2025-01-01'
+     OR segmento NOT IN ('varejo', 'alta_renda', 'private')
+  ORDER BY id
+correcao:
+  ordem: true
+  anti_decoreba: true
+reflexao: Por que uma lista de ids copiada da base de treino não serviria para a auditoria de amanhã?

@@ -1,0 +1,25 @@
+id: d1-01
+distrito: 1
+ordem: 1
+titulo: Os clientes private
+tipo: investigacao
+conceitos: [select-colunas, where-filtros]
+area: atendimento
+dificuldade: 1
+minutos: 5
+historia: |
+  Primeiro dia na Agência Central do Banco Aurora: você chegou como detetive de dados.
+  A gerente Rita vai receber os clientes private para um café amanhã e quer saber quem são e de onde vêm.
+pergunta: Liste nome, cidade e segmento dos clientes do segmento private.
+pistas:
+  - Os clientes ficam na tabela clientes; o segmento está escrito em minúsculas.
+dicas:
+  - A tabela é clientes.
+  - Filtre com WHERE pela coluna segmento.
+  - "SELECT nome, cidade, segmento FROM clientes WHERE … = '…'"
+explicacao: |
+  SELECT escolhe as colunas, FROM diz a tabela e WHERE deixa passar só as linhas em que a condição é verdadeira.
+  Na base de treino são 19 clientes private. Texto vai entre aspas simples e a comparação diferencia maiúsculas:
+  'Private' não encontraria ninguém.
+consulta_oficial: SELECT nome, cidade, segmento FROM clientes WHERE segmento = 'private'
+reflexao: Por que o texto 'private' vai entre aspas simples?

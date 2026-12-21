@@ -1,0 +1,34 @@
+id: d1-06
+distrito: 1
+ordem: 6
+titulo: A campanha que fugiu de São Paulo
+tipo: achar-erro
+conceitos: [operadores-logicos]
+area: marketing
+dificuldade: 2
+minutos: 6
+historia: |
+  O marketing preparou uma campanha só para clientes de SP dos segmentos varejo ou alta_renda.
+  Era para ir a 37 pessoas, mas o disparo saiu para 205, do Brasil todo. Rita quer saber onde a consulta errou.
+pergunta: Toque na linha com o erro e corrija a consulta.
+pistas:
+  - Rode a consulta como está e veja a coluna uf de quem é do varejo.
+dicas:
+  - Nenhum nome de coluna está errado; o problema é a ordem em que o banco junta as condições.
+  - AND é avaliado antes de OR. Parênteses mudam essa ordem.
+  - "WHERE (segmento = '…' OR segmento = '…') AND uf = 'SP'"
+explicacao: |
+  Sem parênteses o banco leu: segmento = 'varejo' OU (segmento = 'alta_renda' E uf = 'SP'). Resultado: todo o
+  varejo do país mais só a alta renda de SP. A consulta roda sem erro e o resultado "parece certo", e por isso
+  esse é um dos enganos mais comuns em relatórios. Misturou AND e OR? Ponha parênteses.
+consulta_errada: |
+  SELECT id, nome FROM clientes
+  WHERE segmento = 'varejo' OR segmento = 'alta_renda' AND uf = 'SP'
+linha_do_erro: 2
+consulta_oficial: |
+  SELECT id, nome FROM clientes
+  WHERE (segmento = 'varejo' OR segmento = 'alta_renda') AND uf = 'SP'
+alternativa: |
+  SELECT id, nome FROM clientes
+  WHERE segmento IN ('varejo', 'alta_renda') AND uf = 'SP'
+reflexao: Como você explicaria para o marketing, sem falar de SQL, por que a campanha foi para o país inteiro?

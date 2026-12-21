@@ -1,0 +1,40 @@
+id: d1-13
+distrito: 1
+ordem: 13
+titulo: Os cinco do Rio
+tipo: montar-pecas
+conceitos: [select-colunas, ordenacao-limite, where-filtros]
+area: atendimento
+dificuldade: 1
+minutos: 5
+historia: |
+  Rita vai ao Rio de Janeiro na semana que vem e quer visitar os 5 clientes de maior renda do estado.
+  Monte a consulta com as peças; algumas sobram de propósito.
+pergunta: Monte a consulta com nome e renda dos 5 clientes de maior renda do RJ, da maior para a menor (empate pelo id).
+dicas:
+  - A ordem das cláusulas é sempre SELECT, FROM, WHERE, ORDER BY, LIMIT.
+  - Em SQL a igualdade é um = só, e HAVING é assunto do próximo distrito.
+  - "SELECT nome, renda_mensal FROM clientes WHERE uf = 'RJ' ORDER BY … LIMIT 5"
+explicacao: |
+  As cláusulas têm ordem fixa: SELECT → FROM → WHERE → ORDER BY → LIMIT. "==" não existe em SQL (é de Python),
+  e HAVING filtra grupos, que só aparecem com GROUP BY no próximo distrito. O ", id" desempata a ordem, e assim
+  o corte do LIMIT 5 é sempre o mesmo.
+pecas:
+  - "SELECT"
+  - "nome, renda_mensal"
+  - "FROM clientes"
+  - "WHERE uf = 'RJ'"
+  - "WHERE uf == 'RJ'"
+  - "ORDER BY renda_mensal DESC, id"
+  - "LIMIT 5"
+  - "HAVING uf = 'RJ'"
+resposta_pecas: [0, 1, 2, 3, 5, 6]
+consulta_oficial: |
+  SELECT nome, renda_mensal
+  FROM clientes
+  WHERE uf = 'RJ'
+  ORDER BY renda_mensal DESC, id
+  LIMIT 5
+correcao:
+  ordem: true
+reflexao: Por que WHERE vem antes de ORDER BY, e não depois?

@@ -1,0 +1,31 @@
+id: d1-12
+distrito: 1
+ordem: 12
+titulo: O filtro que não vê ninguém
+tipo: achar-erro
+conceitos: [null-logica]
+area: cadastro
+dificuldade: 1
+minutos: 5
+historia: |
+  Um analista jurou para Rita que todos os clientes têm e-mail: "rodei a consulta e não veio ninguém".
+  Na base de treino, 25 clientes estão sem e-mail. Ache o erro.
+pergunta: Toque na linha com o erro e corrija a consulta para listar id e nome de quem não tem e-mail.
+dicas:
+  - A consulta roda sem erro, mas o filtro nunca é verdadeiro.
+  - "= NULL dá desconhecido para todas as linhas; para testar vazio existe um operador próprio."
+  - "WHERE email IS …"
+explicacao: |
+  email = NULL compara com algo desconhecido, então o resultado é desconhecido em todas as linhas, mesmo nas
+  que não têm e-mail. O WHERE só deixa passar o verdadeiro, e por isso não sobra ninguém. IS NULL pergunta
+  "está vazio?" e responde verdadeiro ou falso, nunca desconhecido.
+consulta_errada: |
+  SELECT id, nome
+  FROM clientes
+  WHERE email = NULL
+linha_do_erro: 3
+consulta_oficial: |
+  SELECT id, nome
+  FROM clientes
+  WHERE email IS NULL
+reflexao: Por que = NULL não funciona?

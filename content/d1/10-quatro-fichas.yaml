@@ -1,0 +1,54 @@
+id: d1-10
+distrito: 1
+ordem: 10
+titulo: As quatro fichas
+tipo: logica
+conceitos: [operadores-logicos]
+area: transacoes
+dificuldade: 2
+minutos: 3
+tempo_limite: 90
+historia: |
+  Regra do banco: "toda transação acima de R$ 10.000 precisa estar autorizada".
+  Rita espalha quatro fichas na mesa; cada uma mostra só um lado de uma transação: "R$ 15.000", "R$ 2.000",
+  "autorizada: sim" e "autorizada: não". Você tem 90 segundos.
+pergunta: Quais fichas você precisa virar para checar se a regra foi cumprida?
+dicas:
+  - A regra só é quebrada de um jeito. Qual?
+  - Procure o contraexemplo, valor alto E não autorizada, como num WHERE valor > 10000 AND NOT autorizada.
+  - "Vire as fichas que podem esconder um contraexemplo; as outras não dizem nada."
+explicacao: |
+  A regra só é quebrada por uma transação acima de R$ 10.000 que não foi autorizada. A ficha de R$ 15.000 pode
+  esconder "autorizada: não", e a ficha "autorizada: não" pode esconder um valor alto: vire as duas. R$ 2.000
+  não está sob a regra, e "autorizada: sim" está ok com qualquer valor. É o mesmo raciocínio de um filtro de
+  auditoria: WHERE valor > 10000 AND NOT autorizada procura exatamente o contraexemplo.
+opcoes:
+  - "Só a de R$ 15.000"
+  - "R$ 15.000 e 'autorizada: sim'"
+  - "R$ 15.000 e 'autorizada: não'"
+  - "As quatro"
+resposta: 2
+por_que:
+  0: "A ficha 'autorizada: não' também pode esconder um valor acima de R$ 10.000."
+  1: "'autorizada: sim' nunca quebra a regra, com qualquer valor atrás."
+  3: "R$ 2.000 e 'autorizada: sim' não podem esconder um contraexemplo."
+variantes:
+  - pergunta: |
+      Limites de cartão liberados em sequência por um sistema de teste: 2, 6, 12, 20, 30, …
+      Mantido o padrão, qual é o próximo?
+    opcoes: ["42", "40", "60", "36"]
+    resposta: 0
+    por_que:
+      1: "As diferenças crescem de 2 em 2: +4, +6, +8, +10, então a próxima é +12."
+      2: "Não é dobrar o último: olhe a diferença entre vizinhos."
+      3: "+6 repetiria uma diferença antiga; a próxima é +12."
+  - pergunta: |
+      Uma conta de poupança tinha R$ 2.000. Em janeiro o saldo subiu 10% e em fevereiro caiu 10%.
+      Com quanto ela terminou fevereiro?
+    opcoes: ["R$ 1.980", "R$ 2.000", "R$ 2.020", "R$ 1.800"]
+    resposta: 0
+    por_que:
+      1: "Os 10% de queda são calculados sobre R$ 2.200, não sobre R$ 2.000."
+      2: "A queda é maior que a alta: 10% de 2.200 (220) é mais que 10% de 2.000 (200)."
+      3: "Isso seria cair 10% a partir de 2.000 sem a alta de janeiro."
+reflexao: "Por que virar a ficha \"autorizada: sim\" não ajuda a checar a regra?"

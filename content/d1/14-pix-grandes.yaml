@@ -1,0 +1,35 @@
+id: d1-14
+distrito: 1
+ordem: 14
+titulo: PIX grandes no 1º trimestre
+tipo: investigacao
+conceitos: [where-filtros, operadores-logicos, select-colunas]
+area: transacoes
+dificuldade: 2
+minutos: 10
+historia: |
+  O time de prevenção quer revisar os PIX grandes feitos pela internet no começo de 2024.
+  Rita pede a lista para hoje; na base de treino são 40 transações.
+pergunta: |
+  Liste id, conta_id, data_transacao e valor dos PIX feitos pela internet acima de R$ 2.500
+  entre 01/01/2024 e 31/03/2024 (as duas datas incluídas).
+pistas:
+  - As transações estão em transacoes; tipo = 'pix' e canal = 'internet'.
+dicas:
+  - São quatro condições, todas ao mesmo tempo.
+  - Junte tudo com AND; para um intervalo de datas, BETWEEN … AND … inclui as duas pontas.
+  - "WHERE tipo = 'pix' AND canal = '…' AND valor > 2500 AND data_transacao BETWEEN DATE '…' AND DATE '…'"
+explicacao: |
+  Com AND, só passa a transação que cumpre as quatro regras. BETWEEN inclui as duas pontas: um PIX de
+  31/03 entra. Aqui a coluna é só data; quando ela tiver hora também (Distrito 4), "BETWEEN … AND '2024-03-31'"
+  deixa de fora o que aconteceu depois da meia-noite do dia 31, e o cuidado muda.
+alternativa: |
+  SELECT id, conta_id, data_transacao, valor FROM transacoes
+  WHERE tipo = 'pix' AND canal = 'internet' AND valor > 2500
+    AND data_transacao >= DATE '2024-01-01' AND data_transacao <= DATE '2024-03-31'
+consulta_oficial: |
+  SELECT id, conta_id, data_transacao, valor
+  FROM transacoes
+  WHERE tipo = 'pix' AND canal = 'internet' AND valor > 2500
+    AND data_transacao BETWEEN DATE '2024-01-01' AND DATE '2024-03-31'
+reflexao: Um PIX de 31/03/2024 entra no resultado? E se a coluna tivesse também a hora?
