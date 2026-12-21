@@ -154,6 +154,54 @@ describe('Distrito 1', () => {
   });
 });
 
+describe('Distrito 1: números citados nas histórias e explicações (base de treino, semente 1)', () => {
+  const caso = (id: string) => cases.find((c) => c.id === id)!;
+  const oficial = async (id: string) => (await A.run(caso(id).consultaOficial!)).rows;
+  const um = async (sql: string) => (await A.run(sql)).rows[0][0];
+
+  it('d1-01: 19 clientes private', async () => {
+    expect(await oficial('d1-01')).toHaveLength(19);
+  });
+  it('d1-02: Bruno Almeida (ids 32 e 296, 38850.17) em 8º e 9º', async () => {
+    const r = await oficial('d1-02');
+    expect(r).toHaveLength(10);
+    expect(r[7]).toEqual(['32', 'Bruno Almeida', '38850.17']);
+    expect(r[8]).toEqual(['296', 'Bruno Almeida', '38850.17']);
+  });
+  it('d1-04: 51 clientes; 31 sem telefone, 25 sem e-mail, 5 sem nenhum', async () => {
+    expect(await oficial('d1-04')).toHaveLength(51);
+    expect(await um('SELECT count(*) FROM clientes WHERE telefone IS NULL')).toBe('31');
+    expect(await um('SELECT count(*) FROM clientes WHERE email IS NULL')).toBe('25');
+    expect(await um('SELECT count(*) FROM clientes WHERE telefone IS NULL AND email IS NULL')).toBe('5');
+  });
+  it('d1-06: a consulta errada manda para 205 e a certa para 37', async () => {
+    expect((await A.run(caso('d1-06').consultaErrada!)).rows).toHaveLength(205);
+    expect(await oficial('d1-06')).toHaveLength(37);
+  });
+  it('d1-07: 7 cadastros = 4 com renda negativa + 3 nascidos depois de 2030', async () => {
+    expect(await oficial('d1-07')).toHaveLength(7);
+    expect(await um('SELECT count(*) FROM clientes WHERE renda_mensal < 0')).toBe('4');
+    expect(await um("SELECT count(*) FROM clientes WHERE data_nascimento > DATE '2025-01-01'")).toBe('3');
+    expect(await um("SELECT count(*) FROM clientes WHERE data_nascimento > DATE '2030-12-31'")).toBe('3');
+    expect(await um("SELECT count(*) FROM clientes WHERE renda_mensal < 0 AND data_nascimento > DATE '2025-01-01'")).toBe('0');
+  });
+  it('d1-08: a maior é a conta 358, com 78998.53', async () => {
+    const r = await oficial('d1-08');
+    expect([r[0][0], r[0][2]]).toEqual(['358', '78998.53']);
+  });
+  it('d1-11: 5 segmentos escritos errado', async () => {
+    const r = await oficial('d1-11');
+    expect(r.map((x) => x[2]).sort()).toEqual(['Alta_Renda', 'VAREJO', 'Varejo', 'alta renda', 'privado'].sort());
+  });
+  it('d1-12: 25 clientes sem e-mail (e a consulta errada não traz ninguém)', async () => {
+    expect(await oficial('d1-12')).toHaveLength(25);
+    expect((await A.run(caso('d1-12').consultaErrada!)).rows).toHaveLength(0);
+  });
+  it('d1-14: 40 transações', async () => {
+    expect(await oficial('d1-14')).toHaveLength(40);
+  });
+});
+
 describe('anti-decoreba', () => {
   it.each(cases.filter((c) => c.correcao.antiDecoreba).map((c) => [c.id, c] as [string, Case]))('%s: consulta com ids chumbados passa em A e falha em B', async (_id, c) => {
     const a = await A.run(c.consultaOficial!);
