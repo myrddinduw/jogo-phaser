@@ -13,4 +13,18 @@ describe('distritos', () => {
       expect(d.y).toBeGreaterThan(40); expect(d.y).toBeLessThan(500);
     }
   });
+  it('cada um tem área do banco e caso-chefe (roteiro aprofundado, emenda 20/12)', () => {
+    expect(DISTRICTS).toHaveLength(13);
+    for (const d of DISTRICTS) {
+      expect(d.area.trim(), `área do distrito ${d.numero}`).not.toBe('');
+      expect(d.chefe.trim(), `chefe do distrito ${d.numero}`).not.toBe('');
+    }
+    expect(new Set(DISTRICTS.map((d) => d.chefe)).size).toBe(13);
+  });
+  it('o chefe do D1 é o cadastro fantasma e o dos dois saques fica no D2', () => {
+    expect(DISTRICTS[0].chefe).toBe('O cadastro fantasma');
+    expect(DISTRICTS[0].area).toBe('Atendimento e cadastro');
+    expect(DISTRICTS[1].chefe).toBe('Dois saques no mesmo dia em cidades diferentes');
+    expect(DISTRICTS[1].area).toBe('Marketing e produtos');
+  });
 });
