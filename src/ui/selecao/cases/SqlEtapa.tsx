@@ -3,6 +3,7 @@ import { auroraSchema, type TableSchema } from '../../../data/schema';
 import { setorTables } from '../../../data/setores/index';
 import { compareResults } from '../../../engine/compare';
 import { PORTABILITY_NOTES, portabilityNotes, type PortabilityId } from '../../../engine/portability';
+import { MSG_CANCELADA } from '../../../engine/serialRunner';
 import type { QueryResult, RunQuery, Verdict } from '../../../engine/types';
 import type { EtapaSql, Setor } from '../../../selecao/cases';
 import { ResultTable } from '../../ResultTable';
@@ -63,7 +64,9 @@ export default function SqlEtapa({ etapa, base, inicial, dicasVistas, salvar, te
     try {
       setResult(await (await runner(1))(sql));
       avaliarPortabilidade(sql);
-    } catch (e) { setResult(null); setErro((e as Error).message); } finally { terminar(); }
+    } catch (e) { // Cancelar (também durante a carga do banco) volta ao estado de antes: o resultado anterior fica.
+      if ((e as Error).message !== MSG_CANCELADA) setResult(null);
+      setErro((e as Error).message); } finally { terminar(); }
   };
 
   const entregar = async () => {

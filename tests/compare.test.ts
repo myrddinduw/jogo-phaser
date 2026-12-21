@@ -78,3 +78,43 @@ describe('diagnóstico sem entregar a resposta (emenda 20/12)', () => {
     expect(v.faltando).toBeUndefined();
   });
 });
+
+describe('tolerância numérica por diferença: |a − b| ≤ tolerância', () => {
+  const tol = (t: number) => ({ ...base, tolerancia: t });
+  it('aceita diferença pequena que atravessa a borda do arredondamento', () => {
+    // Arredondando para 2 casas: 1.004 → 1.00 e 1.006 → 1.01 (antes dava errado); a diferença é só 0.002.
+    expect(compareResults(R(['v'], [['1.004']]), R(['v'], [['1.006']]), tol(0.01)).ok).toBe(true);
+    // 0.0004 vs 0.0006 com tolerância 0.001: 0.000 vs 0.001 no arredondamento; diferença 0.0002.
+    expect(compareResults(R(['v'], [['0.0004']]), R(['v'], [['0.0006']]), base).ok).toBe(true);
+  });
+  it('aceita diferença exatamente igual à tolerância (sem erro de ponto flutuante)', () => {
+    expect(compareResults(R(['v'], [['0.3']]), R(['v'], [['0.305']]), tol(0.005)).ok).toBe(true);
+    expect(compareResults(R(['v'], [['10.1']]), R(['v'], [['10.2']]), tol(0.1)).ok).toBe(true);
+  });
+  it('tolerância maior que 1 vale como diferença (antes virava arredondamento para inteiro)', () => {
+    expect(compareResults(R(['v'], [['1']]), R(['v'], [['9']]), tol(10)).ok).toBe(true);
+    expect(compareResults(R(['v'], [['1']]), R(['v'], [['12']]), tol(10)).ok).toBe(false);
+  });
+  it('recusa diferença maior que a tolerância', () => {
+    expect(compareResults(R(['v'], [['2.0049']]), R(['v'], [['1.995']]), tol(0.005)).ok).toBe(false);
+    expect(compareResults(R(['v'], [['10.5']]), R(['v'], [['10.502']]), base).ok).toBe(false);
+  });
+  it('casa linhas sem ordem com tolerância e confere a ordem com tolerância', () => {
+    const user = R(['k', 'v'], [['b', '2.0004'], ['a', '1.0006']]);
+    const esp = R(['k', 'v'], [['a', '1.0004'], ['b', '2.0006']]);
+    expect(compareResults(user, esp, base).ok).toBe(true);
+    const v = compareResults(user, esp, { ...base, ordem: true });
+    expect(v.problemas).toEqual(['A ordem das linhas importa neste caso.']);
+    expect(compareResults(R(['v'], [['1.0004'], ['2']]), R(['v'], [['1.0006'], ['2']]), { ...base, ordem: true }).ok).toBe(true);
+  });
+  it('texto continua exato e número não casa com texto', () => {
+    expect(compareResults(R(['v'], [['abc']]), R(['v'], [['abc ']]), base).ok).toBe(false);
+    expect(compareResults(R(['v'], [['1']]), R(['v'], [['um']]), base).ok).toBe(false);
+  });
+  it('diagnóstico e coluna suspeita usam a mesma regra', () => {
+    const v = compareResults(R(['a', 'b'], [['x', '1.004'], ['y', '5']]), R(['a', 'b'], [['x', '1.006'], ['y', '6']]), tol(0.01));
+    expect(v.extras).toEqual({ total: 1, amostra: [['y', '5']] });
+    expect(v.faltando).toBe(1);
+    expect(v.colunaSuspeita).toBe(1);
+  });
+});

@@ -1,0 +1,66 @@
+id: d1-16
+distrito: 1
+ordem: 15
+titulo: Os parênteses que faltaram
+tipo: logica
+conceitos: [operadores-logicos, where-filtros]
+area: marketing
+dificuldade: 2
+minutos: 3
+tempo_limite: 90
+pedir_confianca: true
+historia: |
+  O marketing do Banco Aurora quer convidar para um evento os clientes alta_renda e os private com renda acima de
+  R$ 20.000. Alguém escreveu o filtro assim:
+  WHERE segmento = 'alta_renda' OR segmento = 'private' AND renda_mensal > 20000
+  Rita separa quatro fichas de teste: Ana (alta_renda, R$ 9.000), Beto (private, R$ 15.000),
+  Caio (private, R$ 40.000) e Dora (varejo, R$ 30.000). Você tem 90 segundos.
+pergunta: Quem esse filtro deixa passar, do jeito que está escrito?
+dicas:
+  - Num WHERE com AND e OR misturados, um deles é calculado primeiro, como a multiplicação antes da soma.
+  - O AND vem antes do OR. Ponha os parênteses que o banco põe sozinho.
+  - "segmento = 'alta_renda' OR (segmento = 'private' AND renda_mensal > 20000): teste cada ficha."
+explicacao: |
+  O AND é calculado antes do OR, então o banco lê o filtro como
+  segmento = 'alta_renda' OR (segmento = 'private' AND renda_mensal > 20000).
+  Ana passa por ser alta_renda (a renda não importa para ela), Caio passa por ser private com mais de R$ 20.000,
+  Beto fica de fora pela renda e Dora pelo segmento. Por acaso aqui o resultado é o que o marketing queria, mas
+  só porque a regra pedia renda só para os private. Para "alta_renda ou private, ambos com renda alta" seriam
+  necessários parênteses: (segmento = 'alta_renda' OR segmento = 'private') AND renda_mensal > 20000.
+  Na dúvida, escreva os parênteses: deixam a intenção clara para quem lê.
+opcoes:
+  - "Só Caio"
+  - "Ana e Caio"
+  - "Caio e Dora"
+  - "Ana, Beto e Caio"
+resposta: 1
+por_que:
+  0: "Isso seria com parênteses em volta do OR. Sem eles, o AND vem primeiro e Ana passa só por ser alta_renda."
+  2: "Dora é do varejo: a renda alta só conta junto com segmento = 'private'."
+  3: "Beto é private, mas o AND exige também renda acima de R$ 20.000, e ele tem R$ 15.000."
+variantes:
+  - pergunta: |
+      Agora o filtro está com parênteses:
+      WHERE (segmento = 'alta_renda' OR segmento = 'private') AND renda_mensal > 20000
+      Com as mesmas fichas (Ana alta_renda R$ 9.000, Beto private R$ 15.000, Caio private R$ 40.000,
+      Dora varejo R$ 30.000), quem passa?
+    opcoes:
+      - "Só Caio"
+      - "Ana e Caio"
+      - "Caio e Dora"
+      - "Ninguém"
+    resposta: 0
+    por_que:
+      1: "Com os parênteses, a renda acima de R$ 20.000 vale para todos, e Ana tem R$ 9.000."
+      2: "Dora tem renda alta, mas é do varejo, fora dos dois segmentos."
+      3: "Caio é private e tem R$ 40.000: cumpre as duas partes do AND."
+  - pergunta: |
+      Numa agência com 200 clientes, 120 têm e-mail no cadastro, 90 têm telefone e 30 não têm nenhum dos dois.
+      Quantos têm e-mail e telefone?
+    opcoes: ["10", "30", "40", "80"]
+    resposta: 2
+    por_que:
+      0: "120 + 90 − 200 esquece os 30 sem nenhum contato: só 170 têm pelo menos um."
+      1: "30 são os que não têm nenhum dos dois, não os que têm os dois."
+      3: "80 são os que não têm e-mail (200 − 120)."
+reflexao: Por que o banco deixou Ana passar mesmo com renda de R$ 9.000?

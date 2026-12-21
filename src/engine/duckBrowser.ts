@@ -5,6 +5,7 @@ import ehWasm from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import ehWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 import type { Setor } from '../selecao/cases';
 import { chaveInstancia, sqlDeCarga } from './carga';
+import { cacheDeInstancias } from './instancias';
 import { runSelect } from './runner';
 import { serialRunner } from './serialRunner';
 import type { Exec, Prepare, RunQuery } from './types';
@@ -28,7 +29,7 @@ function gunzipWasm(url: string): Promise<string> {
 
 interface Instancia { run: RunQuery; cancel: () => void }
 
-async function create(seed: 1 | 2, base: Setor | undefined, chave: string): Promise<Instancia> {
+async function create(seed: 1 | 2, base: Setor | undefined, descartar: () => void): Promise<Instancia> {
   const bundle = WASM_GZ ? BUNDLES.eh! : await duckdb.selectBundle(BUNDLES);
   const worker = new Worker(bundle.mainWorker!);
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
@@ -54,21 +55,22 @@ async function create(seed: 1 | 2, base: Setor | undefined, chave: string): Prom
   const fila = serialRunner({
     run: (sql) => runSelect(exec, sql, prepare),
     cancel: () => conn.cancelSent(),
-    // O banco não parou nem cancelado: descarta esta instância; a próxima consulta cria outra.
-    onStuck: () => { cache.delete(chave); void worker.terminate(); },
+    // O banco não parou nem cancelado: descarta esta instância (só ela); a próxima consulta cria outra.
+    onStuck: () => { descartar(); void worker.terminate(); },
   });
   return fila;
 }
 
-const cache = new Map<string, Promise<Instancia>>();
+/** Pedido de cada chave, para `create` saber semente e setor. */
+const pedidos = new Map<string, { seed: 1 | 2; base?: Setor }>();
+const instancias = cacheDeInstancias<Instancia>((chave, descartar) => {
+  const { seed, base } = pedidos.get(chave)!;
+  return create(seed, base, descartar);
+});
 const instancia = (seed: 1 | 2, base?: Setor): Promise<Instancia> => {
   const chave = chaveInstancia(seed, base);
-  if (!cache.has(chave)) {
-    const p = create(seed, base, chave);
-    p.catch(() => cache.delete(chave));
-    cache.set(chave, p);
-  }
-  return cache.get(chave)!;
+  pedidos.set(chave, { seed, base });
+  return instancias.obter(chave);
 };
 
 /**
@@ -82,7 +84,10 @@ export async function getBrowserRunner(seed: 1 | 2, base?: Setor): Promise<RunQu
   return i.run;
 }
 
-/** Botão Cancelar: interrompe a consulta em andamento nas bases já abertas. */
+/**
+ * Botão Cancelar: interrompe a consulta em andamento nas bases já abertas e, se o banco ainda está carregando,
+ * libera quem espera na hora ("Consulta cancelada."); a carga segue e a próxima execução a aproveita.
+ */
 export function cancelBrowserQueries(): void {
-  for (const p of cache.values()) void p.then((i) => i.cancel(), () => undefined);
+  instancias.cancelar();
 }
