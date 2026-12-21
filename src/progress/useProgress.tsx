@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Progress } from './model';
 import { loadLocal, saveLocal } from './store';
 import { currentUserId, getSupabase, pullAndMerge, push, supabaseEnabled } from './sync';
+import { syncCycle } from './syncCycle';
 import { authParamsIn, finishLoginRedirect } from '../app/router';
 
 export type SyncStatus = 'desligado' | 'sem-login' | 'sincronizando' | 'sincronizado' | 'offline' | 'erro';
@@ -31,11 +32,12 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       const uid = await currentUserId();
       if (!uid) { setSyncStatus('sem-login'); return; }
       setSyncStatus('sincronizando');
-      const { progress: merged, remoteEventIds } = await pullAndMerge(latest.current);
-      latest.current = merged;
-      saveLocal(merged);
-      setProgress(merged);
-      await push(merged, uid, remoteEventIds);
+      await syncCycle({
+        getLatest: () => latest.current,
+        commit: (merged) => { latest.current = merged; saveLocal(merged); setProgress(merged); },
+        pull: pullAndMerge,
+        push: (p, ids) => push(p, uid, ids),
+      });
       setSyncStatus('sincronizado');
     } catch {
       setSyncStatus(navigator.onLine ? 'erro' : 'offline');
