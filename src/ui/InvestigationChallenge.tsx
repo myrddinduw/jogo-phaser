@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { Case } from '../content/schema';
 import { compareResults } from '../engine/compare';
 import { PORTABILITY_NOTES, portabilityNotes, type PortabilityId } from '../engine/portability';
+import { MSG_CANCELADA } from '../engine/serialRunner';
 import type { QueryResult, RunQuery, Verdict } from '../engine/types';
 import { ResultTable } from './ResultTable';
 import { SchemaPanel } from './SchemaPanel';
@@ -56,7 +57,9 @@ export default function InvestigationChallenge({ c, onResult, semente = 1 }: Pro
       setResult(await run(sql));
       avaliarPortabilidade(sql);
     } catch (e) {
-      setResult(null); setErro((e as Error).message);
+      // Cancelar (também durante a carga do banco) volta ao estado de antes: o resultado anterior fica.
+      if ((e as Error).message !== MSG_CANCELADA) setResult(null);
+      setErro((e as Error).message);
     } finally { terminar(); }
   };
 
