@@ -8,7 +8,7 @@ import { auroraToSql } from '../data/toSql';
 import { LOCKDOWN_SQL } from './lockdown';
 import { runSelect } from './runner';
 import { serialRunner } from './serialRunner';
-import type { Exec, RunQuery } from './types';
+import type { Exec, Prepare, RunQuery } from './types';
 
 const BUNDLES: duckdb.DuckDBBundles = {
   mvp: { mainModule: mvpWasm, mainWorker: mvpWorker },
@@ -51,8 +51,10 @@ async function create(seed: 1 | 2): Promise<Instancia> {
     }
     return { columns: columns ?? reader.schema.fields.map((f) => f.name), rows };
   };
+  // Só uma instrução: o DuckDB recusa preparar mais de uma (defesa extra além da guarda).
+  const prepare: Prepare = async (sql) => { await (await conn.prepare(sql)).close(); };
   const fila = serialRunner({
-    run: (sql) => runSelect(exec, sql),
+    run: (sql) => runSelect(exec, sql, prepare),
     cancel: () => conn.cancelSent(),
     // O banco não parou nem cancelado: descarta esta instância; a próxima consulta cria outra.
     onStuck: () => { cache.delete(seed); void worker.terminate(); },

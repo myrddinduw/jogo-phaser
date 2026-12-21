@@ -20,6 +20,14 @@ describe('runSelect (DuckDB)', () => {
     const r = await db.run('SELECT count(*) FROM clientes');
     expect(r.rows).toEqual([['300']]);
   });
+  it('consulta com string E\'...\' ou comentário aninhado não roda um DELETE escondido', async () => {
+    const ataques = [
+      "SELECT E'\\'') ; DELETE FROM clientes WHERE id > 10; SELECT (''",
+      "SELECT (1 /* /* */ ' */ ) ) ; DELETE FROM clientes WHERE id > 10; SELECT (1 -- '",
+    ];
+    for (const sql of ataques) await expect(db.run(sql)).rejects.toThrow(/uma consulta/);
+    expect((await db.run('SELECT count(*) FROM clientes')).rows).toEqual([['300']]);
+  });
   it('traduz erro de sintaxe mantendo a mensagem original', async () => {
     await expect(db.run('SELECT nome FROM WHERE')).rejects.toThrow(/Erro na consulta/);
   });

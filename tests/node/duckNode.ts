@@ -6,7 +6,7 @@ import { mulberry32 } from '../../src/data/rng';
 import { auroraToSql } from '../../src/data/toSql';
 import { LOCKDOWN_SQL } from '../../src/engine/lockdown';
 import { runSelect } from '../../src/engine/runner';
-import type { Exec, RunQuery } from '../../src/engine/types';
+import type { Exec, Prepare, RunQuery } from '../../src/engine/types';
 
 const require = createRequire(import.meta.url);
 const DIST = resolve(dirname(fileURLToPath(import.meta.url)), '../../node_modules/@duckdb/duckdb-wasm/dist') + '/';
@@ -33,6 +33,7 @@ export async function createNodeRunner(seed: number, opts: { embaralhar?: number
     for (let r = 0; r < t.numRows; r++) rows.push(columns.map((_, c) => t.getChildAt(c)?.get(r) ?? null));
     return { columns, rows };
   };
+  const prepare: Prepare = async (sql) => { conn.prepare(sql).close(); };
   const aurora = generateAurora(seed);
   if (opts.embaralhar !== undefined) {
     const rnd = mulberry32(opts.embaralhar);
@@ -45,5 +46,5 @@ export async function createNodeRunner(seed: number, opts: { embaralhar?: number
   }
   await exec(auroraToSql(aurora));
   await exec(LOCKDOWN_SQL);
-  return { exec, run: (sql) => runSelect(exec, sql) };
+  return { exec, run: (sql) => runSelect(exec, sql, prepare) };
 }

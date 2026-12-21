@@ -24,4 +24,9 @@ export interface Verdict {
 
 /** Executa SQL cru e devolve colunas e linhas. Implementado no navegador e em Node. */
 export type Exec = (sql: string) => Promise<{ columns: string[]; rows: unknown[][] }>;
+/**
+ * Prepara (sem executar) e descarta. O DuckDB recusa preparar mais de uma instrução
+ * ("Cannot prepare multiple statements at once!"): é a defesa extra contra uma segunda instrução que passe pela guarda.
+ */
+export type Prepare = (sql: string) => Promise<void>;
 export type RunQuery = (sql: string) => Promise<QueryResult>;
