@@ -14,15 +14,24 @@ export function setModo(m: Modo): void {
   window.dispatchEvent(new Event('detetive-modo'));
 }
 
-/** true = versão leve (celular): sem DuckDB nem Phaser. */
+/** true = versão leve (celular): sem DuckDB nem Phaser. No automático, decide pela largura da tela. */
+export function modoLeve(m: Modo, largura: number): boolean {
+  return m === 'leve' || (m === 'auto' && largura < LARGURA_LEVE);
+}
+
+/**
+ * Escuta só a escolha de modo feita pela pessoa (evento 'detetive-modo'), não o resize: girar o celular passa a
+ * largura de 700 e trocaria o modo no meio do uso, perdendo o que estava na tela.
+ */
+export function escutarEscolhaDeModo(alvo: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>, aoMudar: () => void): () => void {
+  alvo.addEventListener('detetive-modo', aoMudar);
+  return () => alvo.removeEventListener('detetive-modo', aoMudar);
+}
+
+/** Decide o modo uma vez, ao abrir, e de novo só quando a pessoa escolhe outro modo. */
 export function useLightMode(): boolean {
-  const calc = () => { const m = getModo(); return m === 'leve' || (m === 'auto' && window.innerWidth < LARGURA_LEVE); };
+  const calc = () => modoLeve(getModo(), window.innerWidth);
   const [light, setLight] = useState(calc);
-  useEffect(() => {
-    const on = () => setLight(calc());
-    window.addEventListener('resize', on);
-    window.addEventListener('detetive-modo', on);
-    return () => { window.removeEventListener('resize', on); window.removeEventListener('detetive-modo', on); };
-  }, []);
+  useEffect(() => escutarEscolhaDeModo(window, () => setLight(calc())), []);
   return light;
 }
