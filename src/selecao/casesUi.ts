@@ -1,5 +1,5 @@
 import type { ProgressEvent } from '../progress/model';
-import type { SelecaoCase } from './cases';
+import type { SelecaoCase, Setor, TipoEtapa } from './cases';
 
 /**
  * Lógica das telas da Sala de Cases: andar entre as etapas, ler o número digitado na estimativa e o estado
@@ -149,3 +149,14 @@ export function etapasFeitasPorEventos(c: SelecaoCase, eventos: ProgressEvent[])
   const certos = new Set(eventos.filter((e) => e.modo === 'case' && e.correto).map((e) => e.caseId));
   return c.etapas.map((_, i) => certos.has(caseIdEtapa(c, i)));
 }
+
+// ---- Nomes na tela ----
+
+export const NOMES_SETOR: Record<Setor, string> = {
+  telecom: 'Telecom', banco: 'Banco', seguros: 'Seguros', locacao: 'Locação de carros', varejo: 'Varejo',
+  cimento: 'Cimento', energia: 'Energia', bi: 'BI',
+};
+export const NOMES_ETAPA: Record<TipoEtapa, string> = {
+  pedido: 'Pedido', estrutura: 'Estrutura', estimativa: 'Estimativa', sql: 'SQL', grafico: 'Gráficos',
+  indicadores: 'Indicadores', recomendacao: 'Recomendação',
+};
