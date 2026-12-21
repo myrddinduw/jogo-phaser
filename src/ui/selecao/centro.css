@@ -10,7 +10,7 @@
 .centro-texto strong { font-size: 1.1em; }
 .centro-resumo { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .centro-resumo .bar { max-width: 220px; }
-.semanas { display: grid; gap: 0; margin: 8px 0 12px; }
+.semanas { display: grid; gap: 0; margin: 8px 0 12px; max-width: 760px; }
 .semanas-linha { display: grid; grid-template-columns: minmax(120px, 1.2fr) repeat(var(--semanas), minmax(64px, 1fr)); gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .semanas-cabeca { font-size: 0.85em; padding-top: 0; }
 .semana-celula { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
