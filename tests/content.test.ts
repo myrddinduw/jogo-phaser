@@ -107,7 +107,7 @@ import { casesOfDistrict, placementItems } from '../src/content/index';
 describe('nivelamento', () => {
   it('distrito 1 tem itens válidos com conceitos que existem nos casos', () => {
     const itens = placementItems(1);
-    expect(itens.length).toBeGreaterThanOrEqual(8);
+    expect(itens.length).toBeGreaterThanOrEqual(10);
     const conceitos = new Set(casesOfDistrict(1).flatMap((c) => c.conceitos));
     for (const it of itens) {
       expect(it.resposta).toBeLessThan(it.opcoes.length);

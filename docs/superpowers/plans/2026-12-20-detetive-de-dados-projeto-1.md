@@ -213,7 +213,7 @@ Início: "Sessão de hoje" (revisões pendentes → próximo caso não resolvido
 
 ### Task 10: Nivelamento
 
-> **Emenda 20/12 (Prompt 8):** 10 itens (prever, achar a linha, lógica); domínio só com todos certos e sem "Chute"; formato por distrito.
+> **Emenda 20/12 (Prompt 8):** 10 itens (prever, achar a linha, lógica); domínio só com todos certos e sem "Chute"; formato por distrito. Cada distrito seguinte terá o seu `content/nivelamento/d<N>.yaml` (a tela pergunta "Quer testar se já domina o Distrito N?"); testes em `tests/placement.test.ts`.
 
 **Files:** Create `src/ui/PlacementScreen.tsx`, `content/nivelamento/d1.yaml`
 

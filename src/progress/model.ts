@@ -1,4 +1,4 @@
-import { isMobileFriendly, type Case, type Tipo } from '../content/schema';
+import { isMobileFriendly, type Case, type PlacementItem, type Tipo } from '../content/schema';
 
 export interface CaseRecord { caseId: string; solved: boolean; hintsUsed: number; wrongAttempts: number; solvedAt?: string; updatedAt: string }
 /**
@@ -127,6 +127,33 @@ export function reviewQueue(p: Progress, today: string, light: boolean, cases: C
 export function stars(r?: CaseRecord): 0 | 1 | 2 | 3 {
   if (!r?.solved) return 0;
   return (3 - Math.min(r.hintsUsed, 2)) as 1 | 2 | 3;
+}
+
+export interface PlacementAnswer { correto: boolean; confianca: Confianca }
+
+/**
+ * Conceitos que o nivelamento valida: todos os itens do conceito respondidos certo e nenhum com confiança "Chute" (0).
+ * `respostas[i]` é a resposta do item `itens[i]`; item sem resposta conta como não validado.
+ */
+export function placementMastery(itens: Pick<PlacementItem, 'conceitos'>[], respostas: PlacementAnswer[]): string[] {
+  const ok = new Map<string, boolean>();
+  itens.forEach((it, i) => {
+    const r = respostas[i];
+    const valido = !!r && r.correto && r.confianca !== 0;
+    for (const k of it.conceitos) ok.set(k, (ok.get(k) ?? true) && valido);
+  });
+  return [...ok].filter(([, v]) => v).map(([k]) => k);
+}
+
+/** Registra uma resposta do nivelamento como evento (modo 'nivelamento', com a confiança). Não mexe nos casos. */
+export function recordPlacementAnswer(
+  p: Progress, item: Pick<PlacementItem, 'id' | 'tipo' | 'conceitos' | 'resposta'>,
+  r: { escolha: number; confianca: Confianca; segundos: number }, now: Date,
+): Progress {
+  return recordEvent(p, {
+    at: now.toISOString(), caseId: item.id, tipo: item.tipo, conceitos: [...item.conceitos], modo: 'nivelamento',
+    correto: r.escolha === item.resposta, dicas: 0, segundos: r.segundos, confianca: r.confianca,
+  });
 }
 
 export function withPlacement(p: Progress, concepts: string[], now: Date): Progress {

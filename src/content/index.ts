@@ -1,5 +1,5 @@
 import { parseConcepts, type ConceptCard } from './concepts';
-import { parseCase, parsePlacement, type Case, type PlacementItem } from './schema';
+import { parseCase, parsePlacement, type Case, type Placement, type PlacementItem } from './schema';
 
 const caseFiles = import.meta.glob('/content/d*/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const placementFiles = import.meta.glob('/content/nivelamento/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -20,13 +20,15 @@ export function allCases(): Case[] {
 export const caseById = (id: string): Case | undefined => allCases().find((c) => c.id === id);
 export const casesOfDistrict = (n: number): Case[] => allCases().filter((c) => c.distrito === n);
 
-export function placementItems(distrito: number): PlacementItem[] {
-  for (const [file, text] of Object.entries(placementFiles)) {
-    const p = parsePlacement(text, file);
-    if (p.distrito === distrito) return p.itens;
-  }
-  return [];
+let placementCache: Placement[] | null = null;
+
+/** Nivelamento de um distrito (arquivo content/nivelamento/d<N>.yaml), ou undefined se o distrito ainda não tem. */
+export function placementOf(distrito: number): Placement | undefined {
+  placementCache ??= Object.entries(placementFiles).map(([file, text]) => parsePlacement(text, file));
+  return placementCache.find((p) => p.distrito === distrito);
 }
+
+export const placementItems = (distrito: number): PlacementItem[] => placementOf(distrito)?.itens ?? [];
 
 export function allConceptCards(): ConceptCard[] {
   conceptCache ??= Object.entries(conceptFiles).flatMap(([file, text]) => parseConcepts(text, file));

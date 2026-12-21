@@ -1,0 +1,221 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { placementItems, placementOf } from '../src/content/index';
+import { parsePlacement, serializeRows, type MiniTabela, type PlacementItem } from '../src/content/schema';
+import { auroraSchema } from '../src/data/schema';
+import { emptyProgress, masteredConcepts, placementMastery, recordPlacementAnswer, withPlacement } from '../src/progress/model';
+import { createNodeRunner, type NodeRunner } from './node/duckNode';
+
+const D1 = ['select-colunas', 'where-filtros', 'ordenacao-limite', 'null-logica', 'operadores-logicos', 'qualidade-dados'];
+
+describe('formato do nivelamento (parsePlacement)', () => {
+  const base = `distrito: 3
+nome: Distrito de teste
+itens:
+  - id: t-01
+    tipo: logica
+    conceitos: [x]
+    pergunta: Quanto é 1 + 1?
+    opcoes: ["2", "3"]
+    resposta: 0
+    explicacao: Soma simples.
+  - id: t-02
+    tipo: prever-saida
+    conceitos: [y]
+    pergunta: O que sai?
+    tabela:
+      nome: numeros_mini
+      colunas: [n INTEGER]
+      linhas: [[1], [2]]
+    consulta: SELECT n FROM numeros_mini WHERE n > 1
+    opcoes: ["2", "1 | 2"]
+    resposta: 0
+    explicacao: Só o 2 é maior que 1.
+  - id: t-03
+    tipo: achar-erro
+    conceitos: [z]
+    pergunta: Qual linha está errada?
+    consulta_errada: |
+      SELECT id
+      FROM clientes
+      WHERE uf = SP
+    linha_do_erro: 3
+    consulta_certa: |
+      SELECT id
+      FROM clientes
+      WHERE uf = 'SP'
+    explicacao: Texto vai entre aspas.
+`;
+  it('lê distrito, nome e itens dos três tipos; achar-erro vira opções por linha', () => {
+    const p = parsePlacement(base, 't.yaml');
+    expect(p.distrito).toBe(3);
+    expect(p.nome).toBe('Distrito de teste');
+    expect(p.itens.map((i) => i.tipo)).toEqual(['logica', 'prever-saida', 'achar-erro']);
+    expect(p.itens[1].tabela?.nome).toBe('numeros_mini');
+    const erro = p.itens[2];
+    expect(erro.opcoes).toEqual(['SELECT id', 'FROM clientes', 'WHERE uf = SP']);
+    expect(erro.resposta).toBe(2);
+    expect(erro.linhaDoErro).toBe(3);
+  });
+
+  const quebra = (de: string, para: string) => () => parsePlacement(base.replace(de, para), 't.yaml');
+  it('recusa itens malformados', () => {
+    expect(quebra('tipo: logica', 'tipo: investigacao')).toThrow(/tipo/);
+    expect(quebra('resposta: 0\n    explicacao: Soma', 'resposta: 5\n    explicacao: Soma')).toThrow(/resposta/);
+    expect(quebra('conceitos: [x]', 'conceitos: []')).toThrow(/conceitos/);
+    expect(quebra('nome: numeros_mini', 'nome: numeros')).toThrow(/_mini/);
+    expect(quebra('    consulta: SELECT n FROM numeros_mini WHERE n > 1\n', '')).toThrow(/consulta/);
+    expect(quebra('linha_do_erro: 3', 'linha_do_erro: 4')).toThrow(/linha_do_erro/);
+    expect(quebra('    explicacao: Soma simples.\n', '')).toThrow(/explicacao/);
+    expect(quebra('id: t-02', 'id: t-01')).toThrow(/repetido/);
+    expect(quebra('opcoes: ["2", "3"]', 'opcoes: ["2", "2"]')).toThrow(/opç/);
+    expect(quebra('distrito: 3', 'distrito: x')).toThrow(/distrito/);
+  });
+});
+
+describe('nivelamento do Distrito 1', () => {
+  const itens = placementItems(1);
+  it('tem nome e 10 itens só com os conceitos do D1', () => {
+    expect(placementOf(1)?.nome).toBeTruthy();
+    expect(itens).toHaveLength(10);
+    for (const it of itens) for (const k of it.conceitos) expect(D1, `${it.id}: ${k}`).toContain(k);
+  });
+  it('cobre cada conceito, com 2 ou mais itens para null-logica e operadores-logicos', () => {
+    const n = (k: string) => itens.filter((i) => i.conceitos.includes(k)).length;
+    for (const k of D1) expect(n(k), k).toBeGreaterThanOrEqual(1);
+    expect(n('null-logica')).toBeGreaterThanOrEqual(2);
+    expect(n('operadores-logicos')).toBeGreaterThanOrEqual(2);
+  });
+  it('mistura prever-saida, achar-erro e logica', () => {
+    expect(new Set(itens.map((i) => i.tipo))).toEqual(new Set(['prever-saida', 'achar-erro', 'logica']));
+  });
+  it('mini-tabelas terminam em _mini e não colidem com o Banco Aurora', () => {
+    const aurora = new Set(auroraSchema().map((t) => t.name));
+    for (const it of itens) if (it.tabela) {
+      expect(it.tabela.nome).toMatch(/_mini$/);
+      expect(aurora.has(it.tabela.nome)).toBe(false);
+    }
+  });
+  it('outro distrito sem arquivo não tem itens', () => {
+    expect(placementItems(99)).toEqual([]);
+    expect(placementOf(99)).toBeUndefined();
+  });
+});
+
+describe('nivelamento do Distrito 1 conferido no DuckDB', () => {
+  let A: NodeRunner;
+  beforeAll(async () => { A = await createNodeRunner(1); });
+
+  const lit = (v: string | number | null) => (v === null ? 'NULL' : typeof v === 'number' ? String(v) : `'${v.replace(/'/g, "''")}'`);
+  async function rodarNaMini(t: MiniTabela, sql: string, linhas = t.linhas): Promise<string> {
+    await A.exec(`CREATE OR REPLACE TEMP TABLE ${t.nome} (${t.colunas.join(', ')})`);
+    try {
+      if (linhas.length) await A.exec(`INSERT INTO ${t.nome} VALUES ${linhas.map((r) => `(${r.map(lit).join(', ')})`).join(', ')}`);
+      return serializeRows((await A.run(sql)).rows);
+    } finally {
+      await A.exec(`DROP TABLE IF EXISTS ${t.nome}`);
+    }
+  }
+  const itens = placementItems(1);
+  const byId = (id: string): PlacementItem => itens.find((i) => i.id === id)!;
+  const certa = (id: string) => byId(id).opcoes[byId(id).resposta];
+
+  it.each(itens.filter((i) => i.tipo === 'prever-saida').map((i) => [i.id, i] as [string, PlacementItem]))('%s: a opção certa é a saída real', async (_id, it) => {
+    expect(await rodarNaMini(it.tabela!, it.consulta!)).toBe(it.opcoes[it.resposta]);
+  });
+
+  it.each(itens.filter((i) => i.tipo === 'achar-erro').map((i) => [i.id, i] as [string, PlacementItem]))('%s: só a linha do erro muda, e a correção funciona', async (_id, it) => {
+    const errada = it.consultaErrada!.split('\n'), boa = it.consultaCerta!.split('\n');
+    expect(boa).toHaveLength(errada.length);
+    errada.forEach((l, k) => { if (k + 1 !== it.linhaDoErro) expect(boa[k]).toBe(l); else expect(boa[k]).not.toBe(l); });
+    expect((await A.run(it.consultaCerta!)).rows.length).toBeGreaterThan(0);
+    await expect(A.run(it.consultaErrada!)).rejects.toThrow();
+  });
+
+  it('n1-01: NULL AND FALSE, NULL OR TRUE, NOT NULL', async () => {
+    const r = (await A.run('SELECT NULL AND FALSE, NULL OR TRUE, NOT NULL')).rows[0];
+    expect(r).toEqual(['false', 'true', null]);
+    expect(certa('n1-01')).toBe('FALSE, TRUE, NULL');
+  });
+
+  it('n1-03: AND vem antes de OR', async () => {
+    // a = TRUE, b = TRUE, c = FALSE: a OR (b AND c) é TRUE; (a OR b) AND c seria FALSE.
+    const r = (await A.run('SELECT TRUE OR TRUE AND FALSE, TRUE OR (TRUE AND FALSE), (TRUE OR TRUE) AND FALSE')).rows[0];
+    expect(r).toEqual(['true', 'true', 'false']);
+    expect(certa('n1-03')).toBe('a OR (b AND c)');
+  });
+
+  it('n1-05: há empate exatamente no corte do LIMIT 2, e só o desempate fixa o resultado', async () => {
+    const it = byId('n1-05');
+    // O padrão SQL não garante a ordem entre empatados; o DuckDB pode até repetir a mesma escolha numa tabela pequena,
+    // então a conferência é estrutural: o 2º e o 3º colocados empatam na coluna do ORDER BY.
+    const rendas = (await rodarNaMini(it.tabela!, 'SELECT renda FROM rendas_mini ORDER BY renda DESC')).split(' | ');
+    expect(rendas[1]).toBe(rendas[2]);
+    const comDesempate = it.consulta!.replace('ORDER BY renda DESC', 'ORDER BY renda DESC, id');
+    const linhas = it.tabela!.linhas;
+    expect(await rodarNaMini(it.tabela!, comDesempate, [...linhas].reverse())).toBe(await rodarNaMini(it.tabela!, comDesempate));
+    expect(certa('n1-05')).toMatch(/^Não/);
+  });
+
+  it('n1-08: só os cartões que podem esconder uma violação precisam ser virados', async () => {
+    // Regra: valor alto ⇒ autorizada. Cada cartão mostra um lado; o outro pode ser qualquer um.
+    const t: MiniTabela = {
+      nome: 'cartoes_mini', colunas: ['cartao VARCHAR', 'valor_alto BOOLEAN', 'autorizada BOOLEAN'],
+      linhas: [],
+    };
+    const linhas: (string | null)[][] = [];
+    for (const v of [true, false]) for (const a of [true, false]) {
+      linhas.push([v ? 'R$ 15.000' : 'R$ 200', String(v), String(a)]);
+      linhas.push([a ? 'autorizada' : 'não autorizada', String(v), String(a)]);
+    }
+    const saida = await rodarNaMini(t, 'SELECT DISTINCT cartao FROM cartoes_mini WHERE valor_alto AND NOT autorizada ORDER BY cartao',
+      linhas.map((l) => [l[0], l[1] === 'true' ? 'true' : 'false', l[2] === 'true' ? 'true' : 'false']));
+    expect(saida).toBe('R$ 15.000 | não autorizada');
+    expect(certa('n1-08')).toBe('R$ 15.000 e não autorizada');
+  });
+});
+
+describe('domínio pelo nivelamento', () => {
+  const itens = [
+    { conceitos: ['a'] }, { conceitos: ['a', 'b'] }, { conceitos: ['c'] }, { conceitos: ['d'] },
+  ];
+  it('conceito vira dominado só com todos os itens certos e sem "Chute"', () => {
+    const r = placementMastery(itens, [
+      { correto: true, confianca: 2 }, { correto: true, confianca: 1 }, { correto: false, confianca: 2 }, { correto: true, confianca: 0 },
+    ]);
+    expect(r.sort()).toEqual(['a', 'b']);
+  });
+  it('um erro derruba todos os conceitos do item', () => {
+    expect(placementMastery(itens, [
+      { correto: true, confianca: 2 }, { correto: false, confianca: 2 }, { correto: true, confianca: 2 }, { correto: true, confianca: 2 },
+    ]).sort()).toEqual(['c', 'd']);
+  });
+  it('item sem resposta não conta como certo', () => {
+    expect(placementMastery(itens, [{ correto: true, confianca: 2 }])).toEqual([]);
+  });
+  it('acertar com "Chute" não domina, mesmo com o resto certo', () => {
+    expect(placementMastery(itens, [
+      { correto: true, confianca: 0 }, { correto: true, confianca: 2 }, { correto: true, confianca: 2 }, { correto: true, confianca: 2 },
+    ]).sort()).toEqual(['b', 'c', 'd']);
+  });
+  it('o resultado salvo entra em masteredConcepts', () => {
+    const p = withPlacement(emptyProgress(), placementMastery(itens.slice(0, 1), [{ correto: true, confianca: 1 }]), new Date('2026-12-21T12:00:00Z'));
+    expect(masteredConcepts(p, []).has('a')).toBe(true);
+  });
+});
+
+describe('registro das respostas do nivelamento', () => {
+  const item: PlacementItem = {
+    id: 'n1-02', tipo: 'prever-saida', pergunta: '?', conceitos: ['null-logica'], opcoes: ['x', 'y'], resposta: 0, explicacao: '.',
+  };
+  it('cada resposta vira um evento de modo nivelamento com a confiança', () => {
+    const now = new Date('2026-12-21T12:00:00Z');
+    let p = recordPlacementAnswer(emptyProgress(), item, { escolha: 1, confianca: 0, segundos: 12 }, now);
+    expect(p.events).toEqual([{
+      at: now.toISOString(), caseId: 'n1-02', tipo: 'prever-saida', conceitos: ['null-logica'], modo: 'nivelamento',
+      correto: false, dicas: 0, segundos: 12, confianca: 0,
+    }]);
+    p = recordPlacementAnswer(p, item, { escolha: 0, confianca: 2, segundos: 5 }, new Date('2026-12-21T12:01:00Z'));
+    expect(p.events.map((e) => [e.correto, e.confianca])).toEqual([[false, 0], [true, 2]]);
+    expect(p.records).toEqual({});
+  });
+});

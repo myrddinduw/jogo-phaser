@@ -53,7 +53,23 @@ export interface Case {
   permiteDuckdb: boolean;
 }
 
-export interface PlacementItem { id: string; pergunta: string; opcoes: string[]; resposta: number; conceitos: string[] }
+export const TIPOS_NIVELAMENTO = ['prever-saida', 'achar-erro', 'logica'] as const;
+export type TipoNivelamento = (typeof TIPOS_NIVELAMENTO)[number];
+
+/**
+ * Item do nivelamento. Em achar-erro, `opcoes` são as linhas de `consultaErrada` e `resposta` = linha_do_erro - 1,
+ * então a tela e a correção tratam os três tipos do mesmo jeito (escolher uma opção).
+ */
+export interface PlacementItem {
+  id: string; tipo: TipoNivelamento; pergunta: string; conceitos: string[];
+  opcoes: string[]; resposta: number; explicacao: string;
+  /** prever-saida (obrigatórios) e logica (opcionais): tabela de exemplo e consulta mostradas na tela. */
+  tabela?: MiniTabela; consulta?: string;
+  /** achar-erro: a consulta com erro, a linha do erro (1 = primeira) e a consulta corrigida (só para o teste). */
+  consultaErrada?: string; linhaDoErro?: number; consultaCerta?: string;
+}
+/** Um arquivo por distrito em content/nivelamento/d<N>.yaml. */
+export interface Placement { distrito: number; nome: string; itens: PlacementItem[] }
 
 const MOBILE: Tipo[] = ['prever-saida', 'logica', 'montar-pecas', 'achar-erro'];
 export const isMobileFriendly = (c: Case): boolean => MOBILE.includes(c.tipo);
@@ -252,11 +268,51 @@ export function parseCase(text: string, file: string): Case {
   return c;
 }
 
-export function parsePlacement(text: string, file: string): { distrito: number; itens: PlacementItem[] } {
-  const raw = parse(text) as { distrito: number; itens: PlacementItem[] };
-  for (const it of raw.itens) {
-    if (!it.id || !it.pergunta || !Array.isArray(it.opcoes) || !Array.isArray(it.conceitos)) throw new Error(`${file}: item incompleto ${it.id ?? ''}`);
-    if (it.resposta < 0 || it.resposta >= it.opcoes.length) throw new Error(`${file}: resposta inválida em ${it.id}`);
-  }
-  return raw;
+export function parsePlacement(text: string, file: string): Placement {
+  const fail = (msg: string): never => { throw new Error(`${file}: ${msg}`); };
+  let raw: Raw;
+  try { raw = parse(text) as Raw; } catch (e) { return fail(`YAML inválido (${(e as Error).message})`); }
+  if (!raw || typeof raw !== 'object') fail('arquivo vazio');
+  if (typeof raw.distrito !== 'number' || !Number.isInteger(raw.distrito) || raw.distrito < 1) fail('"distrito" deve ser um número inteiro a partir de 1');
+  if (!Array.isArray(raw.itens) || raw.itens.length === 0) fail('"itens" deve ser lista com pelo menos um item');
+  const nome = typeof raw.nome === 'string' && raw.nome.trim() ? raw.nome.trim() : `Distrito ${raw.distrito as number}`;
+  const ids = new Set<string>();
+  const itens = (raw.itens as unknown[]).map((v, n): PlacementItem => {
+    const r = (v ?? {}) as Raw;
+    const ifail = (m: string): never => fail(`item ${typeof r.id === 'string' ? r.id : n + 1}: ${m}`);
+    const texto = (k: string, obrigatorio = true): string | undefined => {
+      const x = r[k];
+      if (x === undefined || x === null || !String(x).trim()) return obrigatorio ? ifail(`campo obrigatório "${k}"`) : undefined;
+      return String(x).trimEnd();
+    };
+    const id = texto('id')!;
+    if (ids.has(id)) ifail('id repetido');
+    ids.add(id);
+    const tipo = texto('tipo') as TipoNivelamento;
+    if (!TIPOS_NIVELAMENTO.includes(tipo)) ifail(`tipo "${tipo}" inválido no nivelamento (use: ${TIPOS_NIVELAMENTO.join(', ')})`);
+    if (!Array.isArray(r.conceitos) || r.conceitos.length === 0) ifail('"conceitos" deve ser lista com pelo menos um conceito');
+    const item: PlacementItem = {
+      id, tipo, pergunta: prose(texto('pergunta')!), conceitos: (r.conceitos as unknown[]).map(String),
+      opcoes: [], resposta: 0, explicacao: prose(texto('explicacao')!),
+    };
+    if (tipo === 'achar-erro') {
+      item.consultaErrada = texto('consulta_errada')!;
+      item.consultaCerta = texto('consulta_certa')!;
+      item.opcoes = item.consultaErrada.split('\n');
+      const linha = r.linha_do_erro;
+      if (typeof linha !== 'number' || !Number.isInteger(linha) || linha < 1 || linha > item.opcoes.length) {
+        ifail(`"linha_do_erro" deve apontar para uma linha da consulta (1 a ${item.opcoes.length})`);
+      }
+      item.linhaDoErro = linha as number;
+      item.resposta = item.linhaDoErro - 1;
+    } else {
+      Object.assign(item, parseOpcoes(r, ifail));
+      if (r.tabela) item.tabela = parseMiniTabela(r.tabela, (m) => ifail(`tabela: ${m}`), true);
+      item.consulta = texto('consulta', false);
+      if (tipo === 'prever-saida' && (!item.tabela || !item.consulta)) ifail('prever-saida exige "tabela" e "consulta"');
+      if (new Set(item.opcoes).size !== item.opcoes.length) ifail('há opções repetidas');
+    }
+    return item;
+  });
+  return { distrito: raw.distrito as number, nome, itens };
 }

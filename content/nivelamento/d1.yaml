@@ -1,110 +1,207 @@
+# Nivelamento do Distrito 1. Um arquivo por distrito: content/nivelamento/d<N>.yaml.
+# Tipos: prever-saida (tabela _mini + consulta), achar-erro (consulta_errada, linha_do_erro, consulta_certa) e logica.
+# Um conceito só vira dominado se todos os seus itens estiverem certos e nenhum com confiança "Chute".
+# tests/placement.test.ts confere cada resposta no DuckDB.
 distrito: 1
+nome: Agência Central
 itens:
   - id: n1-01
-    conceitos: [select-colunas]
-    pergunta: Qual consulta mostra só o nome e o e-mail dos clientes?
+    tipo: logica
+    conceitos: [null-logica]
+    pergunta: Quanto valem, nesta ordem, NULL AND FALSE, NULL OR TRUE e NOT NULL?
     opcoes:
-      - "SELECT * FROM clientes"
-      - "SELECT nome, email FROM clientes"
-      - "SELECT clientes FROM nome, email"
-      - "FROM clientes SELECT nome AND email"
-    resposta: 1
-  - id: n1-02
-    conceitos: [select-colunas]
-    pergunta: "Em SELECT renda_mensal * 12 AS renda_anual FROM clientes, o que o AS faz?"
-    opcoes:
-      - Filtra as linhas
-      - Dá um nome (apelido) para a coluna calculada
-      - Cria uma coluna nova na tabela
-      - Ordena o resultado
-    resposta: 1
-  - id: n1-03
-    conceitos: [where-filtros]
-    pergunta: Quais contas aparecem em "SELECT id FROM contas WHERE saldo > 1000"?
-    opcoes:
-      - Só as contas com saldo maior que 1000
-      - Todas, com o saldo maior que 1000 destacado
-      - As 1000 primeiras contas
-      - Contas com saldo de pelo menos 1000
+      - "FALSE, TRUE, NULL"
+      - "NULL, NULL, NULL"
+      - "FALSE, TRUE, TRUE"
+      - "NULL, TRUE, FALSE"
     resposta: 0
+    explicacao: >
+      NULL é "desconhecido". FALSE AND qualquer coisa é FALSE, e TRUE OR qualquer coisa é TRUE, então nesses dois
+      o desconhecido não importa. Já NOT NULL continua desconhecido: NULL.
+
+  - id: n1-02
+    tipo: prever-saida
+    conceitos: [null-logica]
+    pergunta: Dois clientes estão sem e-mail. Quantas linhas esta consulta devolve?
+    tabela:
+      nome: clientes_mini
+      colunas: [id INTEGER, nome VARCHAR, email VARCHAR]
+      linhas:
+        - [1, Ana, ana@exemplo.com]
+        - [2, Bruno, null]
+        - [3, Carla, carla@exemplo.com]
+        - [4, Davi, null]
+    consulta: SELECT nome FROM clientes_mini WHERE email = NULL
+    opcoes:
+      - "(nenhuma linha)"
+      - "Bruno | Davi"
+      - "Ana | Carla"
+      - "Ana | Bruno | Carla | Davi"
+    resposta: 0
+    explicacao: >
+      Comparar qualquer coisa com NULL usando = dá NULL (desconhecido), nunca verdadeiro, e o WHERE só deixa passar
+      o verdadeiro. Para achar quem não tem e-mail, use email IS NULL.
+
+  - id: n1-03
+    tipo: logica
+    conceitos: [operadores-logicos]
+    pergunta: "Num WHERE, como o banco lê a condição a OR b AND c?"
+    opcoes:
+      - "a OR (b AND c)"
+      - "(a OR b) AND c"
+      - "Da esquerda para a direita, sem prioridade"
+      - "Dá erro: falta parêntese"
+    resposta: 0
+    explicacao: >
+      AND tem prioridade sobre OR, como a multiplicação sobre a soma. Se a intenção era (a OR b) AND c, os
+      parênteses são obrigatórios.
+
   - id: n1-04
+    tipo: prever-saida
     conceitos: [where-filtros]
-    pergunta: Como buscar clientes cujo nome começa com "Ana"?
+    pergunta: O que esta consulta devolve?
+    tabela:
+      nome: contas_mini
+      colunas: [id INTEGER, saldo INTEGER]
+      linhas:
+        - [1, 5]
+        - [2, 10]
+        - [3, 15]
+        - [4, 20]
+        - [5, 25]
+    consulta: SELECT id FROM contas_mini WHERE saldo BETWEEN 10 AND 20 ORDER BY id
     opcoes:
-      - "WHERE nome = 'Ana%'"
-      - "WHERE nome LIKE 'Ana%'"
-      - "WHERE nome LIKE '%Ana'"
-      - "WHERE nome IN ('Ana')"
-    resposta: 1
+      - "2 | 3 | 4"
+      - "3"
+      - "2 | 3"
+      - "3 | 4"
+    resposta: 0
+    explicacao: >
+      BETWEEN 10 AND 20 inclui os dois extremos: é o mesmo que saldo >= 10 AND saldo <= 20.
+
   - id: n1-05
+    tipo: logica
     conceitos: [ordenacao-limite]
-    pergunta: Como pegar as 5 contas com MAIOR saldo?
+    pergunta: >
+      Bruno e Carla empatam no 2º lugar de renda. A consulta abaixo devolve sempre os mesmos dois clientes,
+      não importa a ordem em que as linhas foram gravadas?
+    tabela:
+      nome: rendas_mini
+      colunas: [id INTEGER, nome VARCHAR, renda INTEGER]
+      linhas:
+        - [1, Ana, 9000]
+        - [2, Bruno, 7000]
+        - [3, Carla, 7000]
+        - [4, Davi, 3000]
+    consulta: SELECT nome FROM rendas_mini ORDER BY renda DESC LIMIT 2
     opcoes:
-      - "SELECT * FROM contas ORDER BY saldo LIMIT 5"
-      - "SELECT * FROM contas LIMIT 5 ORDER BY saldo DESC"
-      - "SELECT * FROM contas ORDER BY saldo DESC LIMIT 5"
-      - "SELECT TOP saldo 5 FROM contas"
-    resposta: 2
+      - "Não: com o empate, falta um critério de desempate (por exemplo, ORDER BY renda DESC, id)"
+      - "Sim: o LIMIT sempre pega quem foi cadastrado primeiro"
+      - "Sim: ORDER BY sempre devolve o mesmo resultado"
+      - "Não: o LIMIT ignora o ORDER BY"
+    resposta: 0
+    explicacao: >
+      Com empate, o banco pode devolver Bruno ou Carla em 2º lugar; a escolha depende de como as linhas estão
+      gravadas. Um desempate (como o id) torna o resultado garantido.
+
   - id: n1-06
-    conceitos: [ordenacao-limite]
-    pergunta: "Em ORDER BY uf, cidade, o que acontece?"
+    tipo: prever-saida
+    conceitos: [null-logica, operadores-logicos]
+    pergunta: A campanha é para todo mundo que não é do varejo. O que esta consulta devolve?
+    tabela:
+      nome: segmentos_mini
+      colunas: [id INTEGER, nome VARCHAR, segmento VARCHAR]
+      linhas:
+        - [1, Ana, varejo]
+        - [2, Bruno, private]
+        - [3, Carla, null]
+    consulta: SELECT nome FROM segmentos_mini WHERE segmento NOT IN ('varejo') ORDER BY id
     opcoes:
-      - Ordena por cidade e ignora a uf
-      - Ordena por uf e, dentro da mesma uf, por cidade
-      - Dá erro, só pode uma coluna
-      - Ordena pela soma das duas colunas
-    resposta: 1
+      - "Bruno"
+      - "Bruno | Carla"
+      - "Ana | Bruno | Carla"
+      - "(nenhuma linha)"
+    resposta: 0
+    explicacao: >
+      Para Carla, segmento NOT IN ('varejo') vira NOT (NULL = 'varejo'), que é NULL, e o WHERE descarta. Para
+      incluir quem não tem segmento, acrescente OR segmento IS NULL.
+
   - id: n1-07
-    conceitos: [null-logica]
-    pergunta: Como encontrar clientes sem telefone cadastrado (telefone vazio = NULL)?
-    opcoes:
-      - "WHERE telefone = NULL"
-      - "WHERE telefone = ''"
-      - "WHERE telefone IS NULL"
-      - "WHERE NOT telefone"
-    resposta: 2
+    tipo: achar-erro
+    conceitos: [where-filtros]
+    pergunta: Esta consulta deveria listar os clientes de São Paulo, mas dá erro. Qual linha está errada?
+    consulta_errada: |
+      SELECT id, nome
+      FROM clientes
+      WHERE uf = SP
+      ORDER BY id
+    linha_do_erro: 3
+    consulta_certa: |
+      SELECT id, nome
+      FROM clientes
+      WHERE uf = 'SP'
+      ORDER BY id
+    explicacao: >
+      Sem aspas, SP é lido como o nome de uma coluna, que não existe. Texto vai entre aspas simples: uf = 'SP'.
+
   - id: n1-08
-    conceitos: [null-logica]
-    pergunta: "Se renda_mensal é NULL, qual é o resultado de renda_mensal > 1000?"
+    tipo: logica
+    conceitos: [operadores-logicos]
+    pergunta: >
+      Regra do banco: "toda transação acima de R$ 10.000 precisa estar autorizada". Cada cartão é uma transação:
+      de um lado o valor, do outro se foi autorizada. Você vê só um lado de cada: "R$ 15.000", "R$ 200",
+      "autorizada" e "não autorizada". Quais você precisa virar para conferir a regra?
     opcoes:
-      - "FALSE"
-      - "TRUE"
-      - "NULL (desconhecido), e a linha não passa no WHERE"
-      - "0"
-    resposta: 2
+      - "R$ 15.000 e não autorizada"
+      - "R$ 15.000 e autorizada"
+      - "Só R$ 15.000"
+      - "Os quatro"
+    resposta: 0
+    explicacao: >
+      A regra só é quebrada por valor alto E não autorizada. Vire o de R$ 15.000 (pode não estar autorizado) e o
+      "não autorizada" (pode ser de valor alto). Os outros dois não quebram a regra, seja qual for o verso.
+
   - id: n1-09
-    conceitos: [operadores-logicos]
-    pergunta: "WHERE uf = 'SP' OR uf = 'RJ' AND segmento = 'private' — o que o banco entende?"
+    tipo: prever-saida
+    conceitos: [where-filtros]
+    pergunta: O que esta consulta devolve?
+    tabela:
+      nome: nomes_mini
+      colunas: [id INTEGER, nome VARCHAR]
+      linhas:
+        - [1, Ana Souza]
+        - [2, ana maria]
+        - [3, Mariana]
+    consulta: SELECT nome FROM nomes_mini WHERE nome LIKE 'Ana%' ORDER BY id
     opcoes:
-      - "(uf = 'SP' OR uf = 'RJ') AND segmento = 'private'"
-      - "uf = 'SP' OR (uf = 'RJ' AND segmento = 'private')"
-      - Dá erro por falta de parênteses
-      - Só clientes private de SP e RJ
-    resposta: 1
+      - "Ana Souza"
+      - "Ana Souza | ana maria"
+      - "Ana Souza | ana maria | Mariana"
+      - "(nenhuma linha)"
+    resposta: 0
+    explicacao: >
+      No SQL padrão (e no DuckDB), LIKE diferencia maiúsculas de minúsculas: 'Ana%' não pega 'ana maria'. E o %
+      só no fim exige que o texto comece com Ana, então Mariana também fica de fora.
+
   - id: n1-10
-    conceitos: [operadores-logicos]
-    pergunta: Qual filtro equivale a "saldo entre 100 e 500, incluindo os extremos"?
+    tipo: prever-saida
+    conceitos: [select-colunas, qualidade-dados]
+    pergunta: Você quer uma linha por cidade. O que esta consulta devolve?
+    tabela:
+      nome: cidades_mini
+      colunas: [id INTEGER, cidade VARCHAR, uf VARCHAR]
+      linhas:
+        - [1, Campinas, SP]
+        - [2, Campinas, SP]
+        - [3, campinas, SP]
+        - [4, Campinas, MG]
+    consulta: SELECT DISTINCT cidade, uf FROM cidades_mini ORDER BY cidade, uf
     opcoes:
-      - "saldo > 100 AND saldo < 500"
-      - "saldo BETWEEN 100 AND 500"
-      - "saldo >= 100 OR saldo <= 500"
-      - "saldo IN (100, 500)"
-    resposta: 1
-  - id: n1-11
-    conceitos: [qualidade-dados]
-    pergunta: Você encontrou dois clientes com o mesmo CPF e ids diferentes. O que isso indica?
-    opcoes:
-      - Nada, é normal
-      - Provável cadastro duplicado, que precisa ser tratado antes de contar clientes
-      - Erro do banco de dados, que deve ser reiniciado
-      - Que o CPF não serve como identificador
-    resposta: 1
-  - id: n1-12
-    conceitos: [qualidade-dados]
-    pergunta: Uma renda mensal negativa no cadastro é…
-    opcoes:
-      - Normal para clientes endividados
-      - Um valor impossível que deve ser investigado ou excluído da análise
-      - Sinal de cliente private
-      - Um NULL disfarçado
-    resposta: 1
+      - "Campinas, MG | Campinas, SP | campinas, SP"
+      - "Campinas, SP"
+      - "Campinas, SP | campinas, SP"
+      - "Campinas, MG | Campinas, SP"
+    resposta: 0
+    explicacao: >
+      DISTINCT tira só linhas idênticas. "campinas" em minúsculas e a UF errada (MG) viram linhas separadas: antes
+      de contar cidades, é preciso limpar o cadastro.
