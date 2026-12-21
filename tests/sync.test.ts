@@ -156,3 +156,32 @@ describe('migração de eventos', () => {
     expect(sql).not.toMatch(/for (update|delete|all)/);
   });
 });
+
+describe('registros de caso: resolvido nunca volta', () => {
+  it('aparelho desatualizado que erra depois não desfaz o resolvido do outro (nos dois sentidos)', () => {
+    const pc = recordResult(emptyProgress(), 'd1-01', { correct: true, hintsUsed: 0 }, d('2026-12-20T10:00:00Z'));
+    const celular = recordResult(emptyProgress(), 'd1-01', { correct: false, hintsUsed: 2 }, d('2026-12-20T11:00:00Z'));
+    for (const m of [mergeProgress(pc, celular), mergeProgress(celular, pc)]) {
+      expect(m.records['d1-01']).toEqual({
+        caseId: 'd1-01', solved: true, solvedAt: '2026-12-20T10:00:00.000Z', hintsUsed: 2, wrongAttempts: 1,
+        updatedAt: '2026-12-20T11:00:00.000Z',
+      });
+    }
+  });
+  it('dois acertos: fica a data de acerto mais antiga e o maior número de dicas e de erros', () => {
+    const a = recordResult(recordResult(emptyProgress(), 'c', { correct: false, hintsUsed: 1 }, d('2026-12-20T08:00:00Z')),
+      'c', { correct: true, hintsUsed: 1 }, d('2026-12-20T12:00:00Z'));
+    const b = recordResult(emptyProgress(), 'c', { correct: true, hintsUsed: 0 }, d('2026-12-20T09:00:00Z'));
+    const ab = mergeProgress(a, b), ba = mergeProgress(b, a);
+    expect(ab).toEqual(ba);
+    expect(ab.records.c).toMatchObject({ solved: true, solvedAt: '2026-12-20T09:00:00.000Z', hintsUsed: 1, wrongAttempts: 1, updatedAt: '2026-12-20T12:00:00.000Z' });
+  });
+  it('a mescla é idempotente', () => {
+    const a = recordResult(emptyProgress(), 'c', { correct: true, hintsUsed: 1 }, d('2026-12-20T10:00:00Z'));
+    const b = recordResult(emptyProgress(), 'c', { correct: false, hintsUsed: 0 }, d('2026-12-20T11:00:00Z'));
+    const m = mergeProgress(a, b);
+    expect(mergeProgress(m, m)).toEqual(m);
+    expect(mergeProgress(m, b)).toEqual(m);
+    expect(mergeProgress(a, a)).toEqual(a);
+  });
+});

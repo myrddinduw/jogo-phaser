@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { emptyProgress, eventId, mergeEvents, type Progress, type ProgressEvent, type ReviewItem } from './model';
+import { emptyProgress, eventId, mergeEvents, type CaseRecord, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
 
 export { eventId };
@@ -12,9 +12,21 @@ function newest<T extends { updatedAt: string }>(a: T | undefined, b: T | undefi
   return b.updatedAt > a.updatedAt ? b : a;
 }
 
-function mergeMap<T extends { updatedAt: string }>(a: Record<string, T>, b: Record<string, T>): Record<string, T> {
-  const out: Record<string, T> = {};
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = newest(a[k], b[k])!;
+/**
+ * Registro de caso: resolvido nunca volta a não resolvido (um aparelho desatualizado que erra depois não desfaz
+ * o acerto do outro). solved = a || b; solvedAt = o mais antigo; dicas e erros = o maior; updatedAt = o mais
+ * recente. Campo a campo, então a mescla é comutativa e idempotente.
+ */
+export function mergeRecord(a: CaseRecord | undefined, b: CaseRecord | undefined): CaseRecord | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  const out: CaseRecord = {
+    caseId: a.caseId, solved: a.solved || b.solved,
+    hintsUsed: Math.max(a.hintsUsed, b.hintsUsed), wrongAttempts: Math.max(a.wrongAttempts, b.wrongAttempts),
+    updatedAt: a.updatedAt > b.updatedAt ? a.updatedAt : b.updatedAt,
+  };
+  const datas = [a.solved ? a.solvedAt : undefined, b.solved ? b.solvedAt : undefined].filter((x): x is string => !!x).sort();
+  if (datas.length) out.solvedAt = datas[0];
   return out;
 }
 
@@ -33,12 +45,17 @@ function newestReview(a: ReviewItem | undefined, b: ReviewItem | undefined): Rev
   return b.due > a.due ? b : a;
 }
 
-/** Junta o progresso de dois aparelhos: por item, vence o mais recente; eventos se somam (união). Nada se perde. */
+/**
+ * Junta o progresso de dois aparelhos: registros de caso campo a campo (mergeRecord), revisões e nivelamento pelo
+ * mais recente; eventos se somam (união). Nada se perde.
+ */
 export function mergeProgress(a: Progress, b: Progress): Progress {
+  const records: Record<string, CaseRecord> = {};
+  for (const k of new Set([...Object.keys(a.records), ...Object.keys(b.records)])) records[k] = mergeRecord(a.records[k], b.records[k])!;
   const reviews: Record<string, ReviewItem> = {};
   for (const k of new Set([...Object.keys(a.reviews), ...Object.keys(b.reviews)])) reviews[k] = newestReview(a.reviews[k], b.reviews[k])!;
   return {
-    records: mergeMap(a.records, b.records),
+    records,
     reviews,
     placement: newest(a.placement ?? undefined, b.placement ?? undefined) ?? null,
     events: mergeEvents(a.events ?? [], b.events ?? []),
