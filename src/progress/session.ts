@@ -152,7 +152,7 @@ export function casesPerDay(p: Progress, today: string, dias = 7): { dia: string
   const porDia = new Map<string, Set<string>>();
   const marca = (dia: string | undefined, caseId: string) => { if (!dia) return; if (!porDia.has(dia)) porDia.set(dia, new Set()); porDia.get(dia)!.add(caseId); };
   for (const r of Object.values(p.records)) if (r.solved) marca(dayOf(r.solvedAt), r.caseId);
-  for (const r of Object.values(p.reviews)) if (r.ultimaVariante !== undefined) marca(dayOf(r.updatedAt), r.caseId);
+  for (const r of Object.values(p.reviews)) if (r.ultimaVariante !== undefined && tipoDoItemDeRevisao(r.caseId) === 'caso') marca(dayOf(r.updatedAt), r.caseId);
   for (const e of p.events) if (eventoDeCaso(e)) marca(dayOf(e.at), e.caseId);
   return Array.from({ length: dias }, (_, i) => {
     const dia = addDays(today, i - dias + 1);

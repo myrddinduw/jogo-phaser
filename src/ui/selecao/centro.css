@@ -10,10 +10,14 @@
 .centro-texto strong { font-size: 1.1em; }
 .centro-resumo { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .centro-resumo .bar { max-width: 220px; }
-.semanas { border-collapse: collapse; width: 100%; }
-.semanas th, .semanas td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
-.semanas thead th { font-weight: 600; white-space: nowrap; font-size: 0.9em; }
-.semanas tbody th { font-weight: 500; white-space: nowrap; }
-.semana-celula { display: flex; flex-direction: column; gap: 3px; min-width: 64px; }
+.semanas { display: grid; gap: 0; margin: 8px 0 12px; }
+.semanas-linha { display: grid; grid-template-columns: minmax(120px, 1.2fr) repeat(var(--semanas), minmax(64px, 1fr)); gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.semanas-cabeca { font-size: 0.85em; padding-top: 0; }
+.semana-celula { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .semana-celula .muted { font-size: 0.8em; white-space: nowrap; }
 .semana-taxa { font-weight: 600; }
+@media (max-width: 700px) {
+  .semanas-linha { grid-template-columns: repeat(var(--semanas), minmax(0, 1fr)); row-gap: 4px; }
+  .semanas-linha .semanas-cat { grid-column: 1 / -1; font-weight: 600; }
+  .semanas-cabeca .semanas-cat { display: none; }
+}

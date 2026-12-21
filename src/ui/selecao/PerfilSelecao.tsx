@@ -23,34 +23,28 @@ export default function PerfilSelecao() {
       <h3>Raciocínio por semana</h3>
       {semanas.length === 0 ? <p className="muted">Faça um simulado ou um treino na <a href="#/selecao/testes">Sala de Testes</a> para ver aqui a sua evolução por categoria.</p> : (
         <>
-          <p className="muted">Acerto e tempo médio por questão, semana a semana (a semana começa na segunda).</p>
-          <div className="table-wrap">
-            <table className="semanas">
-              <thead>
-                <tr><th scope="col">Categoria</th>{semanas.map((s) => <th key={s} scope="col">sem. {rotuloSemana(s)}</th>)}</tr>
-              </thead>
-              <tbody>
-                {CATEGORIAS.map((c) => (
-                  <tr key={c}>
-                    <th scope="row">{ROTULOS[c]}</th>
-                    {semanas.map((s) => {
-                      const v = porCategoria[c].find((x) => x.semana === s);
-                      return (
-                        <td key={s}>
-                          {v ? (
-                            <span className="semana-celula" title={`${v.acertos} de ${v.respostas}`}>
-                              <span className="semana-taxa">{pct(v.taxa)}</span>
-                              <span className="bar" aria-hidden="true"><span style={{ width: pct(v.taxa) }} /></span>
-                              <span className="muted">{Math.round(v.tempoMedio)} s · {v.respostas} q</span>
-                            </span>
-                          ) : <span className="muted">—</span>}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <p className="muted">Acerto, tempo médio por questão (s) e número de questões (q), semana a semana (a semana começa na segunda).</p>
+          <div className="semanas" style={{ ['--semanas' as string]: semanas.length }}>
+            <div className="semanas-linha semanas-cabeca" aria-hidden="true">
+              <span className="semanas-cat" />
+              {semanas.map((s) => <span key={s} className="muted">sem. {rotuloSemana(s)}</span>)}
+            </div>
+            {CATEGORIAS.map((c) => (
+              <div key={c} className="semanas-linha">
+                <span className="semanas-cat">{ROTULOS[c]}</span>
+                {semanas.map((s) => {
+                  const v = porCategoria[c].find((x) => x.semana === s);
+                  const rot = `${ROTULOS[c]}, semana de ${rotuloSemana(s)}`;
+                  return v ? (
+                    <span key={s} className="semana-celula" aria-label={`${rot}: ${pct(v.taxa)} de acerto, ${Math.round(v.tempoMedio)} segundos por questão, ${v.respostas} questões`}>
+                      <span className="semana-taxa">{pct(v.taxa)}</span>
+                      <span className="bar" aria-hidden="true"><span style={{ width: pct(v.taxa) }} /></span>
+                      <span className="muted">{Math.round(v.tempoMedio)} s · {v.respostas} q</span>
+                    </span>
+                  ) : <span key={s} className="semana-celula muted" aria-label={`${rot}: sem respostas`}>—</span>;
+                })}
+              </div>
+            ))}
           </div>
         </>
       )}

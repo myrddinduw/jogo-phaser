@@ -32,11 +32,11 @@ export default function CentroScreen() {
               <strong>Sala de Testes</strong>
               <span className="muted">Sequências, matrizes, porcentagem, tabelas, lógica, dedução e velocidade.</span>
               <span className="centro-resumo">
-                {andamento ? `Simulado de ${andamento.tipo} min em andamento: continue de onde parou.`
+                <span>{andamento ? `Simulado de ${andamento.tipo} min em andamento: continue de onde parou.`
                   : r.pontoFraco ? `Ponto fraco da semana: ${ROTULOS[r.pontoFraco]}. Próximo passo: treinar essa categoria.`
                   : r.respostasSemana > 0 ? `${plural(r.respostasSemana, 'resposta', 'respostas')} na semana. Próximo passo: um simulado de 10 min.`
-                  : 'Próximo passo: um simulado de 10 min para achar o seu ponto fraco.'}
-                {r.revisoesApt > 0 && ` · ${plural(r.revisoesApt, 'revisão vence', 'revisões vencem')} hoje.`}
+                  : 'Próximo passo: um simulado de 10 min para achar o seu ponto fraco.'}</span>
+                {r.revisoesApt > 0 && <span>🔁 {plural(r.revisoesApt, 'revisão vence', 'revisões vencem')} hoje (na Revisão).</span>}
               </span>
             </span>
           </a>
@@ -48,7 +48,7 @@ export default function CentroScreen() {
               <strong>Sala de Cases</strong>
               <span className="muted">Estudos de caso: entender o pedido, estimar, ir aos dados e recomendar.</span>
               <span className="centro-resumo">
-                Cases resolvidos: <strong>{r.casesResolvidos}/{r.casesTotal}</strong>
+                <span>Cases resolvidos: <strong>{r.casesResolvidos}/{r.casesTotal}</strong></span>
                 <span className="bar" aria-hidden="true"><span style={{ width: `${(100 * r.casesResolvidos) / Math.max(1, r.casesTotal)}%` }} /></span>
               </span>
             </span>
@@ -61,15 +61,16 @@ export default function CentroScreen() {
               <strong>Sala de Entrevista</strong>
               <span className="muted">Histórias no formato STAR, respostas de 2 minutos e cartões técnicos.</span>
               <span className="centro-resumo">
-                {plural(r.historias, 'história salva', 'histórias salvas')} · {r.cartoesVencidos > 0
-                  ? `${plural(r.cartoesVencidos, 'cartão vencido', 'cartões vencidos')} para revisar`
-                  : `${plural(r.cartoesVistos, 'cartão estudado', 'cartões estudados')}, nenhum vencido`}
+                <span>{plural(r.historias, 'história salva', 'histórias salvas')}</span>
+                <span>{r.cartoesVencidos > 0
+                  ? `🔁 ${plural(r.cartoesVencidos, 'cartão técnico vencido', 'cartões técnicos vencidos')} para revisar`
+                  : `${plural(r.cartoesVistos, 'cartão técnico estudado', 'cartões técnicos estudados')}, nenhum vencido`}</span>
               </span>
             </span>
           </a>
         </li>
       </ul>
-      <p><a href="#/">← Voltar ao mapa</a></p>
+      <p><a href="#/">← Voltar ao início</a></p>
     </section>
   );
 }

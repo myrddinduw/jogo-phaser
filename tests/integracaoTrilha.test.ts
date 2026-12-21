@@ -157,7 +157,8 @@ describe('a Trilha não mistura com a evolução dos casos', () => {
     return p;
   };
   it('casos por dia e acerto por conceito ignoram eventos da Sala de Testes, de Cases e de Entrevista', () => {
-    const p = comTrilha();
+    let p = comRevisoes(comTrilha(), item('tec:sql-x', TODAY), item('apt:logica', TODAY));
+    p = recordReview(recordReview(p, 'tec:sql-x', true, d(TODAY)), 'apt:logica', false, d(TODAY));
     expect(casesPerDay(p, TODAY).at(-1)).toEqual({ dia: TODAY, casos: 0 });
     expect(accuracyByConcept(p, [])).toEqual([]);
   });

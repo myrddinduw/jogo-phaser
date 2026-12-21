@@ -35,9 +35,7 @@ export class CityScene extends Phaser.Scene {
     const c = CENTRO_SELECAO;
     const cor = 0x8b7cf6;
     const centro = this.add.rectangle(c.x, c.y - 22, 84, 52, cor).setStrokeStyle(3, 0x14161f);
-    g.fillStyle(0x6d5fd6, 1).fillRect(c.x - 48, c.y - 56, 96, 10);
-    g.fillStyle(0x14161f, 0.35);
-    for (const dx of [-26, -8, 10]) g.fillRect(c.x + dx, c.y - 40, 14, 12);
+    g.fillStyle(0x6d5fd6, 1).fillRect(c.x - 50, c.y - 58, 100, 12);
     this.add.text(c.x, c.y - 16, '🏢', { fontFamily: FONT, fontSize: '20px' }).setOrigin(0.5);
     this.add.text(c.x, c.y + 10, c.nome, { fontFamily: FONT, fontSize: '14px', color: '#e8e9f0', fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
     this.add.text(c.x, c.y + 28, 'testes · cases · entrevista', { fontFamily: FONT, fontSize: '11px', color: '#b9b2f5', align: 'center' }).setOrigin(0.5, 0);
