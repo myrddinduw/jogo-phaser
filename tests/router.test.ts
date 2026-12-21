@@ -64,3 +64,14 @@ describe('router e login por link (PKCE)', () => {
     expect(takeRememberedRoute({ session: sess, local }, new Date('2026-12-20T10:00:00Z'))).toBeNull();
   });
 });
+
+describe('rotas da Sala de Cases', () => {
+  it('lista e um case', () => {
+    expect(parseRoute('#/selecao/cases')).toEqual({ name: 'selecao-cases' });
+    expect(parseRoute('#/selecao/case/telecom-churn')).toEqual({ name: 'selecao-case', id: 'telecom-churn' });
+    expect(parseRoute('#/selecao/case')).toEqual({ name: 'inicio' });
+  });
+  it('ida e volta', () => {
+    for (const h of ['#/selecao/cases', '#/selecao/case/bi-painel']) expect(routeToHash(parseRoute(h))).toBe(h);
+  });
+});
