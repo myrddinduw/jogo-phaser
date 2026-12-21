@@ -1,0 +1,83 @@
+id: seguros-sinistros
+setor: seguros
+titulo: Sinistros demais
+empresa: Seguradora Abrigo Certo
+contexto: |
+  A Seguradora Abrigo Certo tem 800 apólices e pagou 385 sinistros em 2024.
+  O time de prevenção a fraudes acha que algumas apólices de auto têm sinistros demais.
+  Você precisa achar os casos fora do padrão para a equipe investigar.
+base: seguros
+etapas:
+  - tipo: pedido
+    pergunta: Qual é a pergunta de negócio?
+    opcoes:
+      - Quais apólices têm um número de sinistros fora do padrão e merecem investigação?
+      - Quanto a seguradora pagou de sinistros no ano?
+      - Qual tipo de seguro vende mais?
+      - Como aumentar o preço do seguro de auto?
+    resposta: 0
+    por_que:
+      1: O total pago não aponta quais apólices investigar.
+      2: É uma pergunta comercial, não de fraude.
+      3: Pode ser uma consequência, mas o pedido é achar os casos suspeitos.
+  - tipo: estrutura
+    pergunta: Como você estrutura a busca por casos fora do padrão?
+    opcoes:
+      - "Frequência (sinistros por apólice no ano) × valor (quanto custou) × tipo de seguro e de evento"
+      - "Olhar só os 10 sinistros mais caros"
+      - "Sortear 50 apólices e ler cada uma"
+      - "Comparar o prêmio com o de outras seguradoras"
+    resposta: 0
+    por_que:
+      1: Pega o valor alto, mas perde quem faz muitos sinistros pequenos.
+      2: Sorteio não procura o padrão; a chance de achar os casos é pequena.
+      3: Preço de mercado não diz nada sobre sinistros suspeitos.
+  - tipo: estimativa
+    pergunta: |
+      Quase toda apólice tem 0, 1 ou 2 sinistros por ano. Se cerca de 1% das 800 apólices fugir disso,
+      quantas apólices fora do padrão você espera achar?
+    unidade: apólices
+    faixa: [4, 12]
+    referencia: 8
+    raciocinio: 800 × 1% = 8. A ordem de grandeza importa mais que o número exato.
+  - tipo: sql
+    pergunta: |
+      Mostre o id da apólice, o tipo, o número de sinistros e o valor total pago, só das apólices com 3 ou mais
+      sinistros.
+    dicas:
+      - Os sinistros estão em seg_sinistros; o tipo da apólice, em seg_apolices.
+      - Agrupe por apólice. O filtro é sobre a contagem do grupo, então ele vai no HAVING, não no WHERE.
+      - "SELECT a.id, a.tipo, COUNT(*), SUM(s.valor) FROM seg_sinistros s JOIN seg_apolices a ON … GROUP BY a.id, a.tipo HAVING …"
+    consulta_oficial: |
+      SELECT a.id, a.tipo, COUNT(*) AS sinistros, SUM(s.valor) AS total_pago
+      FROM seg_sinistros s
+      JOIN seg_apolices a ON a.id = s.apolice_id
+      GROUP BY a.id, a.tipo
+      HAVING COUNT(*) >= 3
+      ORDER BY a.id
+    correcao:
+      anti_decoreba: true
+    explicacao: |
+      WHERE filtra linhas antes de agrupar; HAVING filtra os grupos depois. "Apólices com 3 ou mais sinistros"
+      é uma regra sobre o grupo, por isso HAVING COUNT(*) >= 3.
+  - tipo: indicadores
+    pergunta: Escolha 2 ou 3 indicadores para o time de prevenção a fraudes.
+    opcoes:
+      - Sinistros por apólice no ano
+      - Valor pago às apólices fora do padrão
+      - Sinistralidade (sinistros pagos ÷ prêmios recebidos)
+      - Número de corretores
+      - Prêmio médio do seguro de vida
+      - Idade média dos funcionários
+    certos: [0, 1]
+    aceitaveis: [2]
+    por_que:
+      3: Não mede sinistros nem suspeitas.
+      4: É de outro produto e não fala de frequência de sinistros.
+      5: Não tem relação com o problema.
+  - tipo: recomendacao
+    pergunta: Escreva em até 3 frases o que você recomenda.
+    exemplo: |
+      Achei 7 apólices de auto com 3 a 5 sinistros em 2024, quando nenhuma outra passou de 2. Recomendo mandar
+      essas 7 para a análise de fraude e criar um alerta automático no 3º sinistro do ano. O risco é tratar cliente
+      honesto como suspeito, então uma pessoa deve analisar cada caso antes de qualquer recusa.

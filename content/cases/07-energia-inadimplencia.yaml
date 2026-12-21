@@ -1,0 +1,89 @@
+id: energia-inadimplencia
+setor: energia
+titulo: Conta alta, conta atrasada
+empresa: Luzvale Energia
+contexto: |
+  A Luzvale Energia atende 300 clientes em 5 cidades do interior.
+  Em agosto e setembro de 2024, as faturas com mais de 30 dias de atraso subiram, e a área financeira quer saber onde.
+  Também chegaram reclamações de conta alta numa das cidades.
+base: energia
+etapas:
+  - tipo: pedido
+    pergunta: Qual é a pergunta de negócio?
+    opcoes:
+      - Onde o atraso de faturas subiu em agosto e setembro, e isso tem a ver com o consumo?
+      - Qual é a cidade com mais clientes?
+      - Quanto custa construir uma usina nova?
+      - Quantas reclamações chegaram no ano?
+    resposta: 0
+    por_que:
+      1: As cidades têm o mesmo número de clientes; isso não explica o atraso.
+      2: É outra decisão, de investimento, sem relação com o atraso.
+      3: Contar reclamações não diz onde nem por que as contas atrasaram.
+  - tipo: estrutura
+    pergunta: Como você estrutura a análise?
+    opcoes:
+      - "Atraso por cidade e mês × consumo por cidade e mês × classe do cliente (residencial, comercial, rural)"
+      - "Só o consumo médio da empresa inteira"
+      - "Preço da energia no mercado nacional"
+      - "Lista dos 10 clientes que mais devem"
+    resposta: 0
+    por_que:
+      1: A média da empresa esconde a cidade com problema.
+      2: O preço nacional vale para todas as cidades; não explica a diferença entre elas.
+      3: Serve para a cobrança, mas não mostra o padrão.
+  - tipo: estimativa
+    pergunta: |
+      Uma casa típica da região gasta perto de 200 kWh por mês. Se uma onda de calor aumentar o consumo em 50%,
+      quanto essa casa passa a gastar?
+    unidade: kWh
+    faixa: [280, 320]
+    referencia: 300
+    raciocinio: 200 + 50% de 200 = 300 kWh. A conta sobe na mesma proporção, e uma conta 50% maior pesa no orçamento.
+  - tipo: sql
+    pergunta: |
+      Para agosto e setembro de 2024 (meses '2024-08' e '2024-09'), mostre por cidade: quantas faturas, o consumo
+      total em kWh e quantas faturas têm mais de 30 dias de atraso. Mostre só as cidades com pelo menos 20 faturas
+      em atraso.
+    dicas:
+      - A cidade está em ene_clientes; as faturas, em ene_faturas. Ligue pelo id do cliente e filtre os meses no WHERE.
+      - Conte as atrasadas com SUM(CASE WHEN dias_atraso > 30 THEN 1 ELSE 0 END). O "pelo menos 20" é sobre o grupo, então vai no HAVING.
+      - "SELECT c.cidade, COUNT(*), SUM(f.consumo_kwh), SUM(CASE …) FROM ene_faturas f JOIN ene_clientes c ON … WHERE … GROUP BY c.cidade HAVING …"
+    consulta_oficial: |
+      SELECT c.cidade,
+             COUNT(*) AS faturas,
+             SUM(f.consumo_kwh) AS consumo_kwh,
+             SUM(CASE WHEN f.dias_atraso > 30 THEN 1 ELSE 0 END) AS em_atraso
+      FROM ene_faturas f
+      JOIN ene_clientes c ON c.id = f.cliente_id
+      WHERE f.mes IN ('2024-08', '2024-09')
+      GROUP BY c.cidade
+      HAVING SUM(CASE WHEN f.dias_atraso > 30 THEN 1 ELSE 0 END) >= 20
+      ORDER BY c.cidade
+    correcao:
+      anti_decoreba: true
+    explicacao: |
+      WHERE escolhe os meses antes de agrupar; HAVING escolhe as cidades depois, pela contagem do grupo. Só uma cidade
+      passa do corte, e é a mesma em que o consumo subiu.
+  - tipo: indicadores
+    pergunta: Escolha 2 ou 3 indicadores para a área financeira.
+    opcoes:
+      - Taxa de faturas em atraso por cidade e mês
+      - Consumo médio por cliente, por cidade e mês
+      - Valor em atraso, em reais
+      - Número de postes da rede
+      - Total de clientes da empresa
+      - Preço da energia em outro país
+    certos: [0, 1]
+    aceitaveis: [2]
+    por_que:
+      3: É um dado de infraestrutura, não de pagamento.
+      4: Quase não muda e não mostra onde está o atraso.
+      5: Não tem relação com os clientes da Luzvale.
+  - tipo: recomendacao
+    pergunta: Escreva em até 3 frases o que você recomenda para a área financeira.
+    exemplo: |
+      Vale do Sino concentra o problema: 46 das 120 faturas de agosto e setembro estão com mais de 30 dias de atraso,
+      e o consumo da cidade ficou bem acima do das outras. Recomendo oferecer parcelamento a essas famílias e avisar
+      sobre o consumo alto antes da próxima fatura. O risco é o parcelamento virar hábito, então limite a oferta a
+      quem não atrasava antes.

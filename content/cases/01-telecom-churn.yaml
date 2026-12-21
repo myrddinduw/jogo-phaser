@@ -1,0 +1,84 @@
+id: telecom-churn
+setor: telecom
+titulo: Os cancelamentos da Ondaviva
+empresa: Ondaviva Telecom
+contexto: |
+  A Ondaviva Telecom tem 1.500 clientes de celular e viu os cancelamentos subirem no 3º trimestre de 2024.
+  A diretora de produto quer entender onde está o problema antes da reunião de sexta.
+  Você tem a tabela de clientes, com o plano, se a pessoa cancelou e o motivo.
+base: telecom
+etapas:
+  - tipo: pedido
+    pergunta: Qual é a pergunta de negócio que você precisa responder?
+    opcoes:
+      - Em quais planos os cancelamentos subiram no trimestre, e por quê?
+      - Quantos clientes a Ondaviva tem hoje?
+      - Como conquistar mais clientes novos no ano que vem?
+      - Qual concorrente tem o plano mais barato?
+    resposta: 0
+    por_que:
+      1: Isso descreve a base, mas não explica a alta de cancelamentos.
+      2: Muda de assunto. O pedido é sobre quem está saindo, não sobre quem entra.
+      3: Pode virar uma hipótese depois, mas não é a pergunta que a diretora fez.
+  - tipo: estrutura
+    pergunta: Qual árvore de hipóteses organiza melhor a investigação?
+    opcoes:
+      - "Quem cancela (plano, região, tempo de casa) × por que cancela (preço, cobertura, atendimento, portabilidade) × quando começou"
+      - "Só preço: comparar o preço dos planos com o da concorrência"
+      - "Receita, custo e lucro da empresa no ano"
+      - "Ler todas as reclamações do trimestre, uma por uma"
+    resposta: 0
+    por_que:
+      1: Fecha cedo demais numa hipótese só. Se o problema for cobertura, você não vai ver.
+      2: É uma árvore de lucro; não separa quem cancela nem por quê.
+      3: São dados soltos, sem hipóteses. Ajuda depois, para ilustrar, mas não organiza o trabalho.
+  - tipo: estimativa
+    pergunta: |
+      Uma operadora costuma perder perto de 2% da base por mês. Num trimestre normal, quantos dos 1.500 clientes
+      você espera que cancelem?
+    unidade: clientes
+    faixa: [60, 120]
+    referencia: 90
+    raciocinio: |
+      1.500 × 2% = 30 cancelamentos por mês; em 3 meses, cerca de 90. Guarde esse número: se a base mostrar bem
+      mais que isso, algo mudou no trimestre.
+  - tipo: sql
+    pergunta: |
+      Para cada plano, mostre o nome do plano, quantos clientes ele tem e quantos cancelaram no trimestre.
+      A coluna cancelou vale 1 para quem cancelou e 0 para quem ficou.
+    dicas:
+      - O nome do plano está em tel_planos; os clientes, em tel_clientes. Ligue as duas pelo id do plano.
+      - Agrupe por plano. COUNT(*) conta os clientes; como cancelou é 0 ou 1, SUM(cancelou) conta os cancelamentos.
+      - "SELECT p.nome, COUNT(*), SUM(c.cancelou) FROM tel_clientes c JOIN tel_planos p ON … GROUP BY p.nome"
+    consulta_oficial: |
+      SELECT p.nome AS plano, COUNT(*) AS clientes, SUM(c.cancelou) AS cancelados
+      FROM tel_clientes c
+      JOIN tel_planos p ON p.id = c.plano_id
+      GROUP BY p.nome
+      ORDER BY p.nome
+    correcao:
+      anti_decoreba: true
+    explicacao: |
+      Guardar 0/1 numa coluna é um truque comum: a soma vira contagem e a média vira taxa. Com clientes e
+      cancelados lado a lado, você calcula o churn de cada plano e compara planos de tamanhos diferentes.
+  - tipo: indicadores
+    pergunta: Escolha 2 ou 3 indicadores para acompanhar esse problema daqui para a frente.
+    opcoes:
+      - Taxa de cancelamento (churn) mensal por plano
+      - Cancelamentos por motivo (preço, cobertura, atendimento, portabilidade)
+      - Receita mensal perdida com os cancelamentos
+      - Número total de clientes
+      - Quantidade de lojas da operadora
+      - Curtidas nas redes sociais
+    certos: [0, 1]
+    aceitaveis: [2]
+    por_que:
+      3: Mostra o tamanho da base, não a perda. Uma base grande pode esconder um plano sangrando.
+      4: Não tem relação com quem cancela.
+      5: Não mede cancelamento; pode até subir enquanto clientes saem.
+  - tipo: recomendacao
+    pergunta: Escreva em até 3 frases o que você recomenda para a diretora.
+    exemplo: |
+      O problema está no Controle 15GB: 1 em cada 3 clientes desse plano cancelou no trimestre, quase sempre por
+      preço, contra 3% a 10% nos outros planos. Recomendo oferecer a quem está nesse plano o preço antigo por
+      3 meses e acompanhar o churn mês a mês. O risco é perder receita sem resolver, então teste antes numa região.
