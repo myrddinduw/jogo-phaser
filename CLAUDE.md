@@ -8,7 +8,8 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `npm run dev` — servidor de desenvolvimento (porta 5173)
 - `npm test` — testes (Vitest): lógica, motor SQL e **todo o conteúdo** (roda cada consulta oficial no DuckDB)
 - `npm run typecheck` · `npm run build`
-- `npm run e2e` — build + teste de ponta a ponta no Chromium (computador e celular; `tests/e2e/smoke.cjs`)
+- `npm run e2e` — build + testes de ponta a ponta no Chromium (computador e celular): `tests/e2e/smoke.cjs` (casos) e
+  `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve)
 - `bash scripts/screenshot.sh [pasta]` — screenshots de computador e celular
 - `bash scripts/build-artifact.sh` — build para publicar como página do claude.ai (só o DuckDB "eh", com o `.wasm` em gzip,
   descompactado no navegador, para caber no limite de 32 MiB por arquivo)
@@ -20,7 +21,14 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `src/content/` — formato dos casos (`schema.ts`) e carregamento dos YAML
 - `src/progress/` — progresso, estrelas, revisão espaçada, domínio, sync com Supabase (opcional)
 - `src/ui/` — telas React; `src/map/` — mapa da cidade (Phaser, carregado sob demanda)
+- `src/aptidao/` — Sala de Testes (Trilha de Seleção): geradores de questões de raciocínio, simulado, treino e revisão `apt:`
+- `src/selecao/` — Sala de Cases (`cases.ts`, `casesUi.ts`), Sala de Entrevista (`entrevista.ts`, `entrevistaUi.ts`) e
+  resumo do Centro de Seleção (`centro.ts`); `src/data/setores/` — bases fictícias de cada setor dos cases
+- `src/ui/selecao/` — telas da Trilha (`#/selecao`), todas carregadas sob demanda: Centro, `testes/`, `cases/`,
+  `entrevista/` e `revisao/` (itens `apt:` e `tec:` na Revisão)
 - `content/d<N>/*.yaml` — casos; `content/conceitos/d<N>.yaml` — cartões de conceito; `content/nivelamento/d<N>.yaml` — nivelamento
+- `content/cases/*.yaml` — cases da Sala de Cases; `content/entrevista/*.yaml` — modelos STAR, perguntas comportamentais
+  e cartões técnicos
 - `tests/node/duckNode.ts` — DuckDB em Node para testes
 
 ## Como criar um caso
@@ -77,6 +85,64 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    com todos os seus itens certos e nenhum com confiança "Chute".
 4. `tests/placement.test.ts` confere o formato e roda cada resposta no DuckDB; acrescente lá os testes do novo
    distrito seguindo os do Distrito 1.
+
+## Como criar um case da Sala de Cases
+1. Um YAML por case em `content/cases/` (nome `NN-setor-assunto.yaml`; a lista segue a ordem dos nomes). O formato
+   completo e as mensagens de erro estão em `src/selecao/cases.ts` (`parseSelecaoCase`); copie um case parecido.
+2. Campos: `id`, `setor` (um de `SETORES`: telecom, banco, seguros, locacao, varejo, cimento, energia, bi), `titulo`,
+   `empresa` (fictícia; o teste recusa nomes reais do setor), `contexto` (2 a 4 frases), `base` (`aurora` ou o próprio
+   setor) e `etapas`, sempre 6 e nesta ordem: `pedido` → `estrutura` → `estimativa` → `sql` → `indicadores` →
+   `recomendacao` (só no setor bi a 4ª é `grafico`, com `itens` de escolha e `consulta_apoio` opcional).
+   - pedido / estrutura: `pergunta`, `opcoes`, `resposta` (índice) e `por_que` de **cada** opção errada.
+   - estimativa: `pergunta`, `unidade`, `faixa: [min, max]` (aceita as bordas), `referencia` (dentro da faixa), `raciocinio`.
+   - sql: `pergunta`, `consulta_oficial`, `correcao` (como nos casos; `anti_decoreba: true` é exigido), `dicas`, `explicacao`.
+   - indicadores: `opcoes`, `certos` (2 ou 3 índices), `aceitaveis` (podem completar a escolha) e `por_que` das demais.
+   - recomendacao: `pergunta` e `exemplo` (até 3 frases); os critérios da autoavaliação são fixos (`CRITERIOS_RECOMENDACAO`).
+3. As tabelas de cada setor vêm de `src/data/setores/<setor>.ts` (gerador com semente: 1 = treino, 2 = conferência),
+   registradas em `src/data/setores/index.ts` com o prefixo do setor (`PREFIXOS`: `tel_`, `ban_`, `seg_`, …). A consulta
+   oficial só pode citar tabelas da própria base (no banco, o Aurora entra junto). Padrão que o case investiga fica
+   plantado no gerador e comentado no cabeçalho dele. Setor novo: `SETORES`, gerador, `PREFIXOS` e
+   `tests/setores.test.ts` (no máximo 2.000 linhas por tabela, determinístico, muda com a semente).
+4. Testes que precisam passar: `tests/cases.test.ts` (formato; hoje exige exatamente 8 cases, um por setor, então
+   atualize esse teste ao acrescentar um case; consulta oficial roda nas sementes 1 e 2 com pelo menos 1 linha, estável
+   com a base embaralhada e sem sintaxe só do DuckDB; anti-decoreba: valores copiados da base A falham na B) e
+   `tests/setores.test.ts`. Todo número citado no contexto, nas perguntas, na explicação SQL e no exemplo de
+   recomendação precisa de uma linha em `NUMEROS` de `tests/cases.test.ts` (com a consulta que o confere na base A ou o
+   motivo de não ser dado); o padrão plantado ganha um teste em "padrões plantados", conferido nas sementes 1 e 2.
+
+## Como criar um cartão técnico e uma pergunta de entrevista
+1. O conteúdo fica em `content/entrevista/`: `tecnicas.yaml` (cartões técnicos), `comportamentais.yaml` (perguntas do
+   treino de 2 minutos) e `modelos-star.yaml` (modelos de história). O formato está no cabeçalho de
+   `src/selecao/entrevista.ts` (`parseTecnicas`, `parseComportamentais`, `parseModelosStar`).
+2. Cartão técnico (lista `cartoes`): `id` único (vira `tec:<id>` na revisão espaçada, então não renomeie um cartão já
+   publicado), `area` (sql, excel, powerbi, estatistica, python), `pergunta` e `resposta` com `pt` e `en` (resposta de
+   2 a 4 frases), `exemplo`, `armadilha`, `fonte` (`nome` e `url` https da documentação oficial) e `conferido`.
+   - `resultado` (saída do exemplo no texto de `serializeRows`, como `"A, 60 | C, 70"`) é obrigatório nos cartões de
+     SQL, que precisam de `conferido: true`; o exemplo roda sozinho (`WITH t(a, b) AS (VALUES …)`) e sem sintaxe só do DuckDB.
+   - `conferido: true` só com `resultado` que o teste confere. Excel e Power BI ficam com `conferido: false` (a rede da
+     nuvem não alcança a documentação da Microsoft) e a tela avisa para conferir pelo link da fonte.
+3. Pergunta comportamental (lista `perguntas`): `id`, `pt`, `en` (diferente do `pt`), `temas` (ids de modelos de
+   `modelos-star.yaml`, para sugerir uma história) e `dica` (o que quem entrevista quer ouvir).
+4. Inglês: o texto `en` é obrigatório no arquivo (o formato recusa sem ele); opcional é só para quem joga, que escolhe
+   Português ou English no topo da Sala de Entrevista.
+5. `tests/entrevista.test.ts` confere o formato, a quantidade por área (5 ou mais), os domínios das fontes, os temas
+   pedidos e roda cada exemplo com `resultado` no DuckDB.
+
+## Como criar um gerador de raciocínio
+1. Cada categoria da Sala de Testes tem um gerador em `src/aptidao/<categoria>.ts` que exporta
+   `export const gerar: Gerador = (seed, dificuldade) => Questao` (tipos em `src/aptidao/types.ts`). Mesma semente e
+   dificuldade (1, 2 ou 3) = mesma questão: use `criarRng` e os sorteios de `src/aptidao/comum.ts`, nunca `Math.random`.
+2. O `id` da questão é `categoria:semente:dificuldade`; `montar()` (em `comum.ts`) já o preenche, junta a certa com os
+   distratores (erros típicos, do mais provável para o menos, com `reserva` se coincidirem), embaralha e deixa 4 ou 5
+   opções distintas. A `explicacao` precisa citar o texto da opção certa. Apoio visual opcional: `tabela`, `grafico`
+   ou SVG gerado pelo próprio código (`figuraSvg`/`opcoesSvg`, como em `matrizes.ts`). Números no formato pt-BR (`fmtNum`).
+3. Registre em `GERADORES` (`src/aptidao/index.ts`). Categoria nova: também em `CategoriaAptidao` (`types.ts`),
+   `CATEGORIAS` e `ROTULOS` (`categorias.ts`) e `CATEGORIAS_ROTA` (`src/app/router.ts`; um teste exige as duas listas
+   iguais). O simulado mistura todas as categorias de `CATEGORIAS`.
+4. Testes: acrescente a categoria em `SEIS` e `CARGA` de `tests/aptidao.test.ts` (1.000 sementes × 3 dificuldades geram
+   questões válidas, determinismo, posição da certa variando, dificuldade 3 mais difícil que a 1 pelo critério da
+   categoria) e casos conhecidos com as funções puras do gerador (como `seqAritmetica`). Matrizes têm testes próprios em
+   `tests/matrizes.test.ts`.
 
 ## Regras
 - Lógica nova com teste antes (TDD). Conteúdo novo sempre passa no `npm test`.
