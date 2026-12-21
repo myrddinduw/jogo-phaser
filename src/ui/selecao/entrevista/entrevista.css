@@ -1,0 +1,56 @@
+/* Sala de Entrevista (carregado junto com a tela, sob demanda). */
+.entrevista { max-width: 860px; margin: 0 auto; }
+.ent-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+.ent-head p { margin: 0; }
+.ent-idioma { display: flex; flex-wrap: wrap; }
+.ent-abas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; border-bottom: 1px solid var(--line); margin: 8px 0 0; }
+.ent-abas button { margin: 0; border-radius: 8px 8px 0 0; border-bottom: none; background: transparent; color: var(--muted); line-height: 1.25; }
+.ent-abas button.on { background: var(--panel); color: var(--text); border-color: var(--line); font-weight: 600; box-shadow: inset 0 3px 0 var(--accent); }
+.ent-painel { background: var(--panel); border: 1px solid var(--line); border-top: none; border-radius: 0 0 12px 12px; padding: 16px; }
+
+.ent-cartao { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0; list-style: none; }
+.ent-cartao .question { background: var(--bg); }
+.ent-historias, .ent-modelos { padding: 0; margin: 0; list-style: none; }
+.ent-modelos li button { width: 100%; text-align: left; }
+.ent-historias summary, .ent-apoio summary { cursor: pointer; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; list-style: none; }
+.ent-historias summary::-webkit-details-marker, .ent-apoio summary::-webkit-details-marker { display: none; }
+.ent-historias summary::before, .ent-apoio summary::before { content: '▸'; color: var(--accent); width: 1em; }
+.ent-historias details[open] > summary::before, .ent-apoio details[open] > summary::before { content: '▾'; }
+.ent-falta { color: var(--accent); border-color: #5c5320; }
+.ent-confirma { border: 1px solid var(--bad); border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+.ent-confirma p { margin: 0 0 4px; }
+
+.ent-star { margin: 8px 0 0; }
+.ent-star > div { margin-bottom: 8px; }
+.ent-star dt { font-weight: 600; color: var(--accent); font-size: 0.9em; }
+.ent-star dd { margin: 0; white-space: pre-line; }
+
+.ent-editor h3 { margin-top: 0; }
+.ent-campo { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 4px; font-weight: 600; }
+.ent-editor input[type=text], .ent-editor textarea {
+  font: inherit; font-weight: normal; width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); min-height: 44px;
+}
+.ent-editor textarea { resize: vertical; min-height: 88px; }
+.ent-parte { border-top: 1px solid var(--line); margin-top: 12px; }
+.ent-guia { margin: 0 0 6px; padding-left: 20px; color: var(--muted); font-size: 0.92em; }
+.ent-exemplo summary { cursor: pointer; color: var(--muted); min-height: 44px; display: flex; align-items: center; }
+.ent-exemplo p { margin: 0 0 8px; padding-left: 10px; border-left: 3px solid var(--line); white-space: pre-line; }
+
+.ent-pergunta { font-size: 1.15em; }
+.ent-criterios { display: flex; flex-direction: column; gap: 2px; }
+.ent-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.ent-check input { width: 22px; height: 22px; flex: 0 0 auto; accent-color: var(--accent); }
+.ent-check.auto { cursor: default; }
+.ent-apoio { margin-top: 16px; border-top: 1px solid var(--line); }
+
+.ent-filtro, .ent-modo { display: flex; flex-wrap: wrap; align-items: center; }
+.ent-rotulo { color: var(--muted); font-size: 0.9em; margin-right: 8px; min-width: 3.5em; }
+.ent-modo { margin-bottom: 4px; padding-top: 4px; border-top: 1px dashed var(--line); }
+.ent-resposta p { margin: 8px 0; }
+.ent-armadilha { border-left: 3px solid var(--bad); padding-left: 10px; }
+
+@media (max-width: 560px) {
+  .ent-painel { padding: 12px; }
+  .ent-abas button { padding: 8px 6px; font-size: 0.92em; }
+}

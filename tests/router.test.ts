@@ -14,6 +14,11 @@ describe('router', () => {
       expect(routeToHash(parseRoute(h))).toBe(h);
     }
   });
+  it('rota da Sala de Entrevista', () => {
+    expect(parseRoute('#/selecao/entrevista')).toEqual({ name: 'selecao-entrevista' });
+    expect(routeToHash({ name: 'selecao-entrevista' })).toBe('#/selecao/entrevista');
+    expect(parseRoute('#/selecao/entrevista/x')).toEqual({ name: 'inicio' });
+  });
 });
 
 import { authParamsIn, cleanAuthUrl, rememberRoute, takeRememberedRoute } from '../src/app/router';

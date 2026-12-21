@@ -1,4 +1,6 @@
-import { localDay, tecId, type Historia, type HistoriaNova, type ProgressEvent, type ReviewItem } from '../progress/model';
+import {
+  localDay, recordEvent, registrarCartaoTecnico, tecId, type Historia, type HistoriaNova, type Progress, type ProgressEvent, type ReviewItem,
+} from '../progress/model';
 import { sortearPergunta, type AreaTecnica, type CartaoTecnico, type PerguntaComportamental } from './entrevista';
 
 /** Lógica pura das telas da Sala de Entrevista (src/ui/selecao/entrevista/). */
@@ -23,6 +25,20 @@ export function filaCartoes(
     .sort((a, b) => reviews[tecId(a.id)].due.localeCompare(reviews[tecId(b.id)].due));
   const novos = daArea.filter((c) => !reviews[tecId(c.id)]);
   return [...vencidos, ...novos];
+}
+
+/**
+ * "Eu sabia" / "Não sabia" num cartão: grava o evento (modo 'entrevista', caseId tec:<id>) e, se o cartão é novo
+ * ou está vencido, avança a revisão espaçada. Estudar um cartão antes da data só grava o evento (não adianta a revisão).
+ */
+export function marcarCartao(p: Progress, cartaoId: string, sabia: boolean, segundos: number, agora: Date): Progress {
+  const r = p.reviews[tecId(cartaoId)];
+  const conta = !r || (!r.done && r.due <= localDay(agora));
+  const comRevisao = conta ? registrarCartaoTecnico(p, cartaoId, sabia, agora) : p;
+  return recordEvent(comRevisao, {
+    at: agora.toISOString(), caseId: tecId(cartaoId), tipo: 'cartao-tecnico', conceitos: [], modo: 'entrevista',
+    correto: sabia, dicas: 0, segundos,
+  });
 }
 
 // ---------------------------------------------------------------- Autoavaliação

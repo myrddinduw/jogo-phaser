@@ -165,3 +165,26 @@ describe('idioma', () => {
     expect(() => guardarIdioma('en', new Quebrado())).not.toThrow();
   });
 });
+
+import { emptyProgress } from '../src/progress/model';
+import { marcarCartao } from '../src/selecao/entrevistaUi';
+
+describe('marcar cartão técnico', () => {
+  const agora = new Date(2026, 11, 21, 10, 0);
+  it('cartão novo entra na revisão e ganha evento modo entrevista com caseId tec:<id>', () => {
+    const p = marcarCartao(emptyProgress(), 'sql-x', true, 12, agora);
+    expect(p.reviews['tec:sql-x']).toMatchObject({ step: 0, due: '2026-12-22' });
+    expect(p.events).toEqual([{ at: agora.toISOString(), caseId: 'tec:sql-x', tipo: 'cartao-tecnico', conceitos: [], modo: 'entrevista', correto: true, dicas: 0, segundos: 12 }]);
+  });
+  it('cartão vencido avança a revisão', () => {
+    const base = { ...emptyProgress(), reviews: { 'tec:sql-x': rev('tec:sql-x', '2026-12-21') } };
+    expect(marcarCartao(base, 'sql-x', true, 5, agora).reviews['tec:sql-x']).toMatchObject({ step: 1, due: '2026-12-24' });
+  });
+  it('estudar um cartão que ainda não venceu só grava o evento', () => {
+    const base = { ...emptyProgress(), reviews: { 'tec:sql-x': rev('tec:sql-x', '2026-12-25') } };
+    const p = marcarCartao(base, 'sql-x', false, 5, agora);
+    expect(p.reviews['tec:sql-x']).toEqual(base.reviews['tec:sql-x']);
+    expect(p.events).toHaveLength(1);
+    expect(p.events[0].correto).toBe(false);
+  });
+});
