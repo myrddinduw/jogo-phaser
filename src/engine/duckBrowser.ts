@@ -3,9 +3,8 @@ import mvpWasm from '@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url';
 import mvpWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url';
 import ehWasm from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import ehWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
-import { generateAurora } from '../data/aurora';
-import { auroraToSql } from '../data/toSql';
-import { LOCKDOWN_SQL } from './lockdown';
+import type { Setor } from '../selecao/cases';
+import { chaveInstancia, sqlDeCarga } from './carga';
 import { runSelect } from './runner';
 import { serialRunner } from './serialRunner';
 import type { Exec, Prepare, RunQuery } from './types';
@@ -29,16 +28,15 @@ function gunzipWasm(url: string): Promise<string> {
 
 interface Instancia { run: RunQuery; cancel: () => void }
 
-async function create(seed: 1 | 2): Promise<Instancia> {
+async function create(seed: 1 | 2, base: Setor | undefined, chave: string): Promise<Instancia> {
   const bundle = WASM_GZ ? BUNDLES.eh! : await duckdb.selectBundle(BUNDLES);
   const worker = new Worker(bundle.mainWorker!);
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
   const mainModule = WASM_GZ ? await gunzipWasm(bundle.mainModule) : bundle.mainModule;
   await db.instantiate(mainModule, null);
   const conn = await db.connect();
-  // Carga inicial (várias instruções): query comum.
-  await conn.query(auroraToSql(generateAurora(seed)));
-  await conn.query(LOCKDOWN_SQL);
+  // Carga inicial (várias instruções): query comum. Dados (Aurora + setor) primeiro, a trava por último.
+  for (const sql of sqlDeCarga(seed, base)) await conn.query(sql);
   // Consultas de quem joga: send() roda em partes no worker, o que permite cancelSent() no meio.
   const exec: Exec = async (sql) => {
     const reader = await conn.send(sql);
@@ -57,27 +55,30 @@ async function create(seed: 1 | 2): Promise<Instancia> {
     run: (sql) => runSelect(exec, sql, prepare),
     cancel: () => conn.cancelSent(),
     // O banco não parou nem cancelado: descarta esta instância; a próxima consulta cria outra.
-    onStuck: () => { cache.delete(seed); void worker.terminate(); },
+    onStuck: () => { cache.delete(chave); void worker.terminate(); },
   });
   return fila;
 }
 
-const cache = new Map<1 | 2, Promise<Instancia>>();
-const instancia = (seed: 1 | 2): Promise<Instancia> => {
-  if (!cache.has(seed)) {
-    const p = create(seed);
-    p.catch(() => cache.delete(seed));
-    cache.set(seed, p);
+const cache = new Map<string, Promise<Instancia>>();
+const instancia = (seed: 1 | 2, base?: Setor): Promise<Instancia> => {
+  const chave = chaveInstancia(seed, base);
+  if (!cache.has(chave)) {
+    const p = create(seed, base, chave);
+    p.catch(() => cache.delete(chave));
+    cache.set(chave, p);
   }
-  return cache.get(seed)!;
+  return cache.get(chave)!;
 };
 
 /**
  * Banco Aurora no navegador. Semente 1 = base de treino; 2 = base de conferência anti-decoreba.
+ * `base`: setor de um case da Sala de Cases; as tabelas dele entram junto com o Aurora, antes da trava (outra
+ * instância, criada só quando o case pede).
  * Cada consulta tem tempo máximo de 10 s (TEMPO_MAXIMO_MS); uma por vez em cada base.
  */
-export async function getBrowserRunner(seed: 1 | 2): Promise<RunQuery> {
-  const i = await instancia(seed);
+export async function getBrowserRunner(seed: 1 | 2, base?: Setor): Promise<RunQuery> {
+  const i = await instancia(seed, base);
   return i.run;
 }
 
