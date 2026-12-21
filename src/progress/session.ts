@@ -23,6 +23,9 @@ export type TrilhaSessao =
 export interface SessionItem { kind: SessionKind; caseId: string; done: boolean; correct: boolean | null; trilha?: TrilhaSessao }
 export interface TodaySession { itens: SessionItem[]; faltam: number; paraComputador: number; concluida: boolean }
 
+/** Eventos do jogo de casos (as salas da Trilha de Seleção têm a própria evolução, no Perfil). */
+const MODOS_DE_CASO: ProgressEvent['modo'][] = ['caso', 'revisao', 'nivelamento', 'reflexao'];
+const eventoDeCaso = (e: ProgressEvent): boolean => MODOS_DE_CASO.includes(e.modo);
 const dayOf = (isoTs: string | undefined): string | undefined => (isoTs ? localDay(new Date(isoTs)) : undefined);
 const eventsOfDay = (p: Progress, today: string): ProgressEvent[] => p.events.filter((e) => dayOf(e.at) === today);
 
@@ -127,7 +130,7 @@ export function sessionSummary(s: TodaySession, p: Progress, today: string, case
   const feitos = s.itens.filter((i) => i.done);
   const erros = new Map<string, number>();
   const soma = (conceitos: string[], n: number) => { for (const k of conceitos) erros.set(k, (erros.get(k) ?? 0) + n); };
-  const deHoje = eventsOfDay(p, today).filter(isAnswerEvent);
+  const deHoje = eventsOfDay(p, today).filter((e) => isAnswerEvent(e) && eventoDeCaso(e));
   if (deHoje.length) {
     for (const e of deHoje) if (!e.correto) soma(e.conceitos, 1);
   } else {
@@ -150,7 +153,7 @@ export function casesPerDay(p: Progress, today: string, dias = 7): { dia: string
   const marca = (dia: string | undefined, caseId: string) => { if (!dia) return; if (!porDia.has(dia)) porDia.set(dia, new Set()); porDia.get(dia)!.add(caseId); };
   for (const r of Object.values(p.records)) if (r.solved) marca(dayOf(r.solvedAt), r.caseId);
   for (const r of Object.values(p.reviews)) if (r.ultimaVariante !== undefined) marca(dayOf(r.updatedAt), r.caseId);
-  for (const e of p.events) marca(dayOf(e.at), e.caseId);
+  for (const e of p.events) if (eventoDeCaso(e)) marca(dayOf(e.at), e.caseId);
   return Array.from({ length: dias }, (_, i) => {
     const dia = addDays(today, i - dias + 1);
     return { dia, casos: porDia.get(dia)?.size ?? 0 };
@@ -172,7 +175,7 @@ export function accuracyByConcept(p: Progress, cases: Case[]): ConceptAccuracy[]
       t.respostas += respostas; t.acertos += acertos; tot.set(k, t);
     }
   };
-  const respostas = p.events.filter(isAnswerEvent);
+  const respostas = p.events.filter((e) => isAnswerEvent(e) && eventoDeCaso(e));
   const comEventos = new Set(respostas.map((e) => e.caseId));
   for (const e of respostas) soma(e.conceitos, 1, e.correto ? 1 : 0);
   for (const c of cases) {

@@ -142,3 +142,28 @@ describe('prédio do Centro de Seleção no mapa', () => {
     for (const dd of DISTRICTS) expect(Math.hypot(dd.x - CENTRO_SELECAO.x, dd.y - CENTRO_SELECAO.y), dd.nome).toBeGreaterThan(120);
   });
 });
+
+import { accuracyByConcept, casesPerDay, sessionSummary } from '../src/progress/session';
+
+describe('a Trilha não mistura com a evolução dos casos', () => {
+  const evOutro = (modo: ProgressEvent['modo'], caseId: string, conceitos: string[]): ProgressEvent => ({
+    at: d(TODAY).toISOString(), caseId, tipo: 'x', conceitos, modo, correto: false, dicas: 0, segundos: 30,
+  });
+  const comTrilha = () => {
+    let p = emptyProgress();
+    p = recordEvent(p, evOutro('aptidao', 'logica:1:1', ['logica']));
+    p = recordEvent(p, evOutro('case', 'telecom-churn#1', []));
+    p = recordEvent(p, evOutro('entrevista', 'tec:sql-x', []));
+    return p;
+  };
+  it('casos por dia e acerto por conceito ignoram eventos da Sala de Testes, de Cases e de Entrevista', () => {
+    const p = comTrilha();
+    expect(casesPerDay(p, TODAY).at(-1)).toEqual({ dia: TODAY, casos: 0 });
+    expect(accuracyByConcept(p, [])).toEqual([]);
+  });
+  it('o conceito mais errado da sessão não vem de uma categoria de raciocínio', () => {
+    const p = comTrilha();
+    const s = todaySession(p, TODAY, false, [], { trilha: true });
+    expect(sessionSummary(s, p, TODAY, []).conceitoMaisErrado).toBeNull();
+  });
+});
