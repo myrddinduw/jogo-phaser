@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { allCases, caseById, conceptCard } from '../content/index';
 import { isMobileFriendly, type Case } from '../content/schema';
-import { recordAnswer, recordEvent, recordReview, stars, type Confianca, type ProgressEvent } from '../progress/model';
+import { recordAnswer, recordReflection, recordReview, stars, type Confianca, type ProgressEvent } from '../progress/model';
 import { useProgress } from '../progress/useProgress';
 import { routeToHash } from '../app/router';
 import { HintPanel } from './HintPanel';
@@ -50,18 +50,14 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const [pedeReflexao, setPedeReflexao] = useState(false);
   const reviewRecorded = useRef(false);
   const inicio = useRef(Date.now());
-  // Evento do acerto, guardado até a reflexão ser respondida (ou pulada, ou a tela fechar).
-  const pendente = useRef<ProgressEvent | null>(null);
-
-  const gravarPendente = (reflexao?: string) => {
-    const e = pendente.current;
-    if (!e) return;
-    pendente.current = null;
-    update((p) => recordEvent(p, reflexao ? { ...e, reflexao } : e));
+  // Evento do acerto (já gravado), para ligar a reflexão a ele.
+  const acerto = useRef<ProgressEvent | null>(null);
+  const gravarReflexao = (texto?: string) => {
+    const e = acerto.current;
+    if (!e || !texto) return;
+    acerto.current = null;
+    update((p) => recordReflection(p, e, texto, new Date()));
   };
-  const gravarRef = useRef(gravarPendente);
-  gravarRef.current = gravarPendente;
-  useEffect(() => () => gravarRef.current(), []);
 
   const rec = progress.records[c.id];
 
@@ -75,12 +71,12 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     const comReflexao = correct && !review && !!c.reflexao;
     const jaRespondeu = reviewRecorded.current;
     update((p) => recordAnswer(p, {
-      caseId: c.id, correct, hintsUsed: hints, evento: comReflexao ? null : evento,
+      caseId: c.id, correct, hintsUsed: hints, evento,
       review: review ? { variante: plano?.variante ?? 0, jaRespondeu } : undefined,
     }, new Date()));
     // Na revisão, só a primeira resposta conta.
     if (review) reviewRecorded.current = true;
-    if (comReflexao) { pendente.current = evento; setPedeReflexao(true); }
+    if (comReflexao) { acerto.current = evento; setPedeReflexao(true); }
     if (extra.tempoEsgotado) { setTempoEsgotado(true); return; }
     if (correct) {
       setCalib(calibrationMessage(extra.confianca, true));
@@ -158,7 +154,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
               {c.alternativa && (<><h4>Outra forma de resolver</h4><pre className="code">{c.alternativa}</pre></>)}
               {c.consultaOficial && c.tipo !== 'achar-erro' && (<><h4>Solução oficial</h4><pre className="code">{c.consultaOficial}</pre></>)}
               {notas.length > 0 && <aside className="portability">{notas.map((n) => <p key={n}>ℹ️ {n}</p>)}</aside>}
-              {pedeReflexao && c.reflexao && <Reflection pergunta={c.reflexao} onDone={(r) => gravarPendente(r)} />}
+              {pedeReflexao && c.reflexao && <Reflection pergunta={c.reflexao} onDone={gravarReflexao} />}
               {review ? <button className="primary" onClick={() => review.onDone(true)}>Próxima revisão</button>
                 : next ? <a className="button primary" href={routeToHash({ name: 'caso', id: next.id })}>Próximo caso →</a>
                 : <a className="button" href="#/">Voltar ao início</a>}

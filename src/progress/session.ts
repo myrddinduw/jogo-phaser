@@ -1,5 +1,5 @@
 import { isMobileFriendly, type Case } from '../content/schema';
-import { addDays, isDistrictUnlocked, localDay, reviewQueue, type Progress, type ProgressEvent } from './model';
+import { addDays, isAnswerEvent, isDistrictUnlocked, localDay, reviewQueue, type Progress, type ProgressEvent } from './model';
 
 export const MAX_REVISOES_SESSAO = 3;
 
@@ -75,7 +75,7 @@ export function sessionSummary(s: TodaySession, p: Progress, today: string, case
   const feitos = s.itens.filter((i) => i.done);
   const erros = new Map<string, number>();
   const soma = (conceitos: string[], n: number) => { for (const k of conceitos) erros.set(k, (erros.get(k) ?? 0) + n); };
-  const deHoje = eventsOfDay(p, today);
+  const deHoje = eventsOfDay(p, today).filter(isAnswerEvent);
   if (deHoje.length) {
     for (const e of deHoje) if (!e.correto) soma(e.conceitos, 1);
   } else {
@@ -120,8 +120,9 @@ export function accuracyByConcept(p: Progress, cases: Case[]): ConceptAccuracy[]
       t.respostas += respostas; t.acertos += acertos; tot.set(k, t);
     }
   };
-  const comEventos = new Set(p.events.map((e) => e.caseId));
-  for (const e of p.events) soma(e.conceitos, 1, e.correto ? 1 : 0);
+  const respostas = p.events.filter(isAnswerEvent);
+  const comEventos = new Set(respostas.map((e) => e.caseId));
+  for (const e of respostas) soma(e.conceitos, 1, e.correto ? 1 : 0);
   for (const c of cases) {
     const r = p.records[c.id];
     if (!r || comEventos.has(c.id)) continue;

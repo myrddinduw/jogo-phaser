@@ -8,8 +8,12 @@ export interface CaseRecord { caseId: string; solved: boolean; hintsUsed: number
 export interface ReviewItem { caseId: string; step: number; due: string; done?: boolean; ultimaVariante?: number; updatedAt: string }
 
 export type Confianca = 0 | 1 | 2;
-export type ModoEvento = 'caso' | 'revisao' | 'nivelamento';
-/** Uma tentativa registrada. Quem joga analisa esse histórico nos Distritos 9 e 10. */
+export type ModoEvento = 'caso' | 'revisao' | 'nivelamento' | 'reflexao';
+/**
+ * Uma tentativa registrada. Quem joga analisa esse histórico nos Distritos 9 e 10.
+ * modo 'reflexao' não é resposta: é a autoexplicação depois de um acerto, gravada como evento à parte (ver
+ * recordReflection). Eventos antigos podem trazer `reflexao` dentro do próprio evento do acerto.
+ */
 export interface ProgressEvent {
   at: string; caseId: string; tipo: Tipo | string; conceitos: string[]; modo: ModoEvento;
   correto: boolean; dicas: number; segundos: number; confianca?: Confianca; variante?: number; reflexao?: string;
@@ -69,7 +73,7 @@ export interface Answer {
   caseId: string; correct: boolean; hintsUsed: number;
   /** Só na revisão: a variante usada e se já houve resposta nesta tela. */
   review?: { variante: number; jaRespondeu: boolean };
-  /** Evento desta resposta; null quando ele fica para depois. */
+  /** Evento desta resposta (null: sem evento). */
   evento: ProgressEvent | null;
 }
 
@@ -218,6 +222,22 @@ export function recordEvent(p: Progress, e: ProgressEvent): Progress {
   return { ...p, events: mergeEvents(p.events, [e]) };
 }
 
+/** Evento que é resposta (caso, revisão, nivelamento), e não reflexão. */
+export const isAnswerEvent = (e: ProgressEvent): boolean => e.modo !== 'reflexao';
+
+/**
+ * Grava a reflexão de quem joga como um segundo evento (modo 'reflexao'), ligado ao caso do acerto. O acerto já foi
+ * gravado na hora; como a nuvem só insere eventos (id repetido é ignorado), a reflexão não pode completar o mesmo
+ * evento depois. O instante é pelo menos 1 ms depois do acerto, para o id (instante + caso) ser outro.
+ */
+export function recordReflection(p: Progress, acerto: ProgressEvent, texto: string, now: Date): Progress {
+  const t = Math.max(now.getTime(), new Date(acerto.at).getTime() + 1);
+  return recordEvent(p, {
+    at: new Date(t).toISOString(), caseId: acerto.caseId, tipo: acerto.tipo, conceitos: [...acerto.conceitos], modo: 'reflexao',
+    correto: acerto.correto, dicas: acerto.dicas, segundos: 0, reflexao: texto,
+  });
+}
+
 const CSV_COLUNAS = ['data', 'caso', 'tipo', 'conceitos', 'modo', 'correto', 'dicas', 'segundos', 'confianca', 'variante', 'reflexao'];
 function csvCampo(v: string | number | undefined): string {
   if (v === undefined) return '';
@@ -228,11 +248,13 @@ function csvCampo(v: string | number | undefined): string {
 /**
  * Histórico em CSV (RFC 4180: vírgula, aspas duplicadas, linhas separadas por CRLF). Datas em ISO (UTC),
  * conceitos separados por ";", correto como 1/0, campos opcionais vazios quando ausentes.
+ * Linhas de modo "reflexao" não são respostas: correto, dicas, segundos, confiança e variante ficam vazios.
  */
 export function exportEventsCsv(p: Progress): string {
-  const linhas = p.events.map((e) => [
-    e.at, e.caseId, e.tipo, e.conceitos.join(';'), e.modo, e.correto ? 1 : 0, e.dicas, e.segundos, e.confianca, e.variante, e.reflexao,
-  ].map(csvCampo).join(','));
+  const linhas = p.events.map((e) => (isAnswerEvent(e)
+    ? [e.at, e.caseId, e.tipo, e.conceitos.join(';'), e.modo, e.correto ? 1 : 0, e.dicas, e.segundos, e.confianca, e.variante, e.reflexao]
+    : [e.at, e.caseId, e.tipo, e.conceitos.join(';'), e.modo, undefined, undefined, undefined, undefined, undefined, e.reflexao]
+  ).map(csvCampo).join(','));
   return [CSV_COLUNAS.join(','), ...linhas].join('\r\n');
 }
 
@@ -242,7 +264,7 @@ export interface CalibrationRow { confianca: Confianca; rotulo: (typeof ROTULOS_
 /** Para cada nível de confiança declarado, quantas respostas e a taxa de acerto (null se não houver respostas). */
 export function calibration(p: Progress): CalibrationRow[] {
   return ([0, 1, 2] as const).map((confianca) => {
-    const es = p.events.filter((e) => e.confianca === confianca);
+    const es = p.events.filter((e) => isAnswerEvent(e) && e.confianca === confianca);
     const acertos = es.filter((e) => e.correto).length;
     return { confianca, rotulo: ROTULOS_CONFIANCA[confianca], respostas: es.length, acertos, taxa: es.length ? acertos / es.length : null };
   });
