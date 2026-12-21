@@ -60,3 +60,128 @@ describe('textos dos casos', () => {
     expect(c.historia).toBe('linha um continua\n\nnovo parágrafo');
   });
 });
+
+const prever = `
+id: p-01
+distrito: 1
+ordem: 2
+titulo: Prever
+tipo: prever-saida
+conceitos: [null-logica]
+historia: h
+pergunta: O que sai?
+dicas: [d1, d2, d3]
+explicacao: e
+tabela:
+  nome: clientes_mini
+  colunas: [id INTEGER, telefone VARCHAR]
+  linhas:
+    - [1, a]
+    - [2, null]
+consulta: SELECT id FROM clientes_mini WHERE telefone <> 'a'
+opcoes: ["(nenhuma linha)", "2"]
+resposta: 0
+`;
+
+describe('campos para ensinar (Prompt 2)', () => {
+  it('aplica padrões: área atendimento no D1, dificuldade 1, 8 minutos, sem reflexão, sem DuckDB', () => {
+    const c = parseCase(base, 'x.yaml');
+    expect(c.area).toBe('atendimento');
+    expect(c.dificuldade).toBe(1);
+    expect(c.minutos).toBe(8);
+    expect(c.reflexao).toBeUndefined();
+    expect(c.permiteDuckdb).toBe(false);
+    expect(c.tempoLimite).toBeUndefined();
+    expect(c.variantes).toEqual([]);
+    expect(c.etapas).toBeUndefined();
+    expect(c.porQue).toEqual({});
+  });
+  it('lê area, dificuldade, minutos, reflexao e permite_duckdb', () => {
+    const c = parseCase(base + 'area: fraude\ndificuldade: 3\nminutos: 12\nreflexao: Por que = NULL não funciona?\npermite_duckdb: true\n', 'x.yaml');
+    expect(c).toMatchObject({ area: 'fraude', dificuldade: 3, minutos: 12, reflexao: 'Por que = NULL não funciona?', permiteDuckdb: true });
+  });
+  it('área é obrigatória a partir do Distrito 2 e precisa ser conhecida', () => {
+    expect(() => parseCase(base.replace('distrito: 1', 'distrito: 2'), 'c.yaml')).toThrow(/c\.yaml: .*area/);
+    expect(parseCase(base.replace('distrito: 1', 'distrito: 2') + 'area: credito\n', 'c.yaml').area).toBe('credito');
+    expect(() => parseCase(base + 'area: padaria\n', 'c.yaml')).toThrow(/area/);
+  });
+  it('recusa dificuldade fora de 1..3 e minutos não positivos', () => {
+    expect(() => parseCase(base + 'dificuldade: 4\n', 'c.yaml')).toThrow(/dificuldade/);
+    expect(() => parseCase(base + 'minutos: 0\n', 'c.yaml')).toThrow(/minutos/);
+    expect(() => parseCase(base + 'permite_duckdb: talvez\n', 'c.yaml')).toThrow(/permite_duckdb/);
+  });
+  it('pedir_confianca: padrão true em prever-saida e logica, false nos outros; aceita valor explícito', () => {
+    expect(parseCase(base, 'x.yaml').pedirConfianca).toBe(false);
+    expect(parseCase(prever, 'x.yaml').pedirConfianca).toBe(true);
+    expect(parseCase(prever + 'pedir_confianca: false\n', 'x.yaml').pedirConfianca).toBe(false);
+    expect(() => parseCase(prever + 'pedir_confianca: sim\n', 'c.yaml')).toThrow(/pedir_confianca/);
+  });
+  it('tempo_limite em segundos, só em prever-saida e logica', () => {
+    expect(parseCase(prever + 'tempo_limite: 90\n', 'x.yaml').tempoLimite).toBe(90);
+    expect(() => parseCase(prever + 'tempo_limite: -5\n', 'c.yaml')).toThrow(/tempo_limite/);
+    expect(() => parseCase(base + 'tempo_limite: 90\n', 'c.yaml')).toThrow(/tempo_limite/);
+  });
+  it('por_que: explicação por opção errada, indexada pelo número da opção', () => {
+    const c = parseCase(prever + 'por_que:\n  1: "NULL <> texto é desconhecido."\n', 'x.yaml');
+    expect(c.porQue).toEqual({ 1: 'NULL <> texto é desconhecido.' });
+    expect(() => parseCase(prever + 'por_que:\n  0: "é a certa"\n', 'c.yaml')).toThrow(/por_que/);
+    expect(() => parseCase(prever + 'por_que:\n  7: "não existe"\n', 'c.yaml')).toThrow(/por_que/);
+    expect(() => parseCase(base + 'por_que:\n  1: "x"\n', 'c.yaml')).toThrow(/por_que/);
+  });
+  it('variantes de prever-saida herdam tabela, consulta e pergunta do caso quando omitidas', () => {
+    const c = parseCase(prever + `variantes:
+  - consulta: SELECT id FROM clientes_mini WHERE NOT (telefone = 'a')
+    opcoes: ["2", "(nenhuma linha)"]
+    resposta: 1
+    por_que: { 0: "NOT de desconhecido continua desconhecido." }
+`, 'x.yaml');
+    expect(c.variantes).toHaveLength(1);
+    const v = c.variantes[0];
+    expect(v.consulta).toContain('NOT (telefone');
+    expect(v.tabela).toEqual(c.tabela);
+    expect(v.pergunta).toBe('O que sai?');
+    expect(v.porQue).toEqual({ 0: 'NOT de desconhecido continua desconhecido.' });
+  });
+  it('variantes são validadas como o caso principal', () => {
+    const ruim = (s: string) => () => parseCase(prever + 'variantes:\n' + s, 'c.yaml');
+    expect(ruim('  - opcoes: [a, b]\n    resposta: 2\n')).toThrow(/c\.yaml: variante 1: .*resposta/);
+    expect(ruim('  - resposta: 0\n')).toThrow(/variante 1: .*opcoes/);
+    expect(ruim('  - opcoes: [a, b]\n    resposta: 0\n    por_que: { 0: x }\n')).toThrow(/variante 1: .*por_que/);
+    expect(ruim('  - opcoes: [a, b]\n    resposta: 0\n    tabela: { nome: x_mini, colunas: [id INTEGER], linhas: [[1, 2]] }\n')).toThrow(/variante 1: .*linha/);
+    expect(() => parseCase(base + 'variantes:\n  - opcoes: [a]\n    resposta: 0\n', 'c.yaml')).toThrow(/variantes/);
+  });
+  it('variante de logica precisa da própria pergunta', () => {
+    const logica = base.replace('tipo: investigacao', 'tipo: logica').replace('consulta_oficial: SELECT 1\n', 'opcoes: [a, b]\nresposta: 0\n');
+    expect(() => parseCase(logica + 'variantes:\n  - opcoes: [x, y]\n    resposta: 0\n', 'c.yaml')).toThrow(/variante 1: .*pergunta/);
+    const c = parseCase(logica + 'variantes:\n  - pergunta: "2, 4, 8, ?"\n    opcoes: ["16", "10"]\n    resposta: 0\n', 'x.yaml');
+    expect(c.variantes[0]).toMatchObject({ pergunta: '2, 4, 8, ?', opcoes: ['16', '10'], resposta: 0 });
+    expect(c.pedirConfianca).toBe(true);
+  });
+  it('etapas (investigação): cada uma com pergunta, consulta_oficial e correção própria', () => {
+    const semOficial = base.replace('consulta_oficial: SELECT 1\n', '');
+    const c = parseCase(semOficial + `etapas:
+  - pergunta: Quantos clientes?
+    consulta_oficial: SELECT count(*) FROM clientes
+  - pergunta: Quais?
+    consulta_oficial: SELECT id FROM clientes ORDER BY id
+    correcao: { ordem: true }
+`, 'x.yaml');
+    expect(c.etapas).toHaveLength(2);
+    expect(c.etapas![0].correcao).toEqual({ ordem: false, tolerancia: 0.001, nomesColunas: false });
+    expect(c.etapas![1]).toMatchObject({ pergunta: 'Quais?', consultaOficial: 'SELECT id FROM clientes ORDER BY id', correcao: { ordem: true } });
+    expect(() => parseCase(semOficial + 'etapas: []\n', 'c.yaml')).toThrow(/etapas/);
+    expect(() => parseCase(semOficial + 'etapas:\n  - pergunta: p\n', 'c.yaml')).toThrow(/etapa 1: .*consulta_oficial/);
+    expect(() => parseCase(prever + 'etapas:\n  - pergunta: p\n    consulta_oficial: SELECT 1\n', 'c.yaml')).toThrow(/etapas/);
+  });
+  it('tabela de exemplo: colunas "nome TIPO" e linhas do tamanho certo', () => {
+    expect(() => parseCase(prever.replace('[id INTEGER, telefone VARCHAR]', '[id, telefone VARCHAR]'), 'c.yaml')).toThrow(/coluna/);
+    expect(() => parseCase(prever.replace('- [2, null]', '- [2]'), 'c.yaml')).toThrow(/linha/);
+  });
+});
+
+describe('tabela de exemplo com tipo parametrizado', () => {
+  it('junta "DECIMAL(12,2)" que o YAML em fluxo parte na vírgula', () => {
+    const c = parseCase(prever.replace('[id INTEGER, telefone VARCHAR]', '[id INTEGER, telefone DECIMAL(12,2)]'), 'x.yaml');
+    expect(c.tabela!.colunas).toEqual(['id INTEGER', 'telefone DECIMAL(12,2)']);
+  });
+});

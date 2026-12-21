@@ -1,0 +1,173 @@
+# Cartões de conceito do Distrito 1 (PRIMM: ver, prever, depois fazer).
+# Formato em src/content/concepts.ts. tabela_mini segue o mesmo formato do `tabela` dos casos prever-saida;
+# `resultado` usa o texto das opções de prever-saida ("1, Ana | 2, NULL"). npm test roda cada exemplo.
+distrito: 1
+cartoes:
+  - id: select-colunas
+    titulo: Escolher colunas com SELECT
+    resumo: >-
+      SELECT diz quais colunas você quer ver, separadas por vírgula.
+      FROM diz de qual tabela elas vêm.
+      As colunas aparecem no resultado na mesma ordem em que você escreveu.
+      Pedir só o necessário, em vez de SELECT *, deixa a resposta mais clara.
+    exemplo_resolvido:
+      consulta: SELECT nome, cidade FROM clientes_mini
+      tabela_mini:
+        nome: clientes_mini
+        colunas: [id INTEGER, nome VARCHAR, cidade VARCHAR, segmento VARCHAR]
+        linhas:
+          - [1, Ana, Recife, varejo]
+          - [2, Bruno, Curitiba, private]
+          - [3, Carla, Recife, alta_renda]
+      resultado: "Ana, Recife | Bruno, Curitiba | Carla, Recife"
+      comentario: >-
+        A tabela tem quatro colunas, mas o resultado traz só as duas pedidas, na ordem do SELECT.
+        Sem WHERE, todas as linhas aparecem.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT ___ FROM clientes_mini
+      opcoes: ["nome, cidade", "nome cidade", "*"]
+      resposta: 0
+    armadilha: >-
+      Esquecer a vírgula não dá erro: "nome cidade" vira uma coluna só, a nome, com o apelido cidade.
+
+  - id: where-filtros
+    titulo: Filtrar linhas com WHERE
+    resumo: >-
+      WHERE filtra linhas: só passam aquelas em que a condição é verdadeira.
+      Compare valores com =, <>, <, <=, > e >=.
+      Texto e datas vão entre aspas simples, como 'ativa' ou DATE '2024-01-01'.
+      O WHERE vem depois do FROM e antes do ORDER BY.
+    exemplo_resolvido:
+      consulta: SELECT id, saldo FROM contas_mini WHERE saldo >= 300
+      tabela_mini:
+        nome: contas_mini
+        colunas: [id INTEGER, status VARCHAR, saldo DECIMAL(12,2)]
+        linhas:
+          - [1, ativa, 1500]
+          - [2, bloqueada, 300]
+          - [3, ativa, 80]
+          - [4, encerrada, 0]
+      resultado: "1, 1500.00 | 2, 300.00"
+      comentario: >-
+        A conta 2 tem exatamente 300 e entra, porque >= quer dizer "maior ou igual".
+        As contas 3 e 4 ficam de fora.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT id, saldo FROM contas_mini WHERE saldo ___ 300
+      opcoes: [">=", ">", "="]
+      resposta: 0
+    armadilha: ">= inclui o próprio limite; > deixa o limite de fora."
+
+  - id: ordenacao-limite
+    titulo: Ordenar com ORDER BY e cortar com LIMIT
+    resumo: >-
+      ORDER BY põe as linhas em ordem: ASC (o padrão) do menor para o maior, DESC do maior para o menor.
+      Com duas colunas, a segunda só decide quando há empate na primeira.
+      LIMIT n fica com as n primeiras linhas depois de ordenar.
+      Sem um desempate, quem entra no LIMIT num empate pode mudar de uma execução para outra.
+    exemplo_resolvido:
+      consulta: SELECT id, valor FROM saques_mini ORDER BY valor DESC, id LIMIT 2
+      tabela_mini:
+        nome: saques_mini
+        colunas: [id INTEGER, cidade VARCHAR, valor INTEGER]
+        linhas:
+          - [1, Recife, 300]
+          - [2, Belém, 500]
+          - [3, Recife, 500]
+          - [4, Natal, 100]
+      resultado: "2, 500 | 3, 500"
+      comentario: >-
+        Os saques 2 e 3 empatam com 500. O id, segunda coluna do ORDER BY, decide: o 2 vem antes.
+        O LIMIT 2 corta o resto.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT id, valor FROM saques_mini ORDER BY valor ___, id LIMIT 2
+      opcoes: ["DESC", "ASC"]
+      resposta: 0
+    armadilha: "LIMIT sem ORDER BY, ou com empate sem desempate, devolve linhas que podem mudar de uma vez para outra."
+
+  - id: null-logica
+    titulo: NULL não é zero nem vazio
+    resumo: >-
+      NULL quer dizer valor desconhecido ou ausente, não zero nem texto vazio.
+      Qualquer comparação com NULL, como = NULL ou <> 'x', dá desconhecido, e o WHERE só deixa passar o que é verdadeiro.
+      Para achar o que falta, use IS NULL; para o que existe, IS NOT NULL.
+    exemplo_resolvido:
+      consulta: SELECT nome FROM contatos_mini WHERE email IS NULL
+      tabela_mini:
+        nome: contatos_mini
+        colunas: [id INTEGER, nome VARCHAR, email VARCHAR]
+        linhas:
+          - [1, Ana, ana@aurora.com]
+          - [2, Bruno, null]
+          - [3, Carla, carla@aurora.com]
+      resultado: "Bruno"
+      comentario: >-
+        Só Bruno não tem e-mail. IS NULL pergunta "o valor está faltando?", e isso tem resposta verdadeira ou falsa.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT nome FROM contatos_mini WHERE email ___ NULL
+      opcoes: ["IS", "=", "<>"]
+      resposta: 0
+    armadilha: "email = NULL nunca é verdadeiro, nem quando o e-mail falta: a consulta volta vazia e não dá erro."
+
+  - id: operadores-logicos
+    titulo: AND, OR, NOT e parênteses
+    resumo: >-
+      AND exige que as duas condições sejam verdadeiras; OR aceita se pelo menos uma for; NOT inverte.
+      O AND é avaliado antes do OR, como a multiplicação antes da soma.
+      Quando misturar AND e OR, use parênteses para dizer o que vai junto.
+      IN ('a', 'b') é um atalho para várias igualdades ligadas por OR.
+    exemplo_resolvido:
+      consulta: >-
+        SELECT id FROM contas_mini
+        WHERE (tipo = 'corrente' OR tipo = 'poupanca') AND status = 'ativa'
+      tabela_mini:
+        nome: contas_mini
+        colunas: [id INTEGER, tipo VARCHAR, status VARCHAR]
+        linhas:
+          - [1, corrente, ativa]
+          - [2, poupanca, ativa]
+          - [3, corrente, bloqueada]
+          - [4, salario, ativa]
+      resultado: "1 | 2"
+      comentario: >-
+        Os parênteses juntam os dois tipos, e o status ativa vale para os dois.
+        Sem eles, a conta 3 (corrente, bloqueada) entraria, porque o AND se ligaria só à poupança.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT id FROM contas_mini WHERE ___ AND status = 'ativa'
+      opcoes:
+        - "(tipo = 'corrente' OR tipo = 'poupanca')"
+        - "tipo = 'corrente' OR tipo = 'poupanca'"
+        - "tipo = 'corrente' AND tipo = 'poupanca'"
+      resposta: 0
+    armadilha: "a = 1 OR a = 2 AND b = 3 é lido como a = 1 OR (a = 2 AND b = 3)."
+
+  - id: qualidade-dados
+    titulo: Caçar dados impossíveis
+    resumo: >-
+      Dado real vem com erro: renda negativa, nascimento no futuro, categoria que não existe, cadastro repetido.
+      Antes de confiar num número, procure o que é impossível pela regra do negócio.
+      Use uma data fixa, como DATE '2025-01-01', e não a data de hoje, para o resultado não mudar com o tempo.
+    exemplo_resolvido:
+      consulta: >-
+        SELECT id, nome FROM cadastro_mini
+        WHERE renda < 0 OR nascimento > DATE '2025-01-01'
+        ORDER BY id
+      tabela_mini:
+        nome: cadastro_mini
+        colunas: [id INTEGER, nome VARCHAR, renda DECIMAL(12,2), nascimento DATE]
+        linhas:
+          - [1, Ana, 4500, "1990-05-10"]
+          - [2, Bruno, -200, "1985-03-02"]
+          - [3, Carla, 3000, "2031-07-01"]
+          - [4, Diego, 0, "2000-01-20"]
+      resultado: "2, Bruno | 3, Carla"
+      comentario: >-
+        Bruno tem renda negativa e Carla "nasceu" em 2031: os dois são impossíveis.
+        Diego tem renda zero, o que pode ser verdade, então fica de fora.
+    exemplo_lacuna:
+      consulta_com_lacuna: >-
+        SELECT id, nome FROM cadastro_mini
+        WHERE renda ___ 0 OR nascimento > DATE '2025-01-01'
+        ORDER BY id
+      opcoes: ["<", "<=", "="]
+      resposta: 0
+    armadilha: "Renda zero pode ser verdade (quem está sem renda); renda negativa não pode."
