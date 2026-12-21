@@ -1,0 +1,38 @@
+import { useState } from 'react';
+import type { ConceptCard as Card } from '../content/concepts';
+import { MiniTable } from './MiniTable';
+
+interface Props { card: Card; onClose: () => void; fechar: string }
+
+/** Cartão de conceito (PRIMM): exemplo resolvido, depois um exemplo com lacuna para você prever. */
+export function ConceptCard({ card, onClose, fechar }: Props) {
+  const [escolha, setEscolha] = useState<number | null>(null);
+  const [erradas, setErradas] = useState<number[]>([]);
+  const { exemploResolvido: er, exemploLacuna: el } = card;
+  const acertou = escolha === el.resposta;
+  const [antes, depois] = el.consultaComLacuna.split('___');
+  return (
+    <section className="concept" aria-label={`Conceito: ${card.titulo}`}>
+      <p className="muted">Conceito</p>
+      <h3>{card.titulo}</h3>
+      <p className="story">{card.resumo}</p>
+      <h4>Exemplo resolvido</h4>
+      <MiniTable t={er.tabelaMini} />
+      <pre className="code">{er.consulta}</pre>
+      <p><strong>Resultado:</strong> <code>{er.resultado}</code></p>
+      <p className="story">{er.comentario}</p>
+      <h4>Agora você: o que completa a lacuna para dar o mesmo resultado?</h4>
+      <pre className="code">{antes}<mark>{acertou ? el.opcoes[el.resposta] : '___'}</mark>{depois}</pre>
+      <div className="options">
+        {el.opcoes.map((o, i) => (
+          <button key={i} className={erradas.includes(i) ? 'option crossed' : 'option'} disabled={erradas.includes(i) || acertou}
+            onClick={() => { setEscolha(i); if (i !== el.resposta) setErradas((w) => [...w, i]); }}>{o}</button>
+        ))}
+      </div>
+      {escolha !== null && !acertou && <p className="error" role="alert">Não é essa. Compare com o exemplo resolvido.</p>}
+      {acertou && <p className="ok" role="status">Isso! Essa completa a consulta.</p>}
+      <p className="trap"><strong>Armadilha:</strong> {card.armadilha}</p>
+      <button className="primary" onClick={onClose}>{fechar}</button>
+    </section>
+  );
+}

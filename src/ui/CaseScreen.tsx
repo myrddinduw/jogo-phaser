@@ -1,87 +1,204 @@
-import { lazy, Suspense, useRef, useState } from 'react';
-import { allCases, caseById } from '../content/index';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { allCases, caseById, conceptCard } from '../content/index';
 import { isMobileFriendly, type Case } from '../content/schema';
-import { recordResult, recordReview, stars } from '../progress/model';
+import { recordEvent, recordResult, recordReview, stars, type Confianca, type ProgressEvent } from '../progress/model';
 import { useProgress } from '../progress/useProgress';
 import { routeToHash } from '../app/router';
 import { HintPanel } from './HintPanel';
-import { ChoiceChallenge } from './ChoiceChallenge';
+import { ChoiceChallenge, type ChoiceExtra } from './ChoiceChallenge';
 import { PiecesChallenge } from './PiecesChallenge';
 import { BugLineChallenge } from './BugLineChallenge';
+import { ConceptCard } from './ConceptCard';
+import { Reflection } from './Reflection';
 import { Stars } from './Stars';
+import { applyVariant, calibrationMessage, conceptToShow, correctedLines, reviewPlan } from './logic';
+import { loadSeenConcepts, markConceptSeen } from './seenConcepts';
 
 const InvestigationChallenge = lazy(() => import('./InvestigationChallenge'));
 
 interface Props { id: string; light: boolean; review?: { onDone: (correct: boolean) => void } }
+
+interface Extra extends ChoiceExtra { notas?: string[] }
 
 function nextCase(c: Case): Case | undefined {
   const all = allCases();
   return all[all.findIndex((x) => x.id === c.id) + 1];
 }
 
-export function CaseScreen({ id, light, review }: Props) {
-  const c = caseById(id);
+export function CaseScreen(props: Props) {
+  const c = caseById(props.id);
+  if (!c) return <p>Caso não encontrado. <a href="#/">Voltar ao início</a></p>;
+  return <CaseView {...props} original={c} />;
+}
+
+function CaseView({ original, light, review }: Props & { original: Case }) {
   const { progress, update } = useProgress();
+  // Revisão: escolhe a variante (e a base) uma vez, ao abrir.
+  const [plano] = useState(() => (review ? reviewPlan(original, progress.reviews[original.id], light) : null));
+  const c = useMemo(() => (plano ? applyVariant(original, plano.variante) : original), [original, plano]);
+  const cartoes = useMemo(() => c.conceitos.map((k) => conceptCard(k)).filter((x) => !!x), [c.conceitos]);
+  // PRIMM: na primeira vez que um conceito aparece, o cartão abre antes do caso (fora da revisão).
+  const [primm, setPrimm] = useState<string | null>(() => review ? null
+    : conceptToShow(c, cartoes.map((k) => k.id), loadSeenConcepts(), allCases(), progress.records));
+  const [conceitoAberto, setConceitoAberto] = useState<string | null>(null);
   const [hints, setHints] = useState(0);
   const [solvedNow, setSolvedNow] = useState(false);
+  const [tempoEsgotado, setTempoEsgotado] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
+  const [calib, setCalib] = useState<string | null>(null);
+  const [notas, setNotas] = useState<string[]>([]);
+  const [pedeReflexao, setPedeReflexao] = useState(false);
   const reviewRecorded = useRef(false);
-  if (!c) return <p>Caso não encontrado. <a href="#/">Voltar ao início</a></p>;
+  const inicio = useRef(Date.now());
+  // Evento do acerto, guardado até a reflexão ser respondida (ou pulada, ou a tela fechar).
+  const pendente = useRef<ProgressEvent | null>(null);
+
+  const gravarPendente = (reflexao?: string) => {
+    const e = pendente.current;
+    if (!e) return;
+    pendente.current = null;
+    update((p) => recordEvent(p, reflexao ? { ...e, reflexao } : e));
+  };
+  const gravarRef = useRef(gravarPendente);
+  gravarRef.current = gravarPendente;
+  useEffect(() => () => gravarRef.current(), []);
 
   const rec = progress.records[c.id];
-  const onResult = (correct: boolean) => {
-    if (review) {
-      // Na revisão, só a primeira resposta conta.
-      if (!reviewRecorded.current) { reviewRecorded.current = true; update((p) => recordReview(p, c.id, correct, new Date())); }
-      if (correct) setSolvedNow(true);
-      return;
+
+  const onResult = (correct: boolean, extra: Extra = {}) => {
+    const evento: ProgressEvent = {
+      at: new Date().toISOString(), caseId: c.id, tipo: c.tipo, conceitos: c.conceitos, modo: review ? 'revisao' : 'caso',
+      correto: correct, dicas: hints, segundos: Math.round((Date.now() - inicio.current) / 1000),
+    };
+    if (extra.confianca !== undefined) evento.confianca = extra.confianca as Confianca;
+    if (plano) evento.variante = plano.variante;
+    const comReflexao = correct && !review && !!c.reflexao;
+    update((p) => {
+      let n = review
+        ? (reviewRecorded.current ? p : recordReview(p, c.id, correct, new Date(), plano?.variante ?? 0))
+        : recordResult(p, c.id, { correct, hintsUsed: hints }, new Date());
+      if (!comReflexao) n = recordEvent(n, evento);
+      return n;
+    });
+    // Na revisão, só a primeira resposta conta.
+    if (review) reviewRecorded.current = true;
+    if (comReflexao) { pendente.current = evento; setPedeReflexao(true); }
+    if (extra.tempoEsgotado) { setTempoEsgotado(true); return; }
+    if (correct) {
+      setCalib(calibrationMessage(extra.confianca, true));
+      setNotas(extra.notas ?? []);
+      setSolvedNow(true);
     }
-    update((p) => recordResult(p, c.id, { correct, hintsUsed: hints }, new Date()));
-    if (correct) setSolvedNow(true);
   };
 
   const needsDesktop = light && !isMobileFriendly(c);
   const next = nextCase(c);
+  // Fecha o cartão; se o caso traz outro conceito novo, abre o dele em seguida.
+  const fecharPrimm = () => {
+    if (primm) markConceptSeen(primm);
+    setPrimm(conceptToShow(c, cartoes.map((k) => k.id), loadSeenConcepts(), allCases(), progress.records));
+    inicio.current = Date.now();
+  };
+  const primmCard = primm ? conceptCard(primm) : undefined;
+
+  const head = (
+    <header className="case-head">
+      <p className="muted">Distrito {c.distrito} · Caso {c.ordem}{c.chefe ? ' · 🎯 Caso-chefe' : ''}{review ? ' · Revisão' : ''}{c.tempoLimite ? ' · ⏱ Cronometrado' : ''}</p>
+      <h2>{c.titulo}</h2>
+      {rec?.solved && !review && !solvedNow && <p className="muted">Você já resolveu este caso <Stars n={stars(rec)} />. Pode jogar de novo para treinar.</p>}
+    </header>
+  );
+
+  if (primmCard) {
+    return (
+      <article className="case">
+        {head}
+        <ConceptCard card={primmCard} fechar="Entendi, ir para o caso →" onClose={fecharPrimm} />
+      </article>
+    );
+  }
+
+  const aberto = conceitoAberto ? conceptCard(conceitoAberto) : undefined;
+  const porQue = Object.entries(c.porQue);
+  const fim = solvedNow || tempoEsgotado;
 
   return (
     <article className="case">
-      <header className="case-head">
-        <p className="muted">Distrito {c.distrito} · Caso {c.ordem}{c.chefe ? ' · 🎯 Caso-chefe' : ''}{review ? ' · Revisão' : ''}</p>
-        <h2>{c.titulo}</h2>
-        {rec?.solved && !review && !solvedNow && <p className="muted">Você já resolveu este caso <Stars n={stars(rec)} />. Pode jogar de novo para treinar.</p>}
-      </header>
+      {head}
       <div className="case-grid">
         <section className="briefing">
           <p className="story">{c.historia}</p>
           <p className="question"><strong>Pergunta:</strong> {c.pergunta}</p>
           {c.pistas.length > 0 && (<><h3>Pistas</h3><ul>{c.pistas.map((p) => <li key={p}>{p}</li>)}</ul></>)}
-          <p className="tags">{c.conceitos.map((k) => <span key={k} className="tag">{k}</span>)}</p>
-          {!solvedNow && <HintPanel dicas={c.dicas} shown={hints} onShow={() => setHints((h) => Math.min(3, h + 1))} />}
+          <p className="tags">
+            {c.conceitos.map((k) => <span key={k} className="tag">{k}</span>)}
+          </p>
+          {cartoes.length > 0 && (
+            <p className="concept-buttons">
+              {cartoes.map((k) => (
+                <button key={k.id} className="ghost" aria-expanded={conceitoAberto === k.id}
+                  onClick={() => setConceitoAberto((x) => (x === k.id ? null : k.id))}>📘 Conceito{cartoes.length > 1 ? `: ${k.titulo}` : ''}</button>
+              ))}
+            </p>
+          )}
+          {aberto && <ConceptCard key={aberto.id} card={aberto} fechar="Fechar conceito" onClose={() => setConceitoAberto(null)} />}
+          {!fim && <HintPanel dicas={c.dicas} shown={hints} onShow={() => setHints((h) => Math.min(3, h + 1))} />}
         </section>
         <section className="play">
           {solvedNow ? (
             <div className="verdict right" role="status">
               <h3>Caso resolvido! {!review && <Stars n={stars({ ...(rec ?? { caseId: c.id, wrongAttempts: 0, updatedAt: '' }), solved: true, hintsUsed: Math.max(hints, rec?.hintsUsed ?? 0) })} />}</h3>
+              {calib && <p className="calib">{calib}</p>}
               <p>{c.explicacao}</p>
+              {c.tipo === 'achar-erro' && c.consultaErrada && c.consultaOficial && c.linhaDoErro && <LinhaCorrigida c={c} />}
+              {porQue.length > 0 && (
+                <>
+                  <h4>Por que as outras opções não servem</h4>
+                  <ul>{porQue.map(([i, t]) => <li key={i}><code>{c.opcoes![Number(i)]}</code>: {t}</li>)}</ul>
+                </>
+              )}
               {c.alternativa && (<><h4>Outra forma de resolver</h4><pre className="code">{c.alternativa}</pre></>)}
-              {c.consultaOficial && (<><h4>Solução oficial</h4><pre className="code">{c.consultaOficial}</pre></>)}
+              {c.consultaOficial && c.tipo !== 'achar-erro' && (<><h4>Solução oficial</h4><pre className="code">{c.consultaOficial}</pre></>)}
+              {notas.length > 0 && <aside className="portability">{notas.map((n) => <p key={n}>ℹ️ {n}</p>)}</aside>}
+              {pedeReflexao && c.reflexao && <Reflection pergunta={c.reflexao} onDone={(r) => gravarPendente(r)} />}
               {review ? <button className="primary" onClick={() => review.onDone(true)}>Próxima revisão</button>
                 : next ? <a className="button primary" href={routeToHash({ name: 'caso', id: next.id })}>Próximo caso →</a>
                 : <a className="button" href="#/">Voltar ao início</a>}
             </div>
+          ) : tempoEsgotado ? (
+            <div className="verdict wrong" role="alert">
+              <h3>⏱ Tempo esgotado</h3>
+              <p>Conta como erro, mas o importante é entender:</p>
+              <p>{c.explicacao}</p>
+              {review ? <button className="primary" onClick={() => review.onDone(false)}>Próxima revisão</button>
+                : <button className="primary" onClick={() => { setTempoEsgotado(false); setTentativa((t) => t + 1); inicio.current = Date.now(); }}>Tentar de novo</button>}
+            </div>
           ) : needsDesktop ? (
             <div className="verdict"><p>📌 Este caso é para o computador: ele pede para escrever uma consulta completa.</p><a className="button" href="#/">Voltar</a></div>
           ) : c.tipo === 'prever-saida' || c.tipo === 'logica' ? (
-            <ChoiceChallenge key={c.id} c={c} onResult={onResult} />
+            <ChoiceChallenge key={`${c.id}-${tentativa}`} c={c} onResult={onResult} />
           ) : c.tipo === 'montar-pecas' ? (
-            <PiecesChallenge key={c.id} c={c} onResult={onResult} />
+            <PiecesChallenge key={c.id} c={c} onResult={(ok) => onResult(ok)} />
           ) : c.tipo === 'achar-erro' && light ? (
-            <BugLineChallenge key={c.id} c={c} onResult={onResult} />
+            <BugLineChallenge key={c.id} c={c} onResult={(ok) => onResult(ok)} />
           ) : (
-            <Suspense fallback={<p className="muted">Abrindo o editor…</p>}><InvestigationChallenge key={c.id} c={c} onResult={onResult} /></Suspense>
+            <Suspense fallback={<p className="muted">Abrindo o editor…</p>}>
+              <InvestigationChallenge key={c.id} c={c} semente={plano?.semente ?? 1} onResult={onResult} />
+            </Suspense>
           )}
-          {review && !solvedNow && <button className="ghost" onClick={() => { if (!reviewRecorded.current) update((p) => recordReview(p, c.id, false, new Date())); review.onDone(false); }}>Pular (conta como erro)</button>}
+          {review && !fim && <button className="ghost" onClick={() => { if (!reviewRecorded.current) update((p) => recordReview(p, c.id, false, new Date(), plano?.variante ?? 0)); review.onDone(false); }}>Pular (conta como erro)</button>}
         </section>
       </div>
     </article>
+  );
+}
+
+function LinhaCorrigida({ c }: { c: Case }) {
+  const { antes, depois } = correctedLines(c.consultaErrada!, c.consultaOficial!, c.linhaDoErro!);
+  return (
+    <div className="fix">
+      <h4>A linha com o erro e a correção</h4>
+      <pre className="code"><span className="del">− {antes}</span>{'\n'}{depois.map((l) => <span key={l} className="add">+ {l}{'\n'}</span>)}</pre>
+    </div>
   );
 }

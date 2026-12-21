@@ -1,36 +1,62 @@
 import { useState } from 'react';
 import type { Case } from '../content/schema';
+import type { Confianca } from '../progress/model';
+import { Confidence } from './Confidence';
+import { calibrationMessage } from './logic';
+import { MiniTable } from './MiniTable';
+import { Timer } from './Timer';
 
-interface Props { c: Case; onResult: (correct: boolean) => void }
+export interface ChoiceExtra { confianca?: Confianca; tempoEsgotado?: boolean }
+interface Props { c: Case; onResult: (correct: boolean, extra: ChoiceExtra) => void }
 
-/** "Prever a saída" e "lógica pura": escolher uma opção. Conferido sem banco de dados. */
+/**
+ * "Prever a saída" e "lógica pura": escolher uma opção (sem banco). Com pedir_confianca, você diz quão
+ * certa está a resposta antes de confirmar; com tempo_limite, há um cronômetro e estourar conta como erro.
+ */
 export function ChoiceChallenge({ c, onResult }: Props) {
+  const [sel, setSel] = useState<number | null>(null);
+  const [conf, setConf] = useState<Confianca | undefined>(undefined);
   const [wrong, setWrong] = useState<number[]>([]);
-  const t = c.tabela;
+  const [retorno, setRetorno] = useState<{ porQue?: string; calib: string | null } | null>(null);
+  const [fim, setFim] = useState(false);
+  const pronto = sel !== null && (!c.pedirConfianca || conf !== undefined);
+
+  const confirmar = () => {
+    if (!pronto || sel === null) return;
+    const certo = sel === c.resposta;
+    const confianca = c.pedirConfianca ? conf : undefined;
+    if (certo) setFim(true);
+    else {
+      setWrong((w) => [...w, sel]);
+      setRetorno({ porQue: c.porQue[sel], calib: calibrationMessage(confianca, false) });
+      setSel(null); setConf(undefined);
+    }
+    onResult(certo, { confianca });
+  };
+
   return (
     <section className="choice">
-      {t && (
-        <>
-          <p className="muted">Tabela <code>{t.nome}</code>:</p>
-          <div className="table-wrap">
-            <table>
-              <thead><tr>{t.colunas.map((col) => <th key={col}>{col.split(' ')[0]}</th>)}</tr></thead>
-              <tbody>{t.linhas.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={v === null ? 'null' : undefined}>{v === null ? 'NULL' : String(v)}</td>)}</tr>)}</tbody>
-            </table>
-          </div>
-        </>
-      )}
+      {c.tempoLimite && <Timer segundos={c.tempoLimite} parado={fim} onExpire={() => { setFim(true); onResult(false, { tempoEsgotado: true }); }} />}
+      {c.tabela && <MiniTable t={c.tabela} />}
       {c.consulta && <pre className="code">{c.consulta}</pre>}
       <p><strong>{c.tipo === 'prever-saida' ? 'O que essa consulta retorna?' : 'Qual é a resposta?'}</strong></p>
-      <div className="options">
+      <div className="options" role="radiogroup">
         {c.opcoes!.map((o, i) => (
-          <button key={i} className={wrong.includes(i) ? 'option crossed' : 'option'} disabled={wrong.includes(i)}
-            onClick={() => { if (i === c.resposta) onResult(true); else { setWrong((w) => [...w, i]); onResult(false); } }}>
+          <button key={i} role="radio" aria-checked={sel === i}
+            className={wrong.includes(i) ? 'option crossed' : sel === i ? 'option selected' : 'option'}
+            disabled={wrong.includes(i) || fim} onClick={() => { setSel(i); setRetorno(null); }}>
             {o}
           </button>
         ))}
       </div>
-      {wrong.length > 0 && <p className="error" role="alert">Não é essa. Releia com calma e tente de novo.</p>}
+      {sel !== null && c.pedirConfianca && <Confidence value={conf} onChange={setConf} />}
+      <button className="primary" onClick={confirmar} disabled={!pronto || fim}>Confirmar resposta</button>
+      {retorno && (
+        <div className="verdict wrong" role="alert">
+          <p><strong>Não é essa.</strong> {retorno.porQue ?? 'Releia com calma e tente de novo.'}</p>
+          {retorno.calib && <p className="calib">{retorno.calib}</p>}
+        </div>
+      )}
     </section>
   );
 }

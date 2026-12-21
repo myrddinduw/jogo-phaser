@@ -9,6 +9,13 @@ async function typeSql(page, sql) {
   await page.keyboard.type(sql);
 }
 
+// Na primeira vez que um conceito aparece, o cartão de conceito abre antes do caso (PRIMM).
+async function passConcepts(page) {
+  await page.waitForSelector('.case');
+  const b = page.locator('text=Entendi, ir para o caso');
+  while (await b.count()) { await b.click(); await page.waitForTimeout(50); }
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -19,6 +26,9 @@ async function typeSql(page, sql) {
   const desk = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   watch(desk);
   await desk.goto(BASE + '#/caso/d1-01');
+  await desk.waitForSelector('.concept');
+  check(true, 'cartão de conceito abre antes do primeiro caso do conceito');
+  await passConcepts(desk);
   await typeSql(desk, 'SELECT nome, cidade FROM agencias;');
   await desk.click('text=Entregar resposta');
   await desk.waitForSelector('text=Caso resolvido', { timeout: 90000 });
@@ -30,6 +40,7 @@ async function typeSql(page, sql) {
   check(firstStars === '★★★', `estrelas persistem após recarregar (${firstStars})`);
 
   await desk.goto(BASE + '#/caso/d1-02');
+  await passConcepts(desk);
   await typeSql(desk, 'SELECT nome FROM clientes');
   await desk.click('text=Entregar resposta');
   await desk.waitForSelector('.verdict.wrong', { timeout: 60000 });
@@ -50,10 +61,14 @@ async function typeSql(page, sql) {
   await phone.goto(BASE);
   await phone.waitForSelector('.app.light');
   await phone.goto(BASE + '#/caso/d1-06');
-  await phone.click('text=FALSE');
+  await passConcepts(phone);
+  await phone.click('.option >> text=FALSE');
+  await phone.click('text=Tenho certeza');
+  await phone.click('text=Confirmar resposta');
   await phone.waitForSelector('text=Caso resolvido');
   check(true, 'enigma de lógica resolvido no celular');
   await phone.goto(BASE + '#/caso/d1-05');
+  await passConcepts(phone);
   await phone.click('.line >> nth=2');
   await phone.waitForSelector('text=Caso resolvido');
   check(true, 'achar o erro tocando na linha, no celular');
