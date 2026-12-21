@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ProgressProvider, useProgress } from '../progress/useProgress';
 import { localDay, reviewQueue } from '../progress/model';
 import { allCases } from '../content/index';
@@ -9,6 +9,8 @@ import { ProfileScreen } from '../ui/ProfileScreen';
 import { ReviewScreen } from '../ui/ReviewScreen';
 import { parseRoute, type Route } from './router';
 import { useLightMode } from './useMobile';
+
+const EntrevistaScreen = lazy(() => import('../ui/selecao/entrevista/EntrevistaScreen'));
 
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
@@ -39,6 +41,9 @@ function Shell() {
         {route.name === 'revisao' && <ReviewScreen light={light} />}
         {route.name === 'nivelamento' && <PlacementScreen />}
         {route.name === 'perfil' && <ProfileScreen />}
+        {route.name === 'selecao-entrevista' && (
+          <Suspense fallback={<p className="muted">Carregando a Sala de Entrevista…</p>}><EntrevistaScreen /></Suspense>
+        )}
       </main>
     </div>
   );
