@@ -118,3 +118,38 @@ describe('tolerância numérica por diferença: |a − b| ≤ tolerância', () =
     expect(v.colunaSuspeita).toBe(1);
   });
 });
+
+describe('pareamento com tolerância acha o pareamento válido, se existe (achado da revisão final)', () => {
+  const tol = { ...base, tolerancia: 0.01 };
+  it('uma coluna: [1.009, 1.001] casa com [1.0, 1.015]', () => {
+    const v = compareResults(R(['v'], [['1.009'], ['1.001']]), R(['v'], [['1.0'], ['1.015']]), tol);
+    expect(v.ok).toBe(true);
+    expect(v.extras).toEqual({ total: 0, amostra: [] });
+    expect(v.faltando).toBe(0);
+  });
+  it('mesma coisa com texto e outra coluna numérica junto', () => {
+    const user = R(['k', 'v', 'n'], [['a', '1.009', '7'], ['a', '1.001', '7'], ['b', '3', '1']]);
+    const esp = R(['k', 'v', 'n'], [['b', '3', '1'], ['a', '1.0', '7'], ['a', '1.015', '7']]);
+    expect(compareResults(user, esp, tol).ok).toBe(true);
+  });
+  it('duas colunas numéricas que variam: acha o pareamento', () => {
+    // greedy: (1.009, 2.009) casaria com (1.0, 2.0) e (1.001, 2.001) ficaria sem par com (1.015, 2.015)
+    const user = R(['x', 'y'], [['1.009', '2.009'], ['1.001', '2.001']]);
+    const esp = R(['x', 'y'], [['1.0', '2.0'], ['1.015', '2.015']]);
+    expect(compareResults(user, esp, tol).ok).toBe(true);
+  });
+  it('quando não há pareamento completo, conta o mínimo de sobras', () => {
+    const v = compareResults(R(['v'], [['1.009'], ['1.001'], ['5']]), R(['v'], [['1.0'], ['1.015'], ['6']]), tol);
+    expect(v.ok).toBe(false);
+    expect(v.extras).toEqual({ total: 1, amostra: [['5']] });
+    expect(v.faltando).toBe(1);
+  });
+  it('muitas linhas, todas um pouco diferentes, continua rápido', () => {
+    const n = 3000;
+    const user = R(['x', 'y'], Array.from({ length: n }, (_, i) => [String(i + 0.004), String(2 * i + 0.004)]));
+    const esp = R(['x', 'y'], Array.from({ length: n }, (_, i) => [String(n - 1 - i), String(2 * (n - 1 - i))]));
+    const t = Date.now();
+    expect(compareResults(user, esp, tol).ok).toBe(true);
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
+});
