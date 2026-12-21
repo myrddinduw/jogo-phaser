@@ -7,6 +7,7 @@ import { generateAurora } from '../data/aurora';
 import { auroraToSql } from '../data/toSql';
 import { LOCKDOWN_SQL } from './lockdown';
 import { runSelect } from './runner';
+import { serialRunner } from './serialRunner';
 import type { Exec, RunQuery } from './types';
 
 const BUNDLES: duckdb.DuckDBBundles = {
@@ -26,34 +27,59 @@ function gunzipWasm(url: string): Promise<string> {
   return wasmBlobUrl;
 }
 
-async function create(seed: 1 | 2): Promise<RunQuery> {
+interface Instancia { run: RunQuery; cancel: () => void }
+
+async function create(seed: 1 | 2): Promise<Instancia> {
   const bundle = WASM_GZ ? BUNDLES.eh! : await duckdb.selectBundle(BUNDLES);
   const worker = new Worker(bundle.mainWorker!);
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
   const mainModule = WASM_GZ ? await gunzipWasm(bundle.mainModule) : bundle.mainModule;
   await db.instantiate(mainModule, null);
   const conn = await db.connect();
+  // Carga inicial (várias instruções): query comum.
+  await conn.query(auroraToSql(generateAurora(seed)));
+  await conn.query(LOCKDOWN_SQL);
+  // Consultas de quem joga: send() roda em partes no worker, o que permite cancelSent() no meio.
   const exec: Exec = async (sql) => {
-    const t = await conn.query(sql);
-    const columns = t.schema.fields.map((f) => f.name);
+    const reader = await conn.send(sql);
+    if (!reader) throw new Error('O banco foi desligado.');
     const rows: unknown[][] = [];
-    for (let r = 0; r < t.numRows; r++) rows.push(columns.map((_, c) => t.getChildAt(c)?.get(r) ?? null));
-    return { columns, rows };
+    let columns: string[] | null = null;
+    for await (const batch of reader) {
+      columns ??= batch.schema.fields.map((f) => f.name);
+      for (let r = 0; r < batch.numRows; r++) rows.push(columns.map((_, c) => batch.getChildAt(c)?.get(r) ?? null));
+    }
+    return { columns: columns ?? reader.schema.fields.map((f) => f.name), rows };
   };
-  await exec(auroraToSql(generateAurora(seed)));
-  await exec(LOCKDOWN_SQL);
-  // Uma consulta por vez: o runner usa uma tabela temporária compartilhada.
-  let queue: Promise<unknown> = Promise.resolve();
-  return (sql) => {
-    const job = queue.then(() => runSelect(exec, sql));
-    queue = job.catch(() => undefined);
-    return job;
-  };
+  const fila = serialRunner({
+    run: (sql) => runSelect(exec, sql),
+    cancel: () => conn.cancelSent(),
+    // O banco não parou nem cancelado: descarta esta instância; a próxima consulta cria outra.
+    onStuck: () => { cache.delete(seed); void worker.terminate(); },
+  });
+  return fila;
 }
 
-const cache = new Map<1 | 2, Promise<RunQuery>>();
-/** Banco Aurora no navegador. Semente 1 = base de treino; 2 = base de conferência anti-decoreba. */
-export function getBrowserRunner(seed: 1 | 2): Promise<RunQuery> {
-  if (!cache.has(seed)) cache.set(seed, create(seed));
+const cache = new Map<1 | 2, Promise<Instancia>>();
+const instancia = (seed: 1 | 2): Promise<Instancia> => {
+  if (!cache.has(seed)) {
+    const p = create(seed);
+    p.catch(() => cache.delete(seed));
+    cache.set(seed, p);
+  }
   return cache.get(seed)!;
+};
+
+/**
+ * Banco Aurora no navegador. Semente 1 = base de treino; 2 = base de conferência anti-decoreba.
+ * Cada consulta tem tempo máximo de 10 s (TEMPO_MAXIMO_MS); uma por vez em cada base.
+ */
+export async function getBrowserRunner(seed: 1 | 2): Promise<RunQuery> {
+  const i = await instancia(seed);
+  return i.run;
+}
+
+/** Botão Cancelar: interrompe a consulta em andamento nas bases já abertas. */
+export function cancelBrowserQueries(): void {
+  for (const p of cache.values()) void p.then((i) => i.cancel(), () => undefined);
 }

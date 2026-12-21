@@ -93,6 +93,30 @@ input[type=email] { font: inherit; padding: 8px; border-radius: 8px; border: 1px
 .week-col { display: flex; align-items: flex-end; width: 22px; height: 70px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
 .week-col > span { display: block; width: 100%; background: var(--accent); }
 .week-n { font-size: 0.85em; }
+/* Tela de caso: diagnóstico, portabilidade, conceito, confiança, cronômetro, reflexão */
+button.primary .muted { color: inherit; opacity: 0.7; }
+th.suspect, td.suspect { background: #3a2420; }
+.portability { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--line); color: var(--muted); font-size: 0.88em; }
+.portability p { margin: 2px 0; }
+.sample { margin: 0 0 14px; }
+.sample .table-wrap { max-height: 220px; }
+.option.selected { border-color: var(--accent); background: #2b2a1d; }
+.confidence { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; padding: 6px 10px; }
+.confidence legend { padding: 0 4px; color: var(--muted); }
+.chip.on { background: var(--accent); color: #14161f; border-color: var(--accent); font-weight: 600; }
+.calib { font-weight: 600; }
+.timer { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.2em; margin: 0 0 8px; }
+.timer.low { color: var(--bad); }
+.concept { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 10px 0; }
+.concept h3 { margin-top: 0; }
+.concept mark { background: #2b2a1d; color: var(--accent); padding: 0 2px; }
+.concept .trap { border-left: 3px solid var(--bad); padding-left: 10px; }
+.ok { color: var(--ok); }
+.reflection { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0; }
+.reflection label { flex-basis: 100%; }
+.reflection input { flex: 1 1 220px; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); min-height: 44px; }
+.fix .del { color: var(--bad); }
+.fix .add { color: var(--ok); }
 
 @media (max-width: 860px) {
   .case-grid { grid-template-columns: 1fr; }
