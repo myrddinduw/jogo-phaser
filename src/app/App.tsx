@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ProgressProvider, useProgress } from '../progress/useProgress';
 import { localDay, reviewQueue } from '../progress/model';
 import { allCases } from '../content/index';
@@ -9,6 +9,10 @@ import { ProfileScreen } from '../ui/ProfileScreen';
 import { ReviewScreen } from '../ui/ReviewScreen';
 import { parseRoute, type Route } from './router';
 import { useLightMode } from './useMobile';
+
+// Sala de Testes (Trilha de Seleção): carregada sob demanda.
+const TestesScreen = lazy(() => import('../ui/selecao/testes/TestesScreen'));
+const SimuladoScreen = lazy(() => import('../ui/selecao/testes/SimuladoScreen'));
 
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
@@ -39,6 +43,11 @@ function Shell() {
         {route.name === 'revisao' && <ReviewScreen light={light} />}
         {route.name === 'nivelamento' && <PlacementScreen />}
         {route.name === 'perfil' && <ProfileScreen />}
+        <Suspense fallback={<p className="muted">Carregando…</p>}>
+          {route.name === 'selecao-testes' && <TestesScreen />}
+          {route.name === 'selecao-treino' && <TestesScreen key={route.categoria} categoria={route.categoria} />}
+          {route.name === 'selecao-simulado' && <SimuladoScreen key={route.tipo} tipo={route.tipo} />}
+        </Suspense>
       </main>
     </div>
   );
