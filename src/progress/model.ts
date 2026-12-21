@@ -155,12 +155,29 @@ export function dueReviews(p: Progress, today: string, cases?: Pick<Case, 'id' |
   return out;
 }
 
-/** Revisões de hoje. No celular, casos que exigem o editor ficam esperando o computador (sem contar como erro). */
+/**
+ * Que tela abre um item da fila de revisão: `apt:<categoria>` (Sala de Testes: questão nova da categoria),
+ * `tec:<cartão>` (Sala de Entrevista: cartão técnico) ou, sem prefixo, um caso.
+ */
+export type TipoItemRevisao = 'apt' | 'tec' | 'caso';
+export function tipoDoItemDeRevisao(id: string): TipoItemRevisao {
+  if (id.startsWith('apt:')) return 'apt';
+  if (id.startsWith('tec:')) return 'tec';
+  return 'caso';
+}
+
+/**
+ * Revisões de hoje. No celular, casos que exigem o editor ficam esperando o computador (sem contar como erro);
+ * as revisões `apt:` e `tec:` não usam editor e ficam na fila.
+ */
 export function reviewQueue(p: Progress, today: string, light: boolean, cases: Case[]): { fila: string[]; paraComputador: number } {
   const due = dueReviews(p, today, cases);
   if (!light) return { fila: due, paraComputador: 0 };
   const byId = new Map(cases.map((c) => [c.id, c]));
-  const fila = due.filter((id) => { const c = byId.get(id); return !!c && isMobileFriendly(c); });
+  const fila = due.filter((id) => {
+    if (tipoDoItemDeRevisao(id) !== 'caso') return true;
+    const c = byId.get(id); return !!c && isMobileFriendly(c);
+  });
   return { fila, paraComputador: due.length - fila.length };
 }
 

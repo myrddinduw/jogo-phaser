@@ -107,3 +107,15 @@ describe('rotas da Sala de Testes', () => {
     expect([...CATEGORIAS_ROTA]).toEqual(CATEGORIAS);
   });
 });
+
+describe('rota do Centro de Seleção', () => {
+  it('lê #/selecao e volta ao mesmo hash', () => {
+    expect(parseRoute('#/selecao')).toEqual({ name: 'selecao' });
+    expect(parseRoute('#/selecao/')).toEqual({ name: 'selecao' });
+    expect(routeToHash({ name: 'selecao' })).toBe('#/selecao');
+    expect(routeToHash(parseRoute('#/selecao'))).toBe('#/selecao');
+  });
+  it('subrota desconhecida do Centro vai para o início', () => {
+    expect(parseRoute('#/selecao/xyz')).toEqual({ name: 'inicio' });
+  });
+});

@@ -1,11 +1,26 @@
 import { isMobileFriendly, type Case } from '../content/schema';
-import { addDays, isAnswerEvent, isDistrictUnlocked, localDay, reviewQueue, type Progress, type ProgressEvent } from './model';
+import type { CategoriaAptidao } from '../aptidao/types';
+import { categoriaDeAptId, itemDaTrilha } from '../aptidao/simulado';
+import {
+  addDays, isAnswerEvent, isDistrictUnlocked, localDay, reviewQueue, tipoDoItemDeRevisao, type Progress, type ProgressEvent,
+} from './model';
 
 export const MAX_REVISOES_SESSAO = 3;
 
-export type SessionKind = 'revisao' | 'novo' | 'enigma';
-/** correct: null enquanto não foi feito; depois, se acertou de primeira (revisão: se acertou a revisão). */
-export interface SessionItem { kind: SessionKind; caseId: string; done: boolean; correct: boolean | null }
+/** Questões da categoria, no mesmo dia, para o treino da Trilha contar como feito (uns 5 a 10 minutos). */
+export const QUESTOES_TREINO_TRILHA = 5;
+
+export type SessionKind = 'revisao' | 'novo' | 'enigma' | 'trilha';
+/** O item da Trilha de Seleção: revisão `apt:`/`tec:` (na fila de revisão) ou treino de uma categoria. */
+export type TrilhaSessao =
+  | { tipo: 'apt'; categoria: CategoriaAptidao; href: string }
+  | { tipo: 'tec'; href: string }
+  | { tipo: 'treino'; categoria: CategoriaAptidao; href: string };
+/**
+ * correct: null enquanto não foi feito; depois, se acertou de primeira (revisão: se acertou a revisão; treino da
+ * Trilha: se acertou a maioria das questões da categoria hoje). No treino, caseId é `treino:<categoria>`.
+ */
+export interface SessionItem { kind: SessionKind; caseId: string; done: boolean; correct: boolean | null; trilha?: TrilhaSessao }
 export interface TodaySession { itens: SessionItem[]; faltam: number; paraComputador: number; concluida: boolean }
 
 const dayOf = (isoTs: string | undefined): string | undefined => (isoTs ? localDay(new Date(isoTs)) : undefined);
@@ -43,10 +58,12 @@ function newCaseResult(p: Progress, today: string, caseId: string): Pick<Session
  * marcado como feito. No modo leve, o caso novo só vem dos que cabem no celular, e as revisões que pedem o
  * editor ficam "para o computador" (paraComputador), sem contar como atraso.
  */
-export function todaySession(p: Progress, today: string, light: boolean, cases: Case[]): TodaySession {
+export function todaySession(p: Progress, today: string, light: boolean, cases: Case[], opcoes: { trilha?: boolean } = {}): TodaySession {
   const { fila, paraComputador } = reviewQueue(p, today, light, cases);
-  const feitas = reviewsDoneToday(p, today);
-  const revisoes = [...feitas, ...fila.filter((id) => !feitas.includes(id))].slice(0, MAX_REVISOES_SESSAO);
+  // Revisões apt:/tec: não são de caso: entram (uma por dia) pelo item da Trilha.
+  const deCaso = (id: string) => tipoDoItemDeRevisao(id) === 'caso';
+  const feitas = reviewsDoneToday(p, today).filter(deCaso);
+  const revisoes = [...feitas, ...fila.filter((id) => deCaso(id) && !feitas.includes(id))].slice(0, MAX_REVISOES_SESSAO);
   const itens: SessionItem[] = revisoes.map((caseId) => ({ kind: 'revisao', caseId, ...reviewResult(p, today, caseId) }));
 
   const unlocked = new Map<number, boolean>();
@@ -60,9 +77,44 @@ export function todaySession(p: Progress, today: string, light: boolean, cases: 
   };
   escolhe('novo');
   escolhe('enigma');
+  if (opcoes.trilha) itens.push(itemTrilhaDoDia(p, today));
 
   const faltam = itens.filter((i) => !i.done).length;
   return { itens, faltam, paraComputador, concluida: faltam === 0 };
+}
+
+const trilhaDaRevisao = (id: string): TrilhaSessao => {
+  const c = categoriaDeAptId(id);
+  return c ? { tipo: 'apt', categoria: c, href: '#/revisao' } : { tipo: 'tec', href: '#/revisao' };
+};
+const ehDaTrilha = (id: string) => tipoDoItemDeRevisao(id) === 'apt' ? categoriaDeAptId(id) !== null : tipoDoItemDeRevisao(id) === 'tec';
+
+/**
+ * O item da Trilha de Seleção na Sessão de hoje (opção `trilha` de todaySession), estável ao longo do dia:
+ * 1. uma revisão `apt:`/`tec:` já feita hoje continua, marcada como feita;
+ * 2. senão, a revisão `apt:`/`tec:` vencida mais antiga;
+ * 3. senão, um treino: o do ponto fraco (ou da categoria menos treinada) calculado com as respostas até ontem,
+ *    para o item não mudar enquanto quem joga treina. Feito com QUESTOES_TREINO_TRILHA respostas da categoria hoje.
+ */
+export function itemTrilhaDoDia(p: Progress, today: string): SessionItem {
+  const feita = Object.values(p.reviews)
+    .filter((r) => ehDaTrilha(r.caseId) && r.ultimaVariante !== undefined && dayOf(r.updatedAt) === today)
+    .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))[0];
+  if (feita) return { kind: 'trilha', caseId: feita.caseId, done: true, correct: !!feita.done || feita.step > 0, trilha: trilhaDaRevisao(feita.caseId) };
+  const vencida = Object.values(p.reviews)
+    .filter((r) => ehDaTrilha(r.caseId) && !r.done && r.due <= today)
+    .sort((a, b) => a.due.localeCompare(b.due) || a.caseId.localeCompare(b.caseId))[0];
+  if (vencida) return { kind: 'trilha', caseId: vencida.caseId, done: false, correct: null, trilha: trilhaDaRevisao(vencida.caseId) };
+  const ateOntem = { ...p, reviews: {}, events: p.events.filter((e) => (dayOf(e.at) ?? '') < today) };
+  const t = itemDaTrilha(ateOntem, addDays(today, -1));
+  const categoria = t.categoria;
+  const deHoje = eventsOfDay(p, today).filter((e) => e.modo === 'aptidao' && e.tipo === categoria);
+  const acertos = deHoje.filter((e) => e.correto).length;
+  const done = deHoje.length >= QUESTOES_TREINO_TRILHA;
+  return {
+    kind: 'trilha', caseId: `treino:${categoria}`, done, correct: done ? acertos * 2 > deHoje.length : null,
+    trilha: { tipo: 'treino', categoria, href: `#/selecao/treino/${categoria}` },
+  };
 }
 
 export interface SessionSummary { acertos: number; total: number; conceitoMaisErrado: string | null; proximaRevisao: string | null }

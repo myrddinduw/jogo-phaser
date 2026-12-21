@@ -42,3 +42,12 @@ export const DISTRICTS: District[] = [
   { numero: 13, nome: 'Conselho', tema: 'Portfólio, Git, produção e regulação',
     area: 'Regulação e compliance', chefe: 'Projeto de portfólio publicado no GitHub', x: 540, y: 120 },
 ];
+
+/** Prédio especial do mapa, sem número de distrito: sempre aberto. */
+export interface Predio { id: string; nome: string; tema: string; href: string; x: number; y: number }
+
+/** Centro de Seleção (Trilha de Seleção): leva às três salas de preparação para processos seletivos. */
+export const CENTRO_SELECAO: Predio = {
+  id: 'selecao', nome: 'Centro de Seleção', tema: 'Testes de raciocínio, estudos de caso e entrevista',
+  href: '#/selecao', x: 830, y: 150,
+};
