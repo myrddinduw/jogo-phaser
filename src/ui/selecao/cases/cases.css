@@ -1,0 +1,61 @@
+/* Sala de Cases (Projeto 2) */
+.sala-cases { max-width: 900px; }
+.cases-lista { list-style: none; padding: 0; margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.cases-lista a { display: grid; grid-template-columns: 9.5em 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; min-height: 56px;
+  color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); }
+.cases-lista li:last-child a { border-bottom: 0; }
+.cases-lista a:hover { background: var(--panel2); }
+.cases-setor { justify-self: start; }
+.cases-titulo { display: flex; flex-direction: column; min-width: 0; }
+.cases-etapas { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cases-etapas .muted { margin-left: 6px; min-width: 5.5em; }
+.ponto { width: 12px; height: 12px; border-radius: 99px; border: 2px solid var(--line); display: inline-block; }
+.ponto.feito { background: var(--ok); border-color: var(--ok); }
+
+.selecao-case .empresa { margin-top: 0; }
+.passos { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 2px; }
+.passos .passo { display: block; padding: 6px 10px; border-radius: 8px; margin: 0; min-height: 0; text-align: left; width: 100%; color: var(--muted); }
+.passos button.passo { border: 0; color: var(--ok); min-height: 36px; }
+.passos li.feita .passo { color: var(--ok); }
+.passos li.atual .passo { background: var(--panel2); color: var(--text); font-weight: 600; border-left: 3px solid var(--accent); }
+.passos li.pc .passo { color: var(--muted); }
+.etapa-titulo { margin-top: 0; color: var(--muted); font-size: 0.95rem; font-weight: 600; }
+.selecao-case .option { font-family: inherit; }
+.option.right { border-color: var(--ok); color: var(--ok); font-weight: 600; opacity: 1; }
+.option.ok-too { border-color: var(--ok); border-style: dashed; opacity: 1; }
+.option .check { font-size: 1.1em; margin-right: 4px; }
+.escolha.compacta .options { flex-direction: row; flex-wrap: wrap; }
+.porque { margin: 8px 0; }
+.porque summary, .dados-painel summary { cursor: pointer; color: var(--accent); }
+.porque li { margin: 4px 0; }
+.graficos { padding-left: 22px; }
+.graficos li { margin-bottom: 14px; }
+.graficos li p { margin: 4px 0; }
+.estimativa label { display: block; margin-bottom: 4px; }
+.estimativa .linha { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.selecao-case input#estimativa, .selecao-case textarea { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); min-height: 44px; }
+.selecao-case input#estimativa { width: 10em; font-size: 1.1em; }
+.selecao-case textarea { width: 100%; resize: vertical; display: block; margin-top: 4px; }
+.contador { margin: 4px 0 8px; }
+.criterios { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; padding: 6px 12px; }
+.criterios legend { color: var(--muted); padding: 0 4px; }
+.criterio { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.criterio input { width: 20px; height: 20px; accent-color: var(--accent); }
+.exemplo { margin: 6px 0; padding: 8px 12px; border-left: 3px solid var(--ok); background: var(--panel); white-space: pre-line; }
+.raciocinio p { margin: 6px 0; }
+.verdict.computador { border: 1px dashed var(--accent); }
+.verdict h4 { margin: 10px 0 4px; }
+.proxima { margin-top: 12px; }
+.dados-painel { margin: 8px 0 12px; }
+
+@media (max-width: 700px) {
+  .cases-lista a { grid-template-columns: 1fr; gap: 4px; }
+  .passos { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .passos li { flex: 0 0 auto; }
+  .passos .passo { width: auto; padding: 4px 8px; font-size: 0.88em; }
+  .passos button.passo { min-height: 32px; }
+}
+.selecao-case .verdict > :first-child, .selecao-case .verdict > :first-child > :first-child { margin-top: 0; }
+.selecao-case .verdict > :last-child, .selecao-case .verdict > :last-child > :last-child { margin-bottom: 0; }
+.selecao-case .verdict ul { margin: 6px 0; }

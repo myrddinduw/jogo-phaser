@@ -4,7 +4,9 @@ export type Route =
   | { name: 'revisao' }
   | { name: 'nivelamento' }
   | { name: 'perfil' }
-  | { name: 'selecao-entrevista' };
+  | { name: 'selecao-entrevista' }
+  | { name: 'selecao-cases' }
+  | { name: 'selecao-case'; id: string };
 
 const SIMPLE = ['revisao', 'nivelamento', 'perfil'] as const;
 
@@ -18,6 +20,8 @@ export function parseRoute(hash: string): Route {
   const parts = h.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   if (parts[0] === 'caso' && parts[1]) return { name: 'caso', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'selecao' && parts[1] === 'entrevista' && parts.length === 2) return { name: 'selecao-entrevista' };
+  if (parts[0] === 'selecao' && parts[1] === 'cases' && parts.length === 2) return { name: 'selecao-cases' };
+  if (parts[0] === 'selecao' && parts[1] === 'case' && parts[2]) return { name: 'selecao-case', id: decodeURIComponent(parts[2]) };
   const simple = SIMPLE.find((s) => s === parts[0]);
   if (simple && parts.length === 1) return { name: simple };
   return { name: 'inicio' };
@@ -27,6 +31,8 @@ export function routeToHash(r: Route): string {
   if (r.name === 'caso') return `#/caso/${encodeURIComponent(r.id)}`;
   if (r.name === 'inicio') return '#/';
   if (r.name === 'selecao-entrevista') return '#/selecao/entrevista';
+  if (r.name === 'selecao-cases') return '#/selecao/cases';
+  if (r.name === 'selecao-case') return `#/selecao/case/${encodeURIComponent(r.id)}`;
   return `#/${r.name}`;
 }
 

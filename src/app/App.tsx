@@ -11,6 +11,8 @@ import { parseRoute, type Route } from './router';
 import { useLightMode } from './useMobile';
 
 const EntrevistaScreen = lazy(() => import('../ui/selecao/entrevista/EntrevistaScreen'));
+const CasesScreen = lazy(() => import('../ui/selecao/cases/CasesScreen'));
+const SelecaoCaseScreen = lazy(() => import('../ui/selecao/cases/SelecaoCaseScreen'));
 
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
@@ -44,6 +46,10 @@ function Shell() {
         {route.name === 'selecao-entrevista' && (
           <Suspense fallback={<p className="muted">Carregando a Sala de Entrevista…</p>}><EntrevistaScreen /></Suspense>
         )}
+        <Suspense fallback={<p className="muted">Carregando…</p>}>
+          {route.name === 'selecao-cases' && <CasesScreen light={light} />}
+          {route.name === 'selecao-case' && <SelecaoCaseScreen key={route.id} id={route.id} light={light} />}
+        </Suspense>
       </main>
     </div>
   );

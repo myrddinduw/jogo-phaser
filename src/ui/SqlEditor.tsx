@@ -4,12 +4,16 @@ import { keymap } from '@codemirror/view';
 import { Prec } from '@codemirror/state';
 import { sql, PostgreSQL } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { auroraSchema } from '../data/schema';
+import { auroraSchema, type TableSchema } from '../data/schema';
 
-interface Props { initial: string; onChange: (v: string) => void; onRun: () => void; onSubmit?: () => void }
+interface Props {
+  initial: string; onChange: (v: string) => void; onRun: () => void; onSubmit?: () => void;
+  /** Tabelas do autocompletar (padrão: as do Banco Aurora). */
+  tabelas?: TableSchema[];
+}
 
 /** Editor SQL. Ctrl/Cmd+Enter executa; Ctrl/Cmd+Shift+Enter entrega. */
-export function SqlEditor({ initial, onChange, onRun, onSubmit }: Props) {
+export function SqlEditor({ initial, onChange, onRun, onSubmit, tabelas }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const runRef = useRef(onRun);
   const submitRef = useRef(onSubmit);
@@ -19,7 +23,7 @@ export function SqlEditor({ initial, onChange, onRun, onSubmit }: Props) {
   changeRef.current = onChange;
 
   useEffect(() => {
-    const schema = Object.fromEntries(auroraSchema().map((t) => [t.name, t.columns.map((c) => c.name)]));
+    const schema = Object.fromEntries((tabelas ?? auroraSchema()).map((t) => [t.name, t.columns.map((c) => c.name)]));
     const view = new EditorView({
       doc: initial,
       parent: host.current!,
