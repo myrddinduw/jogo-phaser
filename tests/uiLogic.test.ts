@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import type { Case } from '../src/content/schema';
+import {
+  applyVariant, calibrationMessage, conceptToShow, correctedLines, formatClock, piecesFeedback, piecesInPlace,
+  remainingSeconds, resultSummary, reviewPlan, shuffleOrder,
+} from '../src/ui/logic';
+
+const base = (over: Partial<Case>): Case => ({
+  id: 'x', distrito: 1, ordem: 1, titulo: 't', tipo: 'investigacao', conceitos: ['where-filtros'], chefe: false,
+  historia: '', pergunta: 'P?', pistas: [], dicas: ['a', 'b', 'c'], explicacao: '', permiteVazio: false,
+  correcao: { ordem: false, tolerancia: 0.001, nomesColunas: false, antiDecoreba: false },
+  area: 'atendimento', dificuldade: 1, minutos: 8, pedirConfianca: false, porQue: {}, variantes: [], permiteDuckdb: false,
+  ...over,
+});
+
+describe('shuffleOrder', () => {
+  it('é uma permutação, determinística pela semente', () => {
+    const a = shuffleOrder(8, 'd1-13');
+    expect([...a].sort((x, y) => x - y)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(shuffleOrder(8, 'd1-13')).toEqual(a);
+  });
+  it('não começa com a resposta já montada', () => {
+    for (const seed of ['a', 'b', 'c', 'd1-13', 'zzz', 'q1', 'q2', 'q3']) {
+      const o = shuffleOrder(5, seed, [0, 1, 2, 3, 4]);
+      expect(o).not.toEqual([0, 1, 2, 3, 4]);
+      const o2 = shuffleOrder(3, seed, [0, 1]);
+      expect(o2.slice(0, 2)).not.toEqual([0, 1]);
+    }
+  });
+  it('funciona com 0 e 1 peça', () => {
+    expect(shuffleOrder(0, 's')).toEqual([]);
+    expect(shuffleOrder(1, 's', [0])).toEqual([0]);
+  });
+});
+
+describe('piecesInPlace / piecesFeedback', () => {
+  const pecas = ['SELECT id', 'FROM contas', 'WHERE x', 'LIMIT 3', 'WHERE x'];
+  it('conta as posições com a peça certa (pelo texto, então peças repetidas valem igual)', () => {
+    expect(piecesInPlace([0, 1, 2, 3], [0, 1, 2, 3], pecas)).toBe(4);
+    expect(piecesInPlace([0, 1, 4, 3], [0, 1, 2, 3], pecas)).toBe(4);
+    expect(piecesInPlace([1, 0, 2], [0, 1, 2, 3], pecas)).toBe(1);
+    expect(piecesInPlace([], [0, 1], pecas)).toBe(0);
+  });
+  it('diz só quantas estão no lugar certo, sem revelar o total', () => {
+    expect(piecesFeedback(0)).toBe('Nenhuma peça está no lugar certo.');
+    expect(piecesFeedback(1)).toBe('1 peça está no lugar certo.');
+    expect(piecesFeedback(3)).toBe('3 peças estão no lugar certo.');
+  });
+});
+
+describe('variantes na revisão', () => {
+  const escolha = base({
+    tipo: 'prever-saida', pergunta: 'Original?', consulta: 'SELECT 1', opcoes: ['a', 'b'], resposta: 0, porQue: { 1: 'porque b' },
+    variantes: [{ pergunta: 'Variante 1?', consulta: 'SELECT 2', opcoes: ['c', 'd', 'e'], resposta: 2, porQue: { 0: 'porque c' } }],
+  });
+  it('applyVariant troca pergunta, consulta, opções, resposta e por_que; 0 é o original', () => {
+    expect(applyVariant(escolha, 0)).toBe(escolha);
+    const v = applyVariant(escolha, 1);
+    expect(v.pergunta).toBe('Variante 1?');
+    expect(v.consulta).toBe('SELECT 2');
+    expect(v.opcoes).toEqual(['c', 'd', 'e']);
+    expect(v.resposta).toBe(2);
+    expect(v.porQue).toEqual({ 0: 'porque c' });
+    expect(v.id).toBe(escolha.id);
+  });
+  it('applyVariant com índice inexistente devolve o original', () => {
+    expect(applyVariant(escolha, 5)).toBe(escolha);
+  });
+  it('reviewPlan usa pickReviewVariant: escolha alterna variantes', () => {
+    expect(reviewPlan(escolha, { step: 1, ultimaVariante: 0 }, false).variante).toBe(1);
+    expect(reviewPlan(escolha, { step: 2, ultimaVariante: 1 }, true).variante).toBe(0);
+  });
+  it('investigação revisa na base B com anti-decoreba no computador', () => {
+    expect(reviewPlan(base({}), { step: 0 }, false)).toEqual({ variante: 0, semente: 2, antiDecoreba: true });
+  });
+  it('no modo leve, só o que funciona sem DuckDB: nunca a base B', () => {
+    expect(reviewPlan(base({}), { step: 0 }, true)).toEqual({ variante: 0, semente: 1, antiDecoreba: false });
+    expect(reviewPlan(base({ tipo: 'achar-erro' }), { step: 0 }, true)).toEqual({ variante: 0, semente: 1, antiDecoreba: false });
+  });
+  it('sem item de revisão, começa do passo 0', () => {
+    expect(reviewPlan(escolha, undefined, false).variante).toBe(0);
+  });
+});
+
+describe('conceptToShow (PRIMM: cartão antes do primeiro caso do conceito)', () => {
+  const c1 = base({ id: 'c1', conceitos: ['select-colunas'] });
+  const c2 = base({ id: 'c2', conceitos: ['select-colunas', 'where-filtros'] });
+  const cases = [c1, c2];
+  const cards = ['select-colunas', 'where-filtros'];
+  it('mostra o primeiro conceito com cartão ainda não visto e nunca jogado', () => {
+    expect(conceptToShow(c1, cards, new Set(), cases, {})).toBe('select-colunas');
+  });
+  it('não mostra de novo um cartão já visto', () => {
+    expect(conceptToShow(c1, cards, new Set(['select-colunas']), cases, {})).toBeNull();
+    expect(conceptToShow(c2, cards, new Set(['select-colunas']), cases, {})).toBe('where-filtros');
+  });
+  it('não mostra se você já jogou algum caso com esse conceito (ex.: em outro aparelho)', () => {
+    expect(conceptToShow(c2, cards, new Set(), cases, { c1: {} })).toBe('where-filtros');
+    expect(conceptToShow(c2, cards, new Set(), cases, { c2: {} })).toBeNull();
+  });
+  it('ignora conceitos sem cartão', () => {
+    expect(conceptToShow(base({ conceitos: ['outro'] }), cards, new Set(), cases, {})).toBeNull();
+  });
+});
+
+describe('calibrationMessage', () => {
+  it('certeza e erro: rever o ponto', () => {
+    expect(calibrationMessage(2, false)).toBe("Você disse 'Tenho certeza' e errou: vale rever este ponto.");
+  });
+  it('chute e acerto: ler a explicação', () => {
+    expect(calibrationMessage(0, true)).toMatch(/^Você disse 'Chute' e acertou/);
+  });
+  it('sem confiança informada, nada', () => {
+    expect(calibrationMessage(undefined, false)).toBeNull();
+  });
+});
+
+describe('resultSummary', () => {
+  it('total com separador de milhar e quantas aparecem', () => {
+    expect(resultSummary(1, 1)).toBe('1 linha');
+    expect(resultSummary(0, 0)).toBe('0 linhas');
+    expect(resultSummary(42, 42)).toBe('42 linhas');
+    expect(resultSummary(500, 6123)).toBe('mostrando 500 de 6.123 linhas');
+    expect(resultSummary(500, 1234567)).toBe('mostrando 500 de 1.234.567 linhas');
+  });
+});
+
+describe('correctedLines (achar-erro)', () => {
+  it('mesma quantidade de linhas: a linha correspondente da oficial', () => {
+    const errada = 'SELECT a\nFROM t\nWHERE x OR y\n  AND z';
+    const oficial = 'SELECT a\nFROM t\nWHERE (x OR y)\n  AND z';
+    expect(correctedLines(errada, oficial, 3)).toEqual({ antes: 'WHERE x OR y', depois: ['WHERE (x OR y)'] });
+  });
+  it('quantidades diferentes: as linhas da oficial que não existem na errada', () => {
+    const errada = 'SELECT a\nFROM t\nWHERE x = NULL';
+    const oficial = 'SELECT a\nFROM t\nWHERE x IS NULL\nORDER BY a';
+    expect(correctedLines(errada, oficial, 3)).toEqual({ antes: 'WHERE x = NULL', depois: ['WHERE x IS NULL', 'ORDER BY a'] });
+  });
+});
+
+describe('cronômetro', () => {
+  it('segundos restantes nunca negativos', () => {
+    expect(remainingSeconds(0, 0, 60)).toBe(60);
+    expect(remainingSeconds(0, 1500, 60)).toBe(59);
+    expect(remainingSeconds(0, 61_000, 60)).toBe(0);
+  });
+  it('formata m:ss', () => {
+    expect(formatClock(65)).toBe('1:05');
+    expect(formatClock(9)).toBe('0:09');
+  });
+});
