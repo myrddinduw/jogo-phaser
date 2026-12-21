@@ -4,7 +4,7 @@ import { recordEvent } from '../../../progress/model';
 import { useProgress } from '../../../progress/useProgress';
 import { selecaoCaseById, type EtapaCase, type SelecaoCase, type Setor } from '../../../selecao/cases';
 import {
-  apagarEstado, avancar, carregarEstado, caseIdEtapa, concluirEtapa, etapaInicial, NOMES_ETAPA, NOMES_SETOR, novoEstado,
+  apagarEstado, avancar, caseIdEtapa, concluirEtapa, estadoAoAbrir, juntarEventos, NOMES_ETAPA, NOMES_SETOR, recomecado,
   pedeComputador, responder, salvarEstado, sessao, situacao, type EstadoCase, type RespostaEtapa,
 } from '../../../selecao/casesUi';
 import {
@@ -27,18 +27,16 @@ export default function SelecaoCaseScreen({ id, light }: Props) {
 /** Setor cujas tabelas o case carrega (base 'aurora': só o Aurora). */
 const baseSetor = (c: SelecaoCase): Setor | undefined => (c.base === 'aurora' ? undefined : c.base);
 
-function estadoInicial(c: SelecaoCase, light: boolean): EstadoCase {
-  const e = carregarEstado(sessao(), c) ?? novoEstado(c, new Date());
-  return { ...e, atual: etapaInicial(c, e, light) };
-}
-
 function CaseView({ c, light }: { c: SelecaoCase; light: boolean }) {
-  const { update } = useProgress();
-  const [estado, setEstado] = useState<EstadoCase>(() => estadoInicial(c, light));
+  const { progress, update } = useProgress();
+  // Sem estado salvo nesta aba, as etapas feitas vêm dos eventos (de qualquer aparelho).
+  const [estado, setEstado] = useState<EstadoCase>(() => estadoAoAbrir(c, sessao(), progress.events, light, new Date()));
   const inicioEtapa = useRef(Date.now());
   const topo = useRef<HTMLDivElement>(null);
 
   useEffect(() => { salvarEstado(sessao(), estado); }, [estado]);
+  // Etapas que chegam pela sincronização (feitas em outro aparelho) entram no estado.
+  useEffect(() => { setEstado((e) => juntarEventos(c, e, progress.events)); }, [c, progress.events]);
   useEffect(() => { inicioEtapa.current = Date.now(); }, [estado.atual]);
 
   // Resultado final do case: um evento, uma vez, quando todas as etapas estão feitas.
@@ -76,7 +74,7 @@ function CaseView({ c, light }: { c: SelecaoCase; light: boolean }) {
     topo.current?.scrollIntoView({ block: 'start' });
   };
   const proxima = () => irPara((e) => avancar(c, e, light));
-  const recomecar = () => { apagarEstado(sessao(), c.id); setEstado(novoEstado(c, new Date())); };
+  const recomecar = () => { apagarEstado(sessao(), c.id); setEstado(recomecado(c, new Date())); };
 
   const props = { feita, resposta, salvar, tentativa };
 

@@ -31,6 +31,8 @@ export interface EstadoCase {
   inicio: string;
   /** O evento do resultado final já foi gravado. */
   finalRegistrado: boolean;
+  /** Quem joga pediu para recomeçar: as etapas feitas antes (pelos eventos) não voltam a contar. */
+  recomecado?: boolean;
 }
 
 export type Situacao = 'andamento' | 'falta-computador' | 'resolvido';
@@ -148,6 +150,38 @@ export const caseIdEtapa = (c: SelecaoCase, i: number): string => `${c.id}#${i +
 export function etapasFeitasPorEventos(c: SelecaoCase, eventos: ProgressEvent[]): boolean[] {
   const certos = new Set(eventos.filter((e) => e.modo === 'case' && e.correto).map((e) => e.caseId));
   return c.etapas.map((_, i) => certos.has(caseIdEtapa(c, i)));
+}
+
+/** O evento do resultado final do case já existe (caseId do próprio case, certo). */
+const temEventoFinal = (c: SelecaoCase, eventos: ProgressEvent[]): boolean =>
+  eventos.some((e) => e.modo === 'case' && e.correto && e.caseId === c.id);
+
+/** Estado de quem pediu para recomeçar o case: tudo por fazer, sem puxar as etapas dos eventos. */
+export const recomecado = (c: SelecaoCase, agora: Date): EstadoCase => ({ ...novoEstado(c, agora), recomecado: true });
+
+/**
+ * Junta ao estado as etapas resolvidas segundo os eventos do progresso (que vêm de qualquer aparelho, também os que
+ * chegam depois pela sincronização). As respostas de texto ficam como estão (vazias, se a etapa foi feita em outro
+ * aparelho). Se tudo ficou feito e o evento final já existe, ele não é gravado de novo. Depois de recomeçar, não
+ * junta nada. Sem mudança, devolve o mesmo objeto.
+ */
+export function juntarEventos(c: SelecaoCase, e: EstadoCase, eventos: ProgressEvent[]): EstadoCase {
+  if (e.recomecado) return e;
+  const porEventos = etapasFeitasPorEventos(c, eventos);
+  if (porEventos.every((f, i) => !f || e.feitas[i])) return e;
+  const feitas = e.feitas.map((f, i) => f || porEventos[i]);
+  const finalRegistrado = e.finalRegistrado || (feitas.every(Boolean) && temEventoFinal(c, eventos));
+  return { ...e, feitas, finalRegistrado };
+}
+
+/**
+ * Estado ao abrir o case: o salvo nesta aba (sessionStorage) ou um novo, mais as etapas já resolvidas segundo os
+ * eventos (juntarEventos). Assim etapas feitas no celular continuam no computador. Abre na etapa salva, se ainda
+ * falta, senão na primeira que falta.
+ */
+export function estadoAoAbrir(c: SelecaoCase, store: KV | undefined, eventos: ProgressEvent[], light: boolean, agora: Date): EstadoCase {
+  const e = juntarEventos(c, carregarEstado(store, c) ?? novoEstado(c, agora), eventos);
+  return { ...e, atual: etapaInicial(c, e, light) };
 }
 
 // ---- Nomes na tela ----

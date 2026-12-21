@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { allSelecaoCases, type SelecaoCase } from '../src/selecao/cases';
 import {
   avancar, carregarEstado, caseIdEtapa, chaveEstado, concluirEtapa, etapaInicial, etapasFeitasPorEventos, lerNumero,
-  novoEstado, responder, salvarEstado, situacao, type EstadoCase,
+  estadoAoAbrir, juntarEventos, novoEstado, recomecado, responder, salvarEstado, situacao, type EstadoCase,
 } from '../src/selecao/casesUi';
 import type { ProgressEvent } from '../src/progress/model';
 
@@ -135,5 +135,61 @@ describe('progresso pelos eventos', () => {
       ev(`${c.id}#3`, true, 'caso'), ev(`outro#5`, true),
     ];
     expect(etapasFeitasPorEventos(c, eventos)).toEqual([true, false, false, true, false, false]);
+  });
+});
+
+describe('case começado em outro aparelho (estado pelos eventos)', () => {
+  const ev = (caseId: string, correto: boolean): ProgressEvent => ({
+    at: '2026-12-20T10:00:00.000Z', caseId, tipo: 'x', conceitos: [c.setor], modo: 'case', correto, dicas: 0, segundos: 5,
+  });
+  // No celular: todas as etapas menos a SQL (índice 3).
+  const doCelular = [0, 1, 2, 4, 5].map((i) => ev(caseIdEtapa(c, i), true));
+
+  it('sem estado salvo, monta as etapas feitas pelos eventos e abre a primeira que falta', () => {
+    const e = estadoAoAbrir(c, new Mem(), doCelular, false, AGORA);
+    expect(e.feitas).toEqual([true, true, true, false, true, true]);
+    expect(e.atual).toBe(3);
+    expect(e.finalRegistrado).toBe(false);
+    expect(situacao(c, e)).toBe('falta-computador');
+    // completar a última etapa que faltava resolve o case (a tela grava o evento final)
+    expect(situacao(c, concluirEtapa(e, 3))).toBe('resolvido');
+  });
+
+  it('no modo leve, só faltando a SQL, abre no fim pedindo o computador', () => {
+    const e = estadoAoAbrir(c, undefined, doCelular, true, AGORA);
+    expect(e.atual).toBe(-1);
+    expect(situacao(c, e)).toBe('falta-computador');
+  });
+
+  it('case já resolvido em outro aparelho não grava o evento final de novo', () => {
+    const tudo = [...doCelular, ev(caseIdEtapa(c, 3), true), ev(c.id, true)];
+    const e = estadoAoAbrir(c, new Mem(), tudo, false, AGORA);
+    expect(situacao(c, e)).toBe('resolvido');
+    expect(e.finalRegistrado).toBe(true);
+  });
+
+  it('estado salvo neste aparelho ganha as etapas feitas em outro; eventos errados não contam', () => {
+    const m = new Mem();
+    salvarEstado(m, responder({ ...concluirEtapa(novoEstado(c, AGORA), 0), atual: 1 }, 2, { texto: '90' }));
+    const e = estadoAoAbrir(c, m, doCelular, false, AGORA);
+    expect(e.feitas).toEqual([true, true, true, false, true, true]);
+    expect(e.respostas[2]).toEqual({ texto: '90' });
+    expect(e.atual).toBe(3);
+    const errado = estadoAoAbrir(c, new Mem(), [ev(caseIdEtapa(c, 0), false)], false, AGORA);
+    expect(errado.feitas.every((f) => !f)).toBe(true);
+    expect(errado.atual).toBe(0);
+  });
+
+  it('eventos que chegam depois (sincronização) completam as etapas; depois de recomeçar, não', () => {
+    const e = juntarEventos(c, { ...novoEstado(c, AGORA), atual: 0 }, doCelular);
+    expect(e.feitas).toEqual([true, true, true, false, true, true]);
+    expect(e.atual).toBe(0);
+    const r = recomecado(c, AGORA);
+    expect(juntarEventos(c, r, doCelular)).toBe(r);
+    const m = new Mem();
+    salvarEstado(m, r);
+    expect(estadoAoAbrir(c, m, doCelular, false, AGORA).feitas.every((f) => !f)).toBe(true);
+    // sem nada novo, devolve o mesmo objeto (o efeito da tela não entra em laço)
+    expect(juntarEventos(c, e, doCelular)).toBe(e);
   });
 });

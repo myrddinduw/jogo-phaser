@@ -30,6 +30,32 @@ async function typeSql(page, sql) {
   await page.keyboard.type(sql);
 }
 
+/** Resolve uma etapa de case que não é SQL (pedido, estrutura, estimativa, indicadores, recomendação). */
+async function etapaSemSql(page, e, tocar) {
+  const toque = (l) => (tocar ? l.tap() : l.click());
+  if (e.tipo === 'pedido' || e.tipo === 'estrutura') {
+    await toque(page.locator('.escolha .option').nth(e.resposta));
+    await toque(page.locator('.escolha button:text-is("Confirmar")'));
+    await page.waitForSelector('text=✓ Isso mesmo.');
+  } else if (e.tipo === 'estimativa') {
+    await page.fill('#estimativa', String(e.referencia).replace('.', ','));
+    await toque(page.locator('button:text-is("Conferir")'));
+    await page.waitForSelector('text=✓ Dentro da faixa.');
+  } else if (e.tipo === 'indicadores') {
+    for (const k of e.certos) await toque(page.locator('[aria-label="Indicadores"] .option').nth(k));
+    await toque(page.locator('button:text-is("Conferir")'));
+    await page.waitForSelector('text=✓ Boa escolha.');
+  } else if (e.tipo === 'recomendacao') {
+    await page.fill('#recomendacao', 'O churn do plano mais caro está em 30%. Recomendo rever o preço. O risco é perder receita.');
+    await toque(page.locator('button:has-text("Pronto, avaliar")'));
+    for (const cb of await page.locator('.criterios input[type=checkbox]').all()) await cb.check();
+    await toque(page.locator('button:has-text("Concluir autoavaliação")'));
+    await page.waitForSelector('text=Recomendação completa.');
+  } else {
+    throw new Error(`etapa ${e.tipo} não prevista no teste`);
+  }
+}
+
 /**
  * Simulado de 10 min inteiro: começa, responde as 12 (a 1ª opção de cada), confere a contagem a cada resposta,
  * opcionalmente recarrega no meio e entrega. `tocar` usa toque em vez de clique.
@@ -103,15 +129,7 @@ async function simulado10(page, { tocar = false, recarregarEm = -1, rotulo }) {
     await desk.waitForSelector(`.case-head h2:has-text("${c.titulo}")`);
     for (const [i, e] of c.etapas.entries()) {
       await desk.waitForSelector(`.etapa-titulo:has-text("Etapa ${i + 1} de ${c.etapas.length}")`);
-      if (e.tipo === 'pedido' || e.tipo === 'estrutura') {
-        await desk.locator('.escolha .option').nth(e.resposta).click();
-        await desk.click('.escolha button:text-is("Confirmar")');
-        await desk.waitForSelector('text=✓ Isso mesmo.');
-      } else if (e.tipo === 'estimativa') {
-        await desk.fill('#estimativa', String(e.referencia).replace('.', ','));
-        await desk.click('button:text-is("Conferir")');
-        await desk.waitForSelector('text=✓ Dentro da faixa.');
-      } else if (e.tipo === 'sql') {
+      if (e.tipo === 'sql') {
         // Primeiro uma resposta errada (o motor confere de verdade), depois a oficial.
         await typeSql(desk, 'SELECT 1 AS x');
         await desk.click('text=Entregar resposta');
@@ -121,18 +139,8 @@ async function simulado10(page, { tocar = false, recarregarEm = -1, rotulo }) {
         await desk.click('text=Entregar resposta');
         await desk.waitForSelector('text=✓ Consulta certa.', { timeout: 90000 });
         ok('computador: etapa SQL do case aceita a consulta certa (bases A e B)');
-      } else if (e.tipo === 'indicadores') {
-        for (const k of e.certos) await desk.locator('[aria-label="Indicadores"] .option').nth(k).click();
-        await desk.click('button:text-is("Conferir")');
-        await desk.waitForSelector('text=✓ Boa escolha.');
-      } else if (e.tipo === 'recomendacao') {
-        await desk.fill('#recomendacao', 'O churn do plano mais caro está em 30%. Recomendo rever o preço. O risco é perder receita.');
-        await desk.click('button:has-text("Pronto, avaliar")');
-        for (const cb of await desk.locator('.criterios input[type=checkbox]').all()) await cb.check();
-        await desk.click('button:has-text("Concluir autoavaliação")');
-        await desk.waitForSelector('text=Recomendação completa.');
       } else {
-        throw new Error(`etapa ${e.tipo} não prevista no teste`);
+        await etapaSemSql(desk, e, false);
       }
       await prox();
     }
@@ -207,6 +215,37 @@ async function simulado10(page, { tocar = false, recarregarEm = -1, rotulo }) {
     await phone.locator('[role=tab]:has-text("Cartões técnicos")').tap();
     await phone.waitForSelector('button:has-text("Mostrar resposta")');
     ok('celular: Sala de Cases, um case e a Sala de Entrevista abrem no modo leve');
+  });
+
+  await etapa('celular → computador: case', async () => {
+    // Etapas feitas no celular; o mesmo progresso (localStorage) num computador novo, sem o estado da aba.
+    const c = parse(fs.readFileSync(CASE_FILE, 'utf8'));
+    const sqlIdx = c.etapas.findIndex((e) => e.tipo === 'sql');
+    await phone.goto(BASE + `#/selecao/case/${c.id}`);
+    for (const [i, e] of c.etapas.entries()) {
+      await phone.waitForSelector(`.etapa-titulo:has-text("Etapa ${i + 1} de ${c.etapas.length}")`);
+      if (e.tipo !== 'sql') await etapaSemSql(phone, e, true);
+      await phone.locator('button.proxima').tap();
+    }
+    await phone.waitForSelector('text=Falta só a etapa SQL');
+    const json = await phone.evaluate((k) => localStorage.getItem(k), STORAGE_KEY);
+    const pcCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    await pcCtx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, json]);
+    const pc = await pcCtx.newPage();
+    vigiar(pc, 'computador 2');
+    await pc.goto(BASE + `#/selecao/case/${c.id}`);
+    await pc.waitForSelector(`.etapa-titulo:has-text("Etapa ${sqlIdx + 1} de ${c.etapas.length}")`);
+    const feitas = await pc.locator('.passos li.feita').count();
+    check(feitas === c.etapas.length - 1, `celular → computador: o case abre na etapa SQL com as outras ${feitas} etapas feitas no celular`);
+    await typeSql(pc, c.etapas[sqlIdx].consulta_oficial.replace(/\s+/g, ' ').trim());
+    await pc.click('text=Entregar resposta');
+    await pc.waitForSelector('text=✓ Consulta certa.', { timeout: 90000 });
+    await pc.click('button.proxima');
+    await pc.waitForSelector('text=Case resolvido!');
+    const p = await progresso(pc);
+    const fim = (p?.events ?? []).filter((ev) => ev.caseId === c.id && ev.tipo === 'case' && ev.correto);
+    check(fim.length === 1, `celular → computador: SQL feita no computador fecha o case e grava o evento final (${fim.length})`);
+    await pcCtx.close();
   });
 
   check(pesados.length === 0, `celular: a Trilha no modo leve não baixa .wasm, DuckDB, Phaser nem editor (${pesados.length} arquivos pesados${pesados.length ? ': ' + pesados.join(', ') : ''})`);
