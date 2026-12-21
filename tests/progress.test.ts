@@ -102,3 +102,126 @@ describe('fila de revisão', () => {
     expect(reviewQueue(p, '2026-12-20', true, [inv, log])).toEqual({ fila: ['log'], paraComputador: 1 });
   });
 });
+
+import { calibration, exportEventsCsv, MAX_EVENTS, pickReviewVariant, recordEvent, type ProgressEvent, type ReviewItem } from '../src/progress/model';
+
+const ev = (over: Partial<ProgressEvent> = {}): ProgressEvent => ({
+  at: '2026-12-20T10:00:00.000Z', caseId: 'd1-01', tipo: 'prever-saida', conceitos: ['null-logica'], modo: 'caso',
+  correto: true, dicas: 0, segundos: 42, ...over,
+});
+
+describe('revisão com variação (pickReviewVariant)', () => {
+  const item = (step: number, ultimaVariante?: number): ReviewItem =>
+    ({ caseId: 'c', step, due: '2026-12-21', updatedAt: '2026-12-20T10:00:00.000Z', ultimaVariante });
+
+  it('investigação e dados sujos revisam na base B com anti-decoreba', () => {
+    for (const tipo of ['investigacao', 'dados-sujos'] as const) {
+      expect(pickReviewVariant(item(0), tipo, 0)).toEqual({ variante: 0, semente: 2, antiDecoreba: true });
+    }
+  });
+  it('prever-saida e logica usam step % (variantes + 1), 0 = original', () => {
+    expect(pickReviewVariant(item(0), 'prever-saida', 2).variante).toBe(0);
+    expect(pickReviewVariant(item(1), 'prever-saida', 2).variante).toBe(1);
+    expect(pickReviewVariant(item(2), 'logica', 2).variante).toBe(2);
+    expect(pickReviewVariant(item(3), 'logica', 2)).toEqual({ variante: 0, semente: 1, antiDecoreba: false });
+  });
+  it('sem variantes, sempre o original', () => {
+    expect(pickReviewVariant(item(3), 'logica', 0).variante).toBe(0);
+  });
+  it('nunca repete o mesmo item em duas revisões seguidas quando há variante (inclusive depois de errar)', () => {
+    let p = recordResult(emptyProgress(), 'c', { correct: true, hintsUsed: 1 }, d('2026-12-20'));
+    const answers = [true, false, false, true, true, false, true, true, true, true, true];
+    let anterior: number | undefined;
+    let dia = '2026-12-21';
+    for (const ok of answers) {
+      const it0 = p.reviews.c;
+      if (!it0 || it0.done) break;
+      const { variante } = pickReviewVariant(it0, 'prever-saida', 1);
+      if (anterior !== undefined) expect(variante).not.toBe(anterior);
+      anterior = variante;
+      p = recordReview(p, 'c', ok, d(dia), variante);
+      expect(p.reviews.c.ultimaVariante).toBe(variante);
+      dia = p.reviews.c.due ?? dia;
+    }
+  });
+});
+
+describe('fila intercalada', () => {
+  it('6 itens de 3 conceitos: nunca dois seguidos do mesmo conceito', () => {
+    const cs = [['a1', 'x'], ['a2', 'x'], ['b1', 'y'], ['b2', 'y'], ['c1', 'z'], ['c2', 'z']].map(([id, k]) => mk(id, 1, [k]));
+    // vencimentos em ordem: a1, a2, b1, b2, c1, c2 (todos vencidos)
+    let p = emptyProgress();
+    cs.forEach((c, i) => { p = recordResult(p, c.id, { correct: true, hintsUsed: 1 }, d(`2026-12-0${i + 1}`)); });
+    const fila = dueReviews(p, '2026-12-20', cs);
+    expect([...fila].sort()).toEqual(['a1', 'a2', 'b1', 'b2', 'c1', 'c2']);
+    const conceito = new Map(cs.map((c) => [c.id, c.conceitos[0]]));
+    for (let i = 1; i < fila.length; i++) expect(conceito.get(fila[i])).not.toBe(conceito.get(fila[i - 1]));
+    expect(fila[0]).toBe('a1'); // o mais antigo continua primeiro
+  });
+  it('quando não há outra opção, junta os do mesmo conceito no fim', () => {
+    const cs = [mk('a1', 1, ['x']), mk('a2', 1, ['x']), mk('a3', 1, ['x']), mk('b1', 1, ['y'])];
+    let p = emptyProgress();
+    cs.forEach((c, i) => { p = recordResult(p, c.id, { correct: true, hintsUsed: 1 }, d(`2026-12-0${i + 1}`)); });
+    expect(dueReviews(p, '2026-12-20', cs)).toEqual(['a1', 'b1', 'a2', 'a3']);
+  });
+  it('reviewQueue usa a fila intercalada', () => {
+    const cs = [mk('a1', 1, ['x']), mk('a2', 1, ['x']), mk('b1', 1, ['y'])];
+    let p = emptyProgress();
+    cs.forEach((c, i) => { p = recordResult(p, c.id, { correct: true, hintsUsed: 1 }, d(`2026-12-0${i + 1}`)); });
+    expect(reviewQueue(p, '2026-12-20', false, cs).fila).toEqual(['a1', 'b1', 'a2']);
+  });
+});
+
+describe('registro de eventos', () => {
+  it('progresso novo começa sem eventos; recordEvent acrescenta', () => {
+    expect(emptyProgress().events).toEqual([]);
+    const p = recordEvent(emptyProgress(), ev());
+    expect(p.events).toEqual([ev()]);
+  });
+  it(`guarda no máximo ${5000} eventos e descarta os mais antigos`, () => {
+    expect(MAX_EVENTS).toBe(5000);
+    let p = emptyProgress();
+    const base = Date.UTC(2026, 11, 1);
+    p = { ...p, events: Array.from({ length: MAX_EVENTS }, (_, i) => ev({ at: new Date(base + i * 1000).toISOString(), caseId: `c${i}` })) };
+    p = recordEvent(p, ev({ at: new Date(base + MAX_EVENTS * 1000).toISOString(), caseId: 'novo' }));
+    expect(p.events).toHaveLength(MAX_EVENTS);
+    expect(p.events[0].caseId).toBe('c1');
+    expect(p.events.at(-1)!.caseId).toBe('novo');
+  });
+  it('o mesmo evento (mesmo instante e caso) não entra duas vezes', () => {
+    const p = recordEvent(recordEvent(emptyProgress(), ev()), ev());
+    expect(p.events).toHaveLength(1);
+  });
+  it('exporta CSV com cabeçalho em português, datas ISO e escape correto', () => {
+    let p = recordEvent(emptyProgress(), ev({ confianca: 2, variante: 1, conceitos: ['null-logica', 'where-filtros'] }));
+    p = recordEvent(p, ev({
+      at: '2026-12-20T10:05:00.000Z', caseId: 'd1-02', tipo: 'investigacao', modo: 'revisao', correto: false, dicas: 2, segundos: 300,
+      reflexao: 'Porque "NULL" não é igual a nada,\nnem a NULL',
+    }));
+    const linhas = exportEventsCsv(p).split('\r\n');
+    expect(linhas[0]).toBe('data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao');
+    expect(linhas[1]).toBe('2026-12-20T10:00:00.000Z,d1-01,prever-saida,null-logica;where-filtros,caso,1,0,42,2,1,');
+    expect(exportEventsCsv(p).split('\r\n').length).toBe(3); // quebra de linha dentro do campo não vira linha nova do CSV
+    expect(linhas[2]).toBe('2026-12-20T10:05:00.000Z,d1-02,investigacao,null-logica,revisao,0,2,300,,,"Porque ""NULL"" não é igual a nada,\nnem a NULL"');
+  });
+  it('CSV sem eventos tem só o cabeçalho', () => {
+    expect(exportEventsCsv(emptyProgress())).toBe('data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao');
+  });
+});
+
+describe('calibração da confiança', () => {
+  it('conta respostas e taxa de acerto por nível; ignora eventos sem confiança', () => {
+    let p = emptyProgress();
+    const add = (i: number, confianca: 0 | 1 | 2 | undefined, correto: boolean) => {
+      p = recordEvent(p, ev({ at: `2026-12-20T10:0${i}:00.000Z`, confianca, correto }));
+    };
+    add(0, 0, true); add(1, 0, false); add(2, 0, false); add(3, 0, false);
+    add(4, 2, true); add(5, 2, true);
+    add(6, undefined, false);
+    expect(calibration(p)).toEqual([
+      { confianca: 0, rotulo: 'Chute', respostas: 4, acertos: 1, taxa: 0.25 },
+      { confianca: 1, rotulo: 'Acho que sim', respostas: 0, acertos: 0, taxa: null },
+      { confianca: 2, rotulo: 'Tenho certeza', respostas: 2, acertos: 2, taxa: 1 },
+    ]);
+  });
+});

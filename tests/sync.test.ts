@@ -54,3 +54,105 @@ describe('sincronização', () => {
     expect(supabaseEnabled({ VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'k' })).toBe(true);
   });
 });
+
+import { readFileSync } from 'node:fs';
+import { recordEvent, recordReview, type ProgressEvent } from '../src/progress/model';
+import { eventId, eventsFromRows, eventsToPush, eventsToRows, SUPABASE_AUTH_OPTIONS } from '../src/progress/sync';
+
+const evt = (at: string, caseId = 'd1-01'): ProgressEvent =>
+  ({ at, caseId, tipo: 'logica', conceitos: ['x'], modo: 'caso', correto: true, dicas: 0, segundos: 10 });
+
+describe('progresso salvo antes dos eventos', () => {
+  it('carrega progresso antigo (sem events) e completa com lista vazia', () => {
+    const s = new MemStorage();
+    s.setItem(STORAGE_KEY, JSON.stringify({ records: { c1: { caseId: 'c1', solved: true, hintsUsed: 0, wrongAttempts: 0, updatedAt: 'x' } }, reviews: {}, placement: null }));
+    const p = loadLocal(s);
+    expect(p.events).toEqual([]);
+    expect(p.records.c1.solved).toBe(true);
+  });
+  it('eventos salvos voltam iguais', () => {
+    const s = new MemStorage();
+    const p = recordEvent(emptyProgress(), evt('2026-12-20T10:00:00.000Z'));
+    saveLocal(p, s);
+    expect(loadLocal(s)).toEqual(p);
+  });
+});
+
+describe('revisões: empate não regride', () => {
+  const base = () => recordResult(emptyProgress(), 'c1', { correct: true, hintsUsed: 1 }, d('2026-12-20T10:00:00Z'));
+  it('mesma data de atualização: vence o passo mais adiantado, nos dois sentidos', () => {
+    const t = d('2026-12-21T10:00:00Z');
+    const avancou = recordReview(recordReview(base(), 'c1', true, d('2026-12-20T11:00:00Z')), 'c1', true, t); // passo 2
+    const errou = recordReview(base(), 'c1', false, t); // passo 0, mesma data
+    expect(avancou.reviews.c1.updatedAt).toBe(errou.reviews.c1.updatedAt);
+    expect(mergeProgress(avancou, errou).reviews.c1.step).toBe(2);
+    expect(mergeProgress(errou, avancou).reviews.c1.step).toBe(2);
+  });
+  it('revisão encerrada vence a aberta no empate', () => {
+    let a = base();
+    for (let i = 0; i < 4; i++) a = recordReview(a, 'c1', true, d('2026-12-20T11:00:00Z'));
+    a = recordReview(a, 'c1', true, d('2026-12-21T10:00:00Z'));
+    expect(a.reviews.c1.done).toBe(true);
+    const b = { ...a, reviews: { c1: { ...a.reviews.c1, done: undefined, step: 4 } } };
+    expect(mergeProgress(b, a).reviews.c1.done).toBe(true);
+    expect(mergeProgress(a, b).reviews.c1.done).toBe(true);
+  });
+  it('data mais recente continua vencendo, mesmo com passo menor', () => {
+    const a = recordReview(recordReview(base(), 'c1', true, d('2026-12-21T10:00:00Z')), 'c1', true, d('2026-12-21T10:00:00Z'));
+    const b = recordReview(base(), 'c1', false, d('2026-12-22T10:00:00Z'));
+    expect(mergeProgress(a, b).reviews.c1.step).toBe(0);
+  });
+});
+
+describe('eventos: sincronização por união', () => {
+  it('id estável = instante + caso', () => {
+    expect(eventId(evt('2026-12-20T10:00:00.000Z', 'd1-03'))).toBe('2026-12-20T10:00:00.000Z|d1-03');
+  });
+  it('mesclar une os dois aparelhos sem duplicar e em ordem de data', () => {
+    const e1 = evt('2026-12-20T10:00:00.000Z'), e2 = evt('2026-12-20T11:00:00.000Z'), e3 = evt('2026-12-20T12:00:00.000Z');
+    const a = { ...emptyProgress(), events: [e1, e3] };
+    const b = { ...emptyProgress(), events: [e2, e1] };
+    expect(mergeProgress(a, b).events).toEqual([e1, e2, e3]);
+    expect(mergeProgress(b, a).events).toEqual([e1, e2, e3]);
+    expect(mergeProgress(a, emptyProgress()).events).toEqual([e1, e3]);
+  });
+  it('a mescla respeita o limite e fica com os mais recentes', () => {
+    const start = Date.UTC(2026, 0, 1);
+    const mkN = (n: number, off: number) => Array.from({ length: n }, (_, i) => evt(new Date(start + (off + i) * 1000).toISOString()));
+    const m = mergeProgress({ ...emptyProgress(), events: mkN(3000, 0) }, { ...emptyProgress(), events: mkN(3000, 3000) });
+    expect(m.events).toHaveLength(5000);
+    expect(m.events[0].at).toBe(new Date(start + 1000 * 1000).toISOString());
+  });
+  it('linhas de eventos ida e volta', () => {
+    const p = recordEvent(emptyProgress(), { ...evt('2026-12-20T10:00:00.000Z'), confianca: 1, reflexao: 'oi' });
+    const rows = eventsToRows(p.events, 'u1');
+    expect(rows).toEqual([{ user_id: 'u1', id: '2026-12-20T10:00:00.000Z|d1-01', data: p.events[0], at: '2026-12-20T10:00:00.000Z' }]);
+    expect(eventsFromRows(rows)).toEqual(p.events);
+  });
+  it('só envia eventos que a nuvem ainda não tem', () => {
+    const e1 = evt('2026-12-20T10:00:00.000Z'), e2 = evt('2026-12-20T11:00:00.000Z');
+    expect(eventsToPush([e1, e2], new Set([eventId(e1)]))).toEqual([e2]);
+  });
+});
+
+describe('cliente Supabase', () => {
+  it('usa PKCE (o retorno vem em ?code=, sem colidir com o roteador por hash)', () => {
+    expect(SUPABASE_AUTH_OPTIONS).toEqual({ flowType: 'pkce', detectSessionInUrl: true, persistSession: true });
+  });
+});
+
+describe('migração de eventos', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/002_eventos.sql', import.meta.url), 'utf8').toLowerCase();
+  it('cria a tabela com chave (user_id, id) e RLS', () => {
+    expect(sql).toMatch(/create table if not exists public\.eventos/);
+    expect(sql).toMatch(/primary key \(user_id, id\)/);
+    expect(sql).toMatch(/alter table public\.eventos enable row level security/);
+  });
+  it('só o dono lê e insere; não há política de update nem delete', () => {
+    const politicas = [...sql.matchAll(/create policy[^;]*;/g)].map((m) => m[0]);
+    expect(politicas).toHaveLength(2);
+    expect(politicas.some((x) => /for select/.test(x) && /auth\.uid\(\) = user_id/.test(x))).toBe(true);
+    expect(politicas.some((x) => /for insert/.test(x) && /with check \(auth\.uid\(\) = user_id\)/.test(x))).toBe(true);
+    expect(sql).not.toMatch(/for (update|delete|all)/);
+  });
+});

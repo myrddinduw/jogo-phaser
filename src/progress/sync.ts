@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { emptyProgress, type Progress } from './model';
+import { emptyProgress, eventId, mergeEvents, type Progress, type ProgressEvent, type ReviewItem } from './model';
+import { rememberRoute } from '../app/router';
+
+export { eventId };
 
 export interface ProgressRow { user_id: string; item_id: string; data: unknown; updated_at: string }
 
@@ -15,14 +18,44 @@ function mergeMap<T extends { updatedAt: string }>(a: Record<string, T>, b: Reco
   return out;
 }
 
-/** Junta o progresso de dois aparelhos: por item, vence o mais recente. Nada se perde. */
+/**
+ * Revisões: vence a mais recente; com a mesma data de atualização, nunca regride (encerrada vence aberta,
+ * depois o passo maior, depois o vencimento mais distante). Assim a mescla dá o mesmo resultado nos dois sentidos.
+ */
+function newestReview(a: ReviewItem | undefined, b: ReviewItem | undefined): ReviewItem | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  if (a.updatedAt !== b.updatedAt) return b.updatedAt > a.updatedAt ? b : a;
+  const score = (r: ReviewItem) => [r.done ? 1 : 0, r.step] as const;
+  const [da, sa] = score(a), [db, sb] = score(b);
+  if (da !== db) return db > da ? b : a;
+  if (sa !== sb) return sb > sa ? b : a;
+  return b.due > a.due ? b : a;
+}
+
+/** Junta o progresso de dois aparelhos: por item, vence o mais recente; eventos se somam (união). Nada se perde. */
 export function mergeProgress(a: Progress, b: Progress): Progress {
+  const reviews: Record<string, ReviewItem> = {};
+  for (const k of new Set([...Object.keys(a.reviews), ...Object.keys(b.reviews)])) reviews[k] = newestReview(a.reviews[k], b.reviews[k])!;
   return {
     records: mergeMap(a.records, b.records),
-    reviews: mergeMap(a.reviews, b.reviews),
+    reviews,
     placement: newest(a.placement ?? undefined, b.placement ?? undefined) ?? null,
+    events: mergeEvents(a.events ?? [], b.events ?? []),
   };
 }
+
+/** Linha da tabela `eventos` (supabase/migrations/002_eventos.sql). Só se insere; nunca se altera nem apaga. */
+export interface EventRow { user_id: string; id: string; data: ProgressEvent; at: string }
+
+export const eventsToRows = (events: ProgressEvent[], userId: string): EventRow[] =>
+  events.map((e) => ({ user_id: userId, id: eventId(e), data: e, at: e.at }));
+
+export const eventsFromRows = (rows: Pick<EventRow, 'data'>[]): ProgressEvent[] => mergeEvents(rows.map((r) => r.data));
+
+/** Eventos locais que a nuvem ainda não tem. */
+export const eventsToPush = (local: ProgressEvent[], remoteIds: Set<string>): ProgressEvent[] =>
+  local.filter((e) => !remoteIds.has(eventId(e)));
 
 export function toRows(p: Progress, userId: string): ProgressRow[] {
   const rows: ProgressRow[] = [];
@@ -47,11 +80,19 @@ const ENV: Env = import.meta.env;
 
 export const supabaseEnabled = (env: Env = ENV): boolean => !!(env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY);
 
+/**
+ * Fluxo PKCE: o supabase-js 2.120 usa por padrão o fluxo implícito, que devolve o token no "#" da URL e
+ * colide com o roteador por hash. Com PKCE o link do e-mail volta com ?code= na query; o próprio cliente
+ * troca o código pela sessão (detectSessionInUrl) e tira o ?code= da URL com history.replaceState.
+ */
+export const SUPABASE_AUTH_OPTIONS = { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } as const;
+
 let client: Promise<SupabaseClient> | null = null;
 /** Cliente Supabase carregado sob demanda (não pesa no celular quando desligado). */
 export function getSupabase(): Promise<SupabaseClient> {
   if (!supabaseEnabled()) return Promise.reject(new Error('Supabase não configurado'));
-  client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(ENV.VITE_SUPABASE_URL!, ENV.VITE_SUPABASE_ANON_KEY!));
+  client ??= import('@supabase/supabase-js').then(({ createClient }) =>
+    createClient(ENV.VITE_SUPABASE_URL!, ENV.VITE_SUPABASE_ANON_KEY!, { auth: { ...SUPABASE_AUTH_OPTIONS } }));
   return client;
 }
 
@@ -62,24 +103,51 @@ export async function currentUserId(): Promise<string | null> {
   return data.session?.user.id ?? null;
 }
 
-/** Baixa o progresso da nuvem, junta com o local e devolve o resultado. */
-export async function pullAndMerge(local: Progress): Promise<Progress> {
+const PAGINA = 1000; // limite padrão de linhas por resposta da API do Supabase
+
+/** Os MAX_EVENTS eventos mais recentes da nuvem (em páginas). */
+async function pullEvents(sb: SupabaseClient): Promise<ProgressEvent[]> {
+  const out: ProgressEvent[] = [];
+  for (let de = 0; de < 5000; de += PAGINA) {
+    const { data, error } = await sb.from('eventos').select('data').order('at', { ascending: false }).range(de, de + PAGINA - 1);
+    if (error) throw error;
+    out.push(...(data ?? []).map((r) => r.data as ProgressEvent));
+    if ((data ?? []).length < PAGINA) break;
+  }
+  return out;
+}
+
+/**
+ * Baixa o progresso e os eventos da nuvem e junta com o local. `remoteEventIds` diz quais eventos a nuvem
+ * já tem, para o push mandar só os novos.
+ */
+export async function pullAndMerge(local: Progress): Promise<{ progress: Progress; remoteEventIds: Set<string> }> {
   const sb = await getSupabase();
   const { data, error } = await sb.from('progresso').select('item_id, data');
   if (error) throw error;
-  return mergeProgress(local, fromRows(data ?? []));
+  const remoto = fromRows(data ?? []);
+  remoto.events = await pullEvents(sb);
+  return { progress: mergeProgress(local, remoto), remoteEventIds: new Set(remoto.events.map(eventId)) };
 }
 
-export async function push(p: Progress, userId: string): Promise<void> {
-  const rows = toRows(p, userId);
-  if (rows.length === 0) return;
+/** Envia o progresso (upsert por item) e os eventos novos (só insere; um id repetido é ignorado). */
+export async function push(p: Progress, userId: string, remoteEventIds: Set<string> = new Set()): Promise<void> {
   const sb = await getSupabase();
-  const { error } = await sb.from('progresso').upsert(rows, { onConflict: 'user_id,item_id' });
-  if (error) throw error;
+  const rows = toRows(p, userId);
+  if (rows.length > 0) {
+    const { error } = await sb.from('progresso').upsert(rows, { onConflict: 'user_id,item_id' });
+    if (error) throw error;
+  }
+  const novos = eventsToRows(eventsToPush(p.events, remoteEventIds), userId);
+  for (let i = 0; i < novos.length; i += 500) {
+    const { error } = await sb.from('eventos').upsert(novos.slice(i, i + 500), { onConflict: 'user_id,id', ignoreDuplicates: true });
+    if (error) throw error;
+  }
 }
 
 export async function sendMagicLink(email: string): Promise<void> {
   const sb = await getSupabase();
+  rememberRoute(location.hash); // o link do e-mail volta sem o "#"; a rota é restaurada depois do login
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
   if (error) throw error;
 }

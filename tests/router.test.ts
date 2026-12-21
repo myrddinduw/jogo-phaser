@@ -15,3 +15,52 @@ describe('router', () => {
     }
   });
 });
+
+import { authParamsIn, cleanAuthUrl, rememberRoute, takeRememberedRoute } from '../src/app/router';
+
+class Mem {
+  m = new Map<string, string>();
+  getItem(k: string) { return this.m.get(k) ?? null; }
+  setItem(k: string, v: string) { this.m.set(k, v); }
+  removeItem(k: string) { this.m.delete(k); }
+}
+
+describe('router e login por link (PKCE)', () => {
+  it('ignora a query ?code= do retorno do login', () => {
+    expect(parseRoute('?code=abc#/caso/d1-03')).toEqual({ name: 'caso', id: 'd1-03' });
+    expect(parseRoute('?code=abc&x=1#/revisao')).toEqual({ name: 'revisao' });
+    expect(parseRoute('?code=abc')).toEqual({ name: 'inicio' });
+    expect(parseRoute('#/caso/d1-03?code=abc')).toEqual({ name: 'caso', id: 'd1-03' });
+    expect(parseRoute('#/perfil?code=abc')).toEqual({ name: 'perfil' });
+  });
+  it('reconhece parâmetros de login na query', () => {
+    expect(authParamsIn('?code=abc')).toBe(true);
+    expect(authParamsIn('?error=access_denied&error_code=otp_expired&error_description=x')).toBe(true);
+    expect(authParamsIn('?x=1')).toBe(false);
+    expect(authParamsIn('')).toBe(false);
+  });
+  it('limpa a query de login e volta para a rota guardada', () => {
+    expect(cleanAuthUrl('https://x.app/jogo/?code=abc', '#/caso/d1-03')).toBe('/jogo/#/caso/d1-03');
+    expect(cleanAuthUrl('https://x.app/?code=abc&keep=1#/perfil', null)).toBe('/?keep=1#/perfil');
+    expect(cleanAuthUrl('https://x.app/?error=a&error_code=b&error_description=c', null)).toBe('/');
+  });
+  it('guarda a rota antes do login e devolve uma vez só', () => {
+    const sess = new Mem(), local = new Mem();
+    rememberRoute('#/caso/d1-03', { session: sess, local }, new Date('2026-12-20T10:00:00Z'));
+    expect(sess.getItem('detetive.retorno')).toBe('#/caso/d1-03');
+    expect(takeRememberedRoute({ session: sess, local }, new Date('2026-12-20T10:10:00Z'))).toBe('#/caso/d1-03');
+    expect(takeRememberedRoute({ session: sess, local }, new Date('2026-12-20T10:10:00Z'))).toBeNull();
+  });
+  it('link aberto em outra aba (sessionStorage vazio): usa a cópia local se for recente', () => {
+    const local = new Mem();
+    rememberRoute('#/revisao', { session: new Mem(), local }, new Date('2026-12-20T10:00:00Z'));
+    expect(takeRememberedRoute({ session: new Mem(), local }, new Date('2026-12-20T10:30:00Z'))).toBe('#/revisao');
+    rememberRoute('#/revisao', { session: new Mem(), local }, new Date('2026-12-20T10:00:00Z'));
+    expect(takeRememberedRoute({ session: new Mem(), local }, new Date('2026-12-20T12:00:00Z'))).toBeNull();
+  });
+  it('não guarda rota que não seja hash do jogo', () => {
+    const sess = new Mem(), local = new Mem();
+    rememberRoute('javascript:alert(1)', { session: sess, local }, new Date('2026-12-20T10:00:00Z'));
+    expect(takeRememberedRoute({ session: sess, local }, new Date('2026-12-20T10:00:00Z'))).toBeNull();
+  });
+});
