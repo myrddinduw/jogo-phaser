@@ -38,6 +38,12 @@ const CARGA: Record<(typeof SEIS)[number], (q: Questao, seed: number, d: Dificul
 };
 
 describe('registro da Sala de Testes', () => {
+  it('as 7 categorias têm gerador registrado, inclusive matrizes', () => {
+    for (const c of CATEGORIAS) expect(typeof GERADORES[c], c).toBe('function');
+    const q = gerarQuestao('matrizes', 3, 2);
+    expect(q.id).toBe('matrizes:3:2');
+    expect(q.opcoesSvg?.length).toBe(q.opcoes.length);
+  });
   it('lista as 7 categorias com rótulos e as 6 desta etapa registradas', () => {
     expect(CATEGORIAS).toEqual(['sequencias', 'matrizes', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade']);
     for (const c of CATEGORIAS) expect(ROTULOS[c].length).toBeGreaterThan(2);

@@ -6,12 +6,13 @@ import { gerar as sequencias } from './sequencias';
 import { gerar as tabelas } from './tabelas';
 import type { CategoriaAptidao, Dificuldade, Gerador, Questao } from './types';
 import { gerar as velocidade } from './velocidade';
+import { gerar as matrizes } from './matrizes';
 
 export type { CategoriaAptidao, Dificuldade, Gerador, Questao } from './types';
 
 /** As matrizes entram na junção com a etapa que cria `matrizes.ts`. */
-export const GERADORES: Partial<Record<CategoriaAptidao, Gerador>> = {
-  sequencias, porcentagem, tabelas, logica, deducao, velocidade,
+export const GERADORES: Record<CategoriaAptidao, Gerador> = {
+  sequencias, matrizes, porcentagem, tabelas, logica, deducao, velocidade,
 };
 
 export const CATEGORIAS: CategoriaAptidao[] = ['sequencias', 'matrizes', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade'];
