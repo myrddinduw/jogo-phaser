@@ -68,7 +68,7 @@ interface CartaoProps {
   onMarcar: (sabia: boolean, segundos: number) => void; onAnterior?: () => void; onProximo?: () => void;
 }
 
-function Cartao({ c, idioma, n, total, novo, onMarcar, onAnterior, onProximo }: CartaoProps) {
+export function Cartao({ c, idioma, n, total, novo, onMarcar, onAnterior, onProximo }: CartaoProps) {
   const [mostrar, setMostrar] = useState(false);
   const [inicio] = useState(() => Date.now());
   const lang = idioma === 'en' ? 'en' : 'pt-BR';

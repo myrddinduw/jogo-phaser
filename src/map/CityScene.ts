@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
-import { DISTRICTS } from './districts';
+import { CENTRO_SELECAO, DISTRICTS } from './districts';
 
 const FONT = 'system-ui, -apple-system, Segoe UI, sans-serif';
 
-export interface MapState { unlocked: Set<number>; done: Set<number>; onPick: (n: number) => void }
+/** onPredio: clique num prédio especial (Centro de Seleção), com o hash para onde ele leva. */
+export interface MapState { unlocked: Set<number>; done: Set<number>; onPick: (n: number) => void; onPredio: (href: string) => void }
 
 export class CityScene extends Phaser.Scene {
   constructor() { super('City'); }
@@ -30,7 +31,20 @@ export class CityScene extends Phaser.Scene {
         this.tweens.add({ targets: building, scaleY: 1.06, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.easeInOut' });
       }
     }
+    // Centro de Seleção: prédio especial, sempre aberto (não depende de distrito).
+    const c = CENTRO_SELECAO;
+    const cor = 0x8b7cf6;
+    const centro = this.add.rectangle(c.x, c.y - 22, 84, 52, cor).setStrokeStyle(3, 0x14161f);
+    g.fillStyle(0x6d5fd6, 1).fillRect(c.x - 48, c.y - 56, 96, 10);
+    g.fillStyle(0x14161f, 0.35);
+    for (const dx of [-26, -8, 10]) g.fillRect(c.x + dx, c.y - 40, 14, 12);
+    this.add.text(c.x, c.y - 16, '🏢', { fontFamily: FONT, fontSize: '20px' }).setOrigin(0.5);
+    this.add.text(c.x, c.y + 10, c.nome, { fontFamily: FONT, fontSize: '14px', color: '#e8e9f0', fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
+    this.add.text(c.x, c.y + 28, 'testes · cases · entrevista', { fontFamily: FONT, fontSize: '11px', color: '#b9b2f5', align: 'center' }).setOrigin(0.5, 0);
+    centro.setInteractive({ useHandCursor: true }).on('pointerdown', () => state.onPredio(c.href));
+    this.tweens.add({ targets: centro, scaleY: 1.05, yoyo: true, repeat: -1, duration: 1100, ease: 'Sine.easeInOut' });
+
     this.add.text(16, 14, 'Cidade de Aurora', { fontFamily: FONT, fontSize: '22px', color: '#e8e9f0', fontStyle: 'bold' });
-    this.add.text(16, 42, 'Amarelo: aberto · Verde: concluído · Cinza: trancado', { fontFamily: FONT, fontSize: '13px', color: '#9aa0b5' });
+    this.add.text(16, 42, 'Amarelo: aberto · Verde: concluído · Cinza: trancado · Roxo: Centro de Seleção', { fontFamily: FONT, fontSize: '13px', color: '#9aa0b5' });
   }
 }

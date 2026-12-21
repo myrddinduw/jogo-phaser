@@ -17,6 +17,7 @@ export default function CityMap({ progress }: { progress: Progress }) {
     const state: MapState = {
       unlocked: new Set(unlocked), done: new Set(done),
       onPick: (n) => document.getElementById(`distrito-${n}`)?.scrollIntoView({ behavior: 'smooth' }),
+      onPredio: (href) => { location.hash = href; },
     };
     const game = new Phaser.Game({
       type: Phaser.AUTO, parent: host.current!, backgroundColor: '#1b1e2b',

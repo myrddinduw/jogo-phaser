@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { getModo, setModo, type Modo } from '../app/useMobile';
 import { allCases, conceptCard } from '../content/index';
 import { calibration, emptyProgress, exportEventsCsv, localDay } from '../progress/model';
@@ -6,6 +6,9 @@ import { accuracyByConcept, casesPerDay } from '../progress/session';
 import { copyCsv, csvFileName, downloadCsv } from './exportCsv';
 import { sendMagicLink, signOut, supabaseEnabled } from '../progress/sync';
 import { useProgress, type SyncStatus } from '../progress/useProgress';
+
+// Trilha de Seleção: carregada sob demanda (puxa os cases e os geradores da Sala de Testes).
+const PerfilSelecao = lazy(() => import('./selecao/PerfilSelecao'));
 
 const STATUS: Record<SyncStatus, string> = {
   desligado: 'Sincronização ainda não configurada: o progresso fica só neste aparelho.',
@@ -23,6 +26,7 @@ export function ProfileScreen() {
   return (
     <div className="profile">
       <Evolucao />
+      <Suspense fallback={<p className="muted">Carregando a Trilha de Seleção…</p>}><PerfilSelecao /></Suspense>
       <section>
         <h2>Sincronização</h2>
         <p>{STATUS[syncStatus]}</p>

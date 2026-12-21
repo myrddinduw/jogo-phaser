@@ -1,0 +1,19 @@
+.centro > header h2 { margin-bottom: 4px; }
+.centro-salas { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.centro-salas a {
+  display: flex; gap: 12px; align-items: flex-start; height: 100%; box-sizing: border-box; padding: 16px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none;
+}
+.centro-salas a:hover, .centro-salas a:focus-visible { border-color: var(--accent); }
+.centro-icone { font-size: 28px; line-height: 1; }
+.centro-texto { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.centro-texto strong { font-size: 1.1em; }
+.centro-resumo { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.centro-resumo .bar { max-width: 220px; }
+.semanas { border-collapse: collapse; width: 100%; }
+.semanas th, .semanas td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.semanas thead th { font-weight: 600; white-space: nowrap; font-size: 0.9em; }
+.semanas tbody th { font-weight: 500; white-space: nowrap; }
+.semana-celula { display: flex; flex-direction: column; gap: 3px; min-width: 64px; }
+.semana-celula .muted { font-size: 0.8em; white-space: nowrap; }
+.semana-taxa { font-weight: 600; }

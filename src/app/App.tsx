@@ -10,6 +10,7 @@ import { ReviewScreen } from '../ui/ReviewScreen';
 import { parseRoute, type Route } from './router';
 import { useLightMode } from './useMobile';
 
+const CentroScreen = lazy(() => import('../ui/selecao/CentroScreen'));
 const EntrevistaScreen = lazy(() => import('../ui/selecao/entrevista/EntrevistaScreen'));
 const CasesScreen = lazy(() => import('../ui/selecao/cases/CasesScreen'));
 const SelecaoCaseScreen = lazy(() => import('../ui/selecao/cases/SelecaoCaseScreen'));
@@ -37,6 +38,7 @@ function Shell() {
       <nav className="topbar">
         <a href="#/" className="brand">🕵️ Detetive de Dados</a>
         <a href="#/revisao">Revisão{due > 0 ? ` (${due})` : ''}</a>
+        <a href="#/selecao">Seleção</a>
         <a href="#/nivelamento">Nivelamento</a>
         <a href="#/perfil">Perfil</a>
       </nav>
@@ -50,6 +52,7 @@ function Shell() {
           <Suspense fallback={<p className="muted">Carregando a Sala de Entrevista…</p>}><EntrevistaScreen /></Suspense>
         )}
         <Suspense fallback={<p className="muted">Carregando…</p>}>
+          {route.name === 'selecao' && <CentroScreen />}
           {route.name === 'selecao-cases' && <CasesScreen light={light} />}
           {route.name === 'selecao-case' && <SelecaoCaseScreen key={route.id} id={route.id} light={light} />}
           {route.name === 'selecao-testes' && <TestesScreen />}

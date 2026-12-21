@@ -1,0 +1,75 @@
+import { ROTULOS } from '../../aptidao';
+import { tempoRestante } from '../../aptidao/simulado';
+import { localDay } from '../../progress/model';
+import { useProgress } from '../../progress/useProgress';
+import { allSelecaoCases } from '../../selecao/cases';
+import { resumoSelecao } from '../../selecao/centro';
+import { carregarSimulado } from './testes/estadoSalvo';
+import './centro.css';
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** Centro de Seleção (#/selecao): as três salas da Trilha de Seleção, cada uma com um resumo. */
+export default function CentroScreen() {
+  const { progress } = useProgress();
+  const hoje = localDay(new Date());
+  const r = resumoSelecao(progress, hoje, allSelecaoCases());
+  const salvo = carregarSimulado();
+  const andamento = salvo && !salvo.entregue && tempoRestante(salvo, Date.now()) > 0 ? salvo : null;
+
+  return (
+    <section className="centro">
+      <header>
+        <h2>🏢 Centro de Seleção</h2>
+        <p className="muted">Preparação para processos seletivos de estágio e trainee: testes de raciocínio, estudos de caso
+          e entrevista. Um pouco por dia entra na sua Sessão de hoje.</p>
+      </header>
+      <ul className="centro-salas">
+        <li>
+          <a href="#/selecao/testes">
+            <span className="centro-icone" aria-hidden="true">⏱️</span>
+            <span className="centro-texto">
+              <strong>Sala de Testes</strong>
+              <span className="muted">Sequências, matrizes, porcentagem, tabelas, lógica, dedução e velocidade.</span>
+              <span className="centro-resumo">
+                {andamento ? `Simulado de ${andamento.tipo} min em andamento: continue de onde parou.`
+                  : r.pontoFraco ? `Ponto fraco da semana: ${ROTULOS[r.pontoFraco]}. Próximo passo: treinar essa categoria.`
+                  : r.respostasSemana > 0 ? `${plural(r.respostasSemana, 'resposta', 'respostas')} na semana. Próximo passo: um simulado de 10 min.`
+                  : 'Próximo passo: um simulado de 10 min para achar o seu ponto fraco.'}
+                {r.revisoesApt > 0 && ` · ${plural(r.revisoesApt, 'revisão vence', 'revisões vencem')} hoje.`}
+              </span>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a href="#/selecao/cases">
+            <span className="centro-icone" aria-hidden="true">📊</span>
+            <span className="centro-texto">
+              <strong>Sala de Cases</strong>
+              <span className="muted">Estudos de caso: entender o pedido, estimar, ir aos dados e recomendar.</span>
+              <span className="centro-resumo">
+                Cases resolvidos: <strong>{r.casesResolvidos}/{r.casesTotal}</strong>
+                <span className="bar" aria-hidden="true"><span style={{ width: `${(100 * r.casesResolvidos) / Math.max(1, r.casesTotal)}%` }} /></span>
+              </span>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a href="#/selecao/entrevista">
+            <span className="centro-icone" aria-hidden="true">🎤</span>
+            <span className="centro-texto">
+              <strong>Sala de Entrevista</strong>
+              <span className="muted">Histórias no formato STAR, respostas de 2 minutos e cartões técnicos.</span>
+              <span className="centro-resumo">
+                {plural(r.historias, 'história salva', 'histórias salvas')} · {r.cartoesVencidos > 0
+                  ? `${plural(r.cartoesVencidos, 'cartão vencido', 'cartões vencidos')} para revisar`
+                  : `${plural(r.cartoesVistos, 'cartão estudado', 'cartões estudados')}, nenhum vencido`}
+              </span>
+            </span>
+          </a>
+        </li>
+      </ul>
+      <p><a href="#/">← Voltar ao mapa</a></p>
+    </section>
+  );
+}
