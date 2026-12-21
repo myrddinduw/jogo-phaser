@@ -20,7 +20,8 @@ export function loadLocal(storage: KV = safeStorage()): Progress {
     const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return emptyProgress();
     const p = JSON.parse(raw) as Progress;
-    return { records: p.records ?? {}, reviews: p.reviews ?? {}, placement: p.placement ?? null };
+    // Progresso salvo antes do registro de eventos não tem `events`: completa com lista vazia.
+    return { records: p.records ?? {}, reviews: p.reviews ?? {}, placement: p.placement ?? null, events: Array.isArray(p.events) ? p.events : [] };
   } catch {
     return emptyProgress();
   }

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Progress } from './model';
 import { loadLocal, saveLocal } from './store';
 import { currentUserId, getSupabase, pullAndMerge, push, supabaseEnabled } from './sync';
+import { authParamsIn, finishLoginRedirect } from '../app/router';
 
 export type SyncStatus = 'desligado' | 'sem-login' | 'sincronizando' | 'sincronizado' | 'offline' | 'erro';
 
@@ -30,11 +31,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       const uid = await currentUserId();
       if (!uid) { setSyncStatus('sem-login'); return; }
       setSyncStatus('sincronizando');
-      const merged = await pullAndMerge(latest.current);
+      const { progress: merged, remoteEventIds } = await pullAndMerge(latest.current);
       latest.current = merged;
       saveLocal(merged);
       setProgress(merged);
-      await push(merged, uid);
+      await push(merged, uid, remoteEventIds);
       setSyncStatus('sincronizado');
     } catch {
       setSyncStatus(navigator.onLine ? 'erro' : 'offline');
@@ -53,8 +54,16 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabaseEnabled()) return;
+    // Lido antes de o cliente carregar: ele mesmo troca o ?code= pela sessão e o tira da URL.
+    const voltandoDoLogin = authParamsIn(location.search);
     let unsub: (() => void) | undefined;
-    void getSupabase().then((sb) => {
+    let ativo = true;
+    void getSupabase().then(async (sb) => {
+      if (voltandoDoLogin) {
+        await sb.auth.getSession().catch(() => undefined); // espera a troca do código terminar
+        if (ativo) finishLoginRedirect();
+      }
+      if (!ativo) return;
       const { data } = sb.auth.onAuthStateChange((_e, session) => {
         setUserEmail(session?.user.email ?? null);
         void syncNow();
@@ -63,7 +72,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     });
     const online = () => void syncNow();
     window.addEventListener('online', online);
-    return () => { unsub?.(); window.removeEventListener('online', online); };
+    return () => { ativo = false; unsub?.(); window.removeEventListener('online', online); };
   }, [syncNow]);
 
   return (

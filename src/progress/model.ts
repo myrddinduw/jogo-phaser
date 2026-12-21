@@ -1,18 +1,32 @@
-import { isMobileFriendly, type Case } from '../content/schema';
+import { isMobileFriendly, type Case, type Tipo } from '../content/schema';
 
 export interface CaseRecord { caseId: string; solved: boolean; hintsUsed: number; wrongAttempts: number; solvedAt?: string; updatedAt: string }
-/** done=true é uma "lápide": a revisão acabou, mas fica registrada para a sincronização não ressuscitá-la. */
-export interface ReviewItem { caseId: string; step: number; due: string; done?: boolean; updatedAt: string }
+/**
+ * done=true é uma "lápide": a revisão acabou, mas fica registrada para a sincronização não ressuscitá-la.
+ * ultimaVariante: qual versão do item foi usada na última revisão (0 = original), para não repetir.
+ */
+export interface ReviewItem { caseId: string; step: number; due: string; done?: boolean; ultimaVariante?: number; updatedAt: string }
+
+export type Confianca = 0 | 1 | 2;
+export type ModoEvento = 'caso' | 'revisao' | 'nivelamento';
+/** Uma tentativa registrada. Quem joga analisa esse histórico nos Distritos 9 e 10. */
+export interface ProgressEvent {
+  at: string; caseId: string; tipo: Tipo | string; conceitos: string[]; modo: ModoEvento;
+  correto: boolean; dicas: number; segundos: number; confianca?: Confianca; variante?: number; reflexao?: string;
+}
 export interface Progress {
   records: Record<string, CaseRecord>;
   reviews: Record<string, ReviewItem>;
   placement: { concepts: string[]; updatedAt: string } | null;
+  events: ProgressEvent[];
 }
 
 export const INTERVALOS = [1, 3, 7, 14, 30];
 export const ACERTOS_PARA_DOMINAR = 3;
 
-export const emptyProgress = (): Progress => ({ records: {}, reviews: {}, placement: null });
+export const MAX_EVENTS = 5000;
+
+export const emptyProgress = (): Progress => ({ records: {}, reviews: {}, placement: null, events: [] });
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export const localDay = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -37,23 +51,73 @@ export function recordResult(p: Progress, caseId: string, r: { correct: boolean;
   return next;
 }
 
-export function recordReview(p: Progress, caseId: string, correct: boolean, now: Date): Progress {
+/** `variante`: qual versão do item foi usada nesta revisão (de pickReviewVariant); 0 = original. */
+export function recordReview(p: Progress, caseId: string, correct: boolean, now: Date, variante = 0): Progress {
   const item = p.reviews[caseId];
   if (!item || item.done) return p;
   const today = localDay(now), ts = now.toISOString();
+  const base = { caseId, ultimaVariante: variante, updatedAt: ts };
   let next: ReviewItem;
-  if (!correct) next = { caseId, step: 0, due: addDays(today, INTERVALOS[0]), updatedAt: ts };
-  else if (item.step + 1 >= INTERVALOS.length) next = { ...item, step: item.step + 1, done: true, updatedAt: ts };
-  else next = { caseId, step: item.step + 1, due: addDays(today, INTERVALOS[item.step + 1]), updatedAt: ts };
+  if (!correct) next = { ...base, step: 0, due: addDays(today, INTERVALOS[0]) };
+  else if (item.step + 1 >= INTERVALOS.length) next = { ...item, ...base, step: item.step + 1, done: true };
+  else next = { ...base, step: item.step + 1, due: addDays(today, INTERVALOS[item.step + 1]) };
   return { ...p, reviews: { ...p.reviews, [caseId]: next } };
 }
 
-export const dueReviews = (p: Progress, today: string): string[] =>
-  Object.values(p.reviews).filter((r) => !r.done && r.due <= today).sort((a, b) => a.due.localeCompare(b.due)).map((r) => r.caseId);
+export interface ReviewVariant { variante: number; semente: 1 | 2; antiDecoreba: boolean }
+
+/**
+ * Qual versão do caso usar numa revisão (função pura).
+ * - investigacao e dados-sujos: a mesma pergunta, mas na base B (semente 2) e com anti-decoreba.
+ * - prever-saida e logica: variante step % (nVariantes + 1), onde 0 é o item original. Se cair na mesma
+ *   variante da revisão anterior (acontece depois de um erro, que volta o passo a 0), pula para a seguinte.
+ * - demais tipos: o original.
+ * Recebe só o número de variantes (e não o Case) de propósito: o campo `variantes` do schema é de outra etapa,
+ * e assim esta regra não depende do formato delas. Quem chama passa `caso.variantes?.length ?? 0`.
+ */
+export function pickReviewVariant(item: Pick<ReviewItem, 'step' | 'ultimaVariante'>, tipo: Tipo, nVariantes: number): ReviewVariant {
+  if (tipo === 'investigacao' || tipo === 'dados-sujos') return { variante: 0, semente: 2, antiDecoreba: true };
+  if ((tipo === 'prever-saida' || tipo === 'logica') && nVariantes > 0) {
+    const total = nVariantes + 1;
+    let variante = item.step % total;
+    if (variante === item.ultimaVariante) variante = (variante + 1) % total;
+    return { variante, semente: 1, antiDecoreba: false };
+  }
+  return { variante: 0, semente: 1, antiDecoreba: false };
+}
+
+/**
+ * Revisões vencidas, mais antigas primeiro, intercaladas: dois itens seguidos não são do mesmo conceito
+ * quando houver outra opção. O conceito de um caso é o primeiro de `conceitos` (o principal).
+ * Sem `cases`, a fila fica só na ordem de vencimento.
+ */
+export function dueReviews(p: Progress, today: string, cases?: Pick<Case, 'id' | 'conceitos'>[]): string[] {
+  const due = Object.values(p.reviews).filter((r) => !r.done && r.due <= today).sort((a, b) => a.due.localeCompare(b.due)).map((r) => r.caseId);
+  if (!cases) return due;
+  const conceito = new Map(cases.map((c) => [c.id, c.conceitos[0] ?? c.id]));
+  const key = (id: string) => conceito.get(id) ?? `caso:${id}`;
+  const restantes = [...due];
+  const count = new Map<string, number>();
+  for (const id of restantes) count.set(key(id), (count.get(key(id)) ?? 0) + 1);
+  // Dá para terminar sem repetir vizinhos se nenhum conceito passar da metade (contando o último já posto).
+  const viavel = (ultimo: string, n: number) => [...count].every(([k, c]) => c <= (k === ultimo ? Math.floor(n / 2) : Math.ceil(n / 2)));
+  const out: string[] = [];
+  let ultimo: string | undefined;
+  while (restantes.length) {
+    const diferentes = restantes.map((id, i) => [id, i] as const).filter(([id]) => key(id) !== ultimo);
+    const tenta = (i: number) => { const k = key(restantes[i]); count.set(k, count.get(k)! - 1); const ok = viavel(k, restantes.length - 1); count.set(k, count.get(k)! + 1); return ok; };
+    const escolha = diferentes.find(([, i]) => tenta(i))?.[1] ?? diferentes[0]?.[1] ?? 0;
+    const [id] = restantes.splice(escolha, 1);
+    count.set(key(id), count.get(key(id))! - 1);
+    ultimo = key(id);
+    out.push(id);
+  }
+  return out;
+}
 
 /** Revisões de hoje. No celular, casos que exigem o editor ficam esperando o computador (sem contar como erro). */
 export function reviewQueue(p: Progress, today: string, light: boolean, cases: Case[]): { fila: string[]; paraComputador: number } {
-  const due = dueReviews(p, today);
+  const due = dueReviews(p, today, cases);
   if (!light) return { fila: due, paraComputador: 0 };
   const byId = new Map(cases.map((c) => [c.id, c]));
   const fila = due.filter((id) => { const c = byId.get(id); return !!c && isMobileFriendly(c); });
@@ -88,4 +152,48 @@ export function isDistrictUnlocked(n: number, p: Progress, cases: Case[]): boole
   const allMastered = prev.every((c) => c.conceitos.every((k) => mastered.has(k)));
   const boss = prev.find((c) => c.chefe);
   return allMastered && !!boss && !!p.records[boss.id]?.solved;
+}
+
+export const eventId = (e: Pick<ProgressEvent, 'at' | 'caseId'>): string => `${e.at}|${e.caseId}`;
+
+/** União de listas de eventos: sem duplicar (id = instante + caso), em ordem de data, só os MAX_EVENTS mais recentes. */
+export function mergeEvents(...listas: ProgressEvent[][]): ProgressEvent[] {
+  const porId = new Map<string, ProgressEvent>();
+  for (const lista of listas) for (const e of lista) if (!porId.has(eventId(e))) porId.set(eventId(e), e);
+  const todos = [...porId.values()].sort((a, b) => a.at.localeCompare(b.at) || a.caseId.localeCompare(b.caseId));
+  return todos.length > MAX_EVENTS ? todos.slice(todos.length - MAX_EVENTS) : todos;
+}
+
+export function recordEvent(p: Progress, e: ProgressEvent): Progress {
+  return { ...p, events: mergeEvents(p.events, [e]) };
+}
+
+const CSV_COLUNAS = ['data', 'caso', 'tipo', 'conceitos', 'modo', 'correto', 'dicas', 'segundos', 'confianca', 'variante', 'reflexao'];
+function csvCampo(v: string | number | undefined): string {
+  if (v === undefined) return '';
+  const s = String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * Histórico em CSV (RFC 4180: vírgula, aspas duplicadas, linhas separadas por CRLF). Datas em ISO (UTC),
+ * conceitos separados por ";", correto como 1/0, campos opcionais vazios quando ausentes.
+ */
+export function exportEventsCsv(p: Progress): string {
+  const linhas = p.events.map((e) => [
+    e.at, e.caseId, e.tipo, e.conceitos.join(';'), e.modo, e.correto ? 1 : 0, e.dicas, e.segundos, e.confianca, e.variante, e.reflexao,
+  ].map(csvCampo).join(','));
+  return [CSV_COLUNAS.join(','), ...linhas].join('\r\n');
+}
+
+export const ROTULOS_CONFIANCA = ['Chute', 'Acho que sim', 'Tenho certeza'] as const;
+export interface CalibrationRow { confianca: Confianca; rotulo: (typeof ROTULOS_CONFIANCA)[number]; respostas: number; acertos: number; taxa: number | null }
+
+/** Para cada nível de confiança declarado, quantas respostas e a taxa de acerto (null se não houver respostas). */
+export function calibration(p: Progress): CalibrationRow[] {
+  return ([0, 1, 2] as const).map((confianca) => {
+    const es = p.events.filter((e) => e.confianca === confianca);
+    const acertos = es.filter((e) => e.correto).length;
+    return { confianca, rotulo: ROTULOS_CONFIANCA[confianca], respostas: es.length, acertos, taxa: es.length ? acertos / es.length : null };
+  });
 }
