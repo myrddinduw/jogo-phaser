@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { getModo, setModo, type Modo } from '../app/useMobile';
-import { emptyProgress } from '../progress/model';
+import { allCases, conceptCard } from '../content/index';
+import { calibration, emptyProgress, exportEventsCsv, localDay } from '../progress/model';
+import { accuracyByConcept, casesPerDay } from '../progress/session';
+import { copyCsv, csvFileName, downloadCsv } from './exportCsv';
 import { sendMagicLink, signOut, supabaseEnabled } from '../progress/sync';
 import { useProgress, type SyncStatus } from '../progress/useProgress';
 
@@ -19,6 +22,7 @@ export function ProfileScreen() {
 
   return (
     <div className="profile">
+      <Evolucao />
       <section>
         <h2>Sincronização</h2>
         <p>{STATUS[syncStatus]}</p>
@@ -32,7 +36,7 @@ export function ProfileScreen() {
             <button className="primary" type="submit">Receber link de acesso</button>
           </form>
         )}
-        {userEmail && (<p>Conectada como <strong>{userEmail}</strong>. <button onClick={syncNow}>Sincronizar agora</button> <button className="ghost" onClick={() => void signOut()}>Sair</button></p>)}
+        {userEmail && (<p>Você entrou como <strong>{userEmail}</strong>. <button onClick={syncNow}>Sincronizar agora</button> <button className="ghost" onClick={() => void signOut()}>Sair</button></p>)}
         {msg && <p role="status">{msg}</p>}
       </section>
       <section>
@@ -49,5 +53,82 @@ export function ProfileScreen() {
         <button className="danger" onClick={() => { if (confirm('Apagar todo o progresso salvo neste aparelho? Se estiver sincronizado, ele volta da nuvem.')) replace(emptyProgress()); }}>Apagar progresso local</button>
       </section>
     </div>
+  );
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const DIA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const rotuloDia = (dia: string) => { const [y, m, d] = dia.split('-').map(Number); return DIA_SEMANA[new Date(y, m - 1, d, 12).getDay()]; };
+
+/** Barra horizontal simples (HTML/CSS). `valor` de 0 a 1. */
+function Barra({ valor, rotulo }: { valor: number; rotulo: string }) {
+  return <span className="bar" role="img" aria-label={rotulo}><span style={{ width: `${Math.max(0, Math.min(1, valor)) * 100}%` }} /></span>;
+}
+
+function Evolucao() {
+  const { progress } = useProgress();
+  const today = localDay(new Date());
+  const dias = casesPerDay(progress, today);
+  const maxDia = Math.max(1, ...dias.map((d) => d.casos));
+  const conceitos = accuracyByConcept(progress, allCases());
+  const calib = calibration(progress);
+  const [msg, setMsg] = useState<string | null>(null);
+  const csv = () => exportEventsCsv(progress);
+  const n = progress.events.length;
+
+  return (
+    <section className="evolucao">
+      <h2>Sua evolução</h2>
+
+      <h3>Casos por dia (últimos 7 dias)</h3>
+      <div className="week">
+        {dias.map((d) => (
+          <div key={d.dia} className="week-day" title={`${d.dia}: ${d.casos}`}>
+            <span className="week-n">{d.casos}</span>
+            <span className="week-col"><span style={{ height: `${(d.casos / maxDia) * 100}%` }} /></span>
+            <span className="muted">{rotuloDia(d.dia)}</span>
+          </div>
+        ))}
+      </div>
+
+      <h3>Acerto por conceito</h3>
+      {conceitos.length === 0 ? <p className="muted">Resolva alguns casos para ver aqui como você vai em cada conceito.</p> : (
+        <ul className="stat-list">
+          {conceitos.map((c) => (
+            <li key={c.conceito}>
+              <span>{conceptCard(c.conceito)?.titulo ?? c.conceito}</span>
+              <Barra valor={c.taxa} rotulo={`${pct(c.taxa)} de acerto`} />
+              <span className="muted">{pct(c.taxa)} · {c.acertos}/{c.respostas}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3>Calibração da confiança</h3>
+      <p className="muted">Quando você diz “tenho certeza”, acerta mesmo? O ideal é a taxa subir junto com a confiança.</p>
+      {calib.every((c) => c.respostas === 0) ? <p className="muted">Ainda sem respostas com confiança marcada.</p> : (
+        <ul className="stat-list">
+          {calib.map((c) => (
+            <li key={c.confianca}>
+              <span>{c.rotulo}</span>
+              <Barra valor={c.taxa ?? 0} rotulo={c.taxa === null ? 'sem respostas' : `${pct(c.taxa)} de acerto`} />
+              <span className="muted">{c.taxa === null ? '—' : `${pct(c.taxa)} · ${c.acertos}/${c.respostas}`}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3>Exportar meu histórico (CSV)</h3>
+      <p className="muted">{n} {n === 1 ? 'registro' : 'registros'}. Você vai analisar esses dados nos Distritos 9 e 10.</p>
+      <div className="actions">
+        <button onClick={() => setMsg(downloadCsv(csv(), csvFileName(today))
+          ? 'Download iniciado. Se nada aparecer (alguns navegadores e páginas incorporadas bloqueiam), use “Copiar CSV”.'
+          : 'O navegador não deixou baixar. Use “Copiar CSV” e cole num editor de texto ou planilha.')}>⬇ Baixar CSV</button>
+        <button onClick={async () => setMsg(await copyCsv(csv())
+          ? 'CSV copiado. Cole num editor de texto e salve como .csv, ou cole direto numa planilha.'
+          : 'Não consegui copiar: o navegador não deu acesso à área de transferência. Tente “Baixar CSV”.')}>📋 Copiar CSV</button>
+      </div>
+      {msg && <p role="status">{msg}</p>}
+    </section>
   );
 }

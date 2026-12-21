@@ -74,9 +74,30 @@ ol.lines { padding-left: 34px; }
 .radio { display: block; margin: 6px 0; }
 input[type=email] { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); margin: 0 8px; min-height: 44px; }
 
+.session-list { list-style: none; padding: 0; margin: 8px 0; }
+.session-list a { display: flex; gap: 12px; align-items: center; padding: 8px 10px; min-height: 44px; border-radius: 8px; color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); }
+.session-list a:hover { background: var(--panel2); }
+.session-list li.next a { background: var(--panel2); border-left: 3px solid var(--accent); }
+.session-list li.done .case-title { text-decoration: line-through; opacity: 0.7; }
+.session-check { width: 1.6em; text-align: center; color: var(--accent); font-weight: 700; }
+.session-area { display: block; }
+.session-summary p { white-space: normal; }
+
+.bar { display: inline-block; height: 10px; width: 100%; background: var(--panel2); border-radius: 99px; overflow: hidden; vertical-align: middle; }
+.bar > span { display: block; height: 100%; background: var(--accent); }
+.stat-list { list-style: none; padding: 0; margin: 4px 0 12px; }
+.stat-list li { display: grid; grid-template-columns: minmax(120px, 1.2fr) 2fr minmax(90px, auto); gap: 10px; align-items: center; padding: 4px 0; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-width: 420px; margin-bottom: 12px; }
+.week-day { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.week-col { display: flex; align-items: flex-end; width: 22px; height: 70px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
+.week-col > span { display: block; width: 100%; background: var(--accent); }
+.week-n { font-size: 0.85em; }
+
 @media (max-width: 860px) {
   .case-grid { grid-template-columns: 1fr; }
   .case-list a { grid-template-columns: 1fr auto; }
   .case-list a .muted { grid-column: 1; }
   .schema-table ul { columns: 1; }
+  .stat-list li { grid-template-columns: 1fr auto; }
+  .stat-list li .bar { grid-column: 1 / -1; grid-row: 2; }
 }
