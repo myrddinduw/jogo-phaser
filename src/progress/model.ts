@@ -64,6 +64,29 @@ export function recordReview(p: Progress, caseId: string, correct: boolean, now:
   return { ...p, reviews: { ...p.reviews, [caseId]: next } };
 }
 
+/** Uma resposta dada na tela de caso. */
+export interface Answer {
+  caseId: string; correct: boolean; hintsUsed: number;
+  /** Só na revisão: a variante usada e se já houve resposta nesta tela. */
+  review?: { variante: number; jaRespondeu: boolean };
+  /** Evento desta resposta; null quando ele fica para depois. */
+  evento: ProgressEvent | null;
+}
+
+/**
+ * O que uma resposta grava no progresso: o registro do caso (ou o item de revisão) e o evento.
+ * Na revisão só a primeira resposta conta, para o item e para o evento: errar e acertar em seguida não vira
+ * um acerto na Sessão de hoje nem conta duas vezes na calibração e no acerto por conceito.
+ */
+export function recordAnswer(p: Progress, a: Answer, now: Date): Progress {
+  if (a.review?.jaRespondeu) return p;
+  let n = a.review
+    ? recordReview(p, a.caseId, a.correct, now, a.review.variante)
+    : recordResult(p, a.caseId, { correct: a.correct, hintsUsed: a.hintsUsed }, now);
+  if (a.evento) n = recordEvent(n, a.evento);
+  return n;
+}
+
 export interface ReviewVariant { variante: number; semente: 1 | 2; antiDecoreba: boolean }
 
 /**

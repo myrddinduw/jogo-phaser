@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { allCases, caseById, conceptCard } from '../content/index';
 import { isMobileFriendly, type Case } from '../content/schema';
-import { recordEvent, recordResult, recordReview, stars, type Confianca, type ProgressEvent } from '../progress/model';
+import { recordAnswer, recordEvent, recordReview, stars, type Confianca, type ProgressEvent } from '../progress/model';
 import { useProgress } from '../progress/useProgress';
 import { routeToHash } from '../app/router';
 import { HintPanel } from './HintPanel';
@@ -73,13 +73,11 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     if (extra.confianca !== undefined) evento.confianca = extra.confianca as Confianca;
     if (plano) evento.variante = plano.variante;
     const comReflexao = correct && !review && !!c.reflexao;
-    update((p) => {
-      let n = review
-        ? (reviewRecorded.current ? p : recordReview(p, c.id, correct, new Date(), plano?.variante ?? 0))
-        : recordResult(p, c.id, { correct, hintsUsed: hints }, new Date());
-      if (!comReflexao) n = recordEvent(n, evento);
-      return n;
-    });
+    const jaRespondeu = reviewRecorded.current;
+    update((p) => recordAnswer(p, {
+      caseId: c.id, correct, hintsUsed: hints, evento: comReflexao ? null : evento,
+      review: review ? { variante: plano?.variante ?? 0, jaRespondeu } : undefined,
+    }, new Date()));
     // Na revisão, só a primeira resposta conta.
     if (review) reviewRecorded.current = true;
     if (comReflexao) { pendente.current = evento; setPedeReflexao(true); }

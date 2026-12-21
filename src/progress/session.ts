@@ -22,7 +22,8 @@ function reviewsDoneToday(p: Progress, today: string): string[] {
 
 function reviewResult(p: Progress, today: string, caseId: string): Pick<SessionItem, 'done' | 'correct'> {
   const es = eventsOfDay(p, today).filter((e) => e.modo === 'revisao' && e.caseId === caseId);
-  if (es.length) return { done: true, correct: es[es.length - 1].correto };
+  // Só a primeira resposta da revisão conta (como em recordReview e recordAnswer).
+  if (es.length) return { done: true, correct: es[0].correto };
   const r = p.reviews[caseId];
   if (r && r.ultimaVariante !== undefined && dayOf(r.updatedAt) === today) return { done: true, correct: !!r.done || r.step > 0 };
   return { done: false, correct: null };

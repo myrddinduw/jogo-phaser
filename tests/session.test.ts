@@ -166,3 +166,34 @@ describe('accuracyByConcept', () => {
     expect(accuracyByConcept(emptyProgress(), cases)).toEqual([]);
   });
 });
+
+import { calibration, recordAnswer } from '../src/progress/model';
+
+describe('revisão: só a primeira resposta conta', () => {
+  const resposta = (p: Progress, correct: boolean, h: number, jaRespondeu: boolean) => recordAnswer(p, {
+    caseId: 'r2', correct, hintsUsed: 0, review: { variante: 0, jaRespondeu },
+    evento: ev('r2', iso(TODAY, h), correct, ['y'], 'revisao', { confianca: 2 }),
+  }, new Date(iso(TODAY, h)));
+
+  it('errar e depois acertar grava um evento só (o erro), e a sessão marca erro', () => {
+    const p = resposta(resposta(base(), false, 10, false), true, 11, true);
+    expect(p.events.filter((e) => e.modo === 'revisao')).toHaveLength(1);
+    expect(p.events[0].correto).toBe(false);
+    expect(p.reviews.r2.step).toBe(0);
+    expect(todaySession(p, TODAY, false, cases).itens.find((i) => i.caseId === 'r2')).toMatchObject({ done: true, correct: false });
+    expect(calibration(p)[2]).toMatchObject({ respostas: 1, acertos: 0 });
+    expect(accuracyByConcept(p, cases).find((a) => a.conceito === 'y')).toMatchObject({ respostas: 1, acertos: 0 });
+  });
+  it('fora da revisão, toda tentativa vira evento', () => {
+    let p = recordAnswer(emptyProgress(), { caseId: 'n1', correct: false, hintsUsed: 0, evento: ev('n1', iso(TODAY, 10), false, ['x']) }, new Date(iso(TODAY, 10)));
+    p = recordAnswer(p, { caseId: 'n1', correct: true, hintsUsed: 0, evento: ev('n1', iso(TODAY, 11), true, ['x']) }, new Date(iso(TODAY, 11)));
+    expect(p.events).toHaveLength(2);
+    expect(p.records.n1).toMatchObject({ solved: true, wrongAttempts: 1 });
+  });
+  it('com dois eventos de revisão no dia (dados antigos ou outro aparelho), vale o primeiro', () => {
+    let p = recordReview(base(), 'r2', false, d(TODAY));
+    p = recordEvent(p, ev('r2', iso(TODAY, 10), false, ['y'], 'revisao'));
+    p = recordEvent(p, ev('r2', iso(TODAY, 11), true, ['y'], 'revisao'));
+    expect(todaySession(p, TODAY, false, cases).itens.find((i) => i.caseId === 'r2')).toMatchObject({ done: true, correct: false });
+  });
+});
