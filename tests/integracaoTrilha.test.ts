@@ -90,7 +90,7 @@ describe('Sessão de hoje com a Trilha', () => {
     // hoje acerta várias de porcentagem: o ponto fraco mudaria, mas o item do dia continua o mesmo
     for (let i = 0; i < QUESTOES_TREINO_TRILHA; i++) p = recordEvent(p, evApt('porcentagem', d(TODAY, 9 + i), true, 10 + i));
     const depois = todaySession(p, TODAY, false, cases, { trilha: true }).itens.at(-1)!;
-    expect(depois.trilha?.categoria).toBe('porcentagem');
+    expect(depois.trilha).toMatchObject({ categoria: 'porcentagem' });
     expect(depois).toMatchObject({ done: true, correct: true });
   });
 

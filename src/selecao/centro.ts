@@ -1,5 +1,5 @@
 import type { CategoriaAptidao } from '../aptidao/types';
-import { acertoRecente, categoriaDeAptId, pontoFraco } from '../aptidao/simulado';
+import { acertoRecente, categoriaDeAptId, pontoFraco } from '../aptidao/trilha';
 import { historiasAtivas, tipoDoItemDeRevisao, type Progress } from '../progress/model';
 import type { SelecaoCase } from './cases';
 import { etapasFeitasPorEventos } from './casesUi';

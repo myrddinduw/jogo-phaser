@@ -9,22 +9,11 @@ import { gerar as velocidade } from './velocidade';
 import { gerar as matrizes } from './matrizes';
 
 export type { CategoriaAptidao, Dificuldade, Gerador, Questao } from './types';
+export { CATEGORIAS, ROTULOS } from './categorias';
 
 /** As matrizes entram na junção com a etapa que cria `matrizes.ts`. */
 export const GERADORES: Record<CategoriaAptidao, Gerador> = {
   sequencias, matrizes, porcentagem, tabelas, logica, deducao, velocidade,
-};
-
-export const CATEGORIAS: CategoriaAptidao[] = ['sequencias', 'matrizes', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade'];
-
-export const ROTULOS: Record<CategoriaAptidao, string> = {
-  sequencias: 'Sequências',
-  matrizes: 'Matrizes',
-  porcentagem: 'Porcentagem',
-  tabelas: 'Tabelas e gráficos',
-  logica: 'Lógica',
-  deducao: 'Dedução',
-  velocidade: 'Velocidade',
 };
 
 export function gerarQuestao(categoria: CategoriaAptidao, seed: number, dificuldade: Dificuldade): Questao {

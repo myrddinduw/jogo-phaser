@@ -1,6 +1,6 @@
 import { isMobileFriendly, type Case } from '../content/schema';
 import type { CategoriaAptidao } from '../aptidao/types';
-import { categoriaDeAptId, itemDaTrilha } from '../aptidao/simulado';
+import { categoriaDeAptId, itemDaTrilha } from '../aptidao/trilha';
 import {
   addDays, isAnswerEvent, isDistrictUnlocked, localDay, reviewQueue, tipoDoItemDeRevisao, type Progress, type ProgressEvent,
 } from './model';
