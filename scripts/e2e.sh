@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builda, sobe o preview e roda o teste de ponta a ponta.
+# Builda, sobe o preview e roda os testes de ponta a ponta (smoke e Trilha de Seleção).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 npm run build >/dev/null
@@ -8,3 +8,4 @@ PID=$!
 trap 'kill -- -$PID 2>/dev/null || true' EXIT  # o grupo todo: o npx deixa o vite como filho
 sleep 2
 node tests/e2e/smoke.cjs
+node tests/e2e/trilha.cjs
