@@ -50,7 +50,7 @@ async function openCase(page, id) {
   await desk.click('.reflection >> text=Guardar');
   await desk.waitForSelector('text=Anotado no seu histórico');
   const salvo = JSON.parse(await desk.evaluate((k) => localStorage.getItem(k), STORAGE_KEY));
-  const ev = salvo.events.find((e) => e.caseId === 'd1-01' && e.correto);
+  const ev = salvo.events.find((e) => e.caseId === 'd1-01' && e.reflexao === REFLEXAO);
   check(ev && ev.reflexao === REFLEXAO, 'reflexão salva no histórico do aparelho');
 
   await desk.goto(BASE + '#/');
