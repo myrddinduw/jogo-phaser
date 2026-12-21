@@ -4,6 +4,7 @@ import { loadLocal, saveLocal } from './store';
 import { currentUserId, getSupabase, pullAndMerge, push, supabaseEnabled } from './sync';
 import { syncCycle } from './syncCycle';
 import { authParamsIn, finishLoginRedirect } from '../app/router';
+import { avisoDoLinkDeLogin, type ErroDeLogin } from './loginLink';
 
 export type SyncStatus = 'desligado' | 'sem-login' | 'sincronizando' | 'sincronizado' | 'offline' | 'erro';
 
@@ -22,6 +23,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<Progress>(() => loadLocal());
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(supabaseEnabled() ? 'sem-login' : 'desligado');
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [avisoLogin, setAvisoLogin] = useState<string | null>(null);
   const latest = useRef(progress);
   const timer = useRef<number | undefined>(undefined);
 
@@ -57,13 +59,19 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabaseEnabled()) return;
     // Lido antes de o cliente carregar: ele mesmo troca o ?code= pela sessão e o tira da URL.
-    const voltandoDoLogin = authParamsIn(location.search);
+    const busca = location.search;
+    const voltandoDoLogin = authParamsIn(busca);
     let unsub: (() => void) | undefined;
     let ativo = true;
     void getSupabase().then(async (sb) => {
       if (voltandoDoLogin) {
-        await sb.auth.getSession().catch(() => undefined); // espera a troca do código terminar
-        if (ativo) finishLoginRedirect();
+        // Espera a troca do código terminar; sem sessão no fim, diz o porquê (ex.: link aberto noutro navegador).
+        const { error } = await sb.auth.initialize().catch((e: unknown) => ({ error: e as ErroDeLogin }));
+        const sessao = await sb.auth.getSession().then((r) => r.data.session, () => null);
+        if (ativo) {
+          setAvisoLogin(avisoDoLinkDeLogin({ search: busca, erro: error, temSessao: !!sessao }));
+          finishLoginRedirect();
+        }
       }
       if (!ativo) return;
       const { data } = sb.auth.onAuthStateChange((_e, session) => {
@@ -79,6 +87,12 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   return (
     <ProgressContext.Provider value={{ progress, update, syncStatus, userEmail, syncNow: () => void syncNow(), replace: commit }}>
+      {avisoLogin && (
+        <div className="aviso-login" role="alert">
+          <p>{avisoLogin}</p>
+          <button type="button" onClick={() => setAvisoLogin(null)}>Entendi</button>
+        </div>
+      )}
       {children}
     </ProgressContext.Provider>
   );
