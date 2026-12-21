@@ -185,3 +185,75 @@ describe('registros de caso: resolvido nunca volta', () => {
     expect(mergeProgress(a, a)).toEqual(a);
   });
 });
+
+import { apagarHistoria, salvarHistoria } from '../src/progress/model';
+
+describe('histórias STAR na sincronização', () => {
+  const h = { id: 'h1', titulo: 'Hackathon', tema: 'hackathon', situacao: 'S', tarefa: 'T', acao: 'A', resultado: 'R', palavrasChave: ['equipe'] };
+  const t = (s: string) => new Date(`2026-12-2${s}T10:00:00Z`);
+  it('linhas hist:<id> ida e volta', () => {
+    let p = salvarHistoria(emptyProgress(), h, t('1'));
+    p = apagarHistoria(salvarHistoria(p, { ...h, id: 'h2' }, t('1')), 'h2', t('2'));
+    const rows = toRows(p, 'u1');
+    expect(rows.map((r) => r.item_id).sort()).toEqual(['hist:h1', 'hist:h2']);
+    expect(rows.find((r) => r.item_id === 'hist:h2')?.updated_at).toBe('2026-12-22T10:00:00.000Z');
+    expect(fromRows(rows)).toEqual(p);
+  });
+  it('a versão mais recente vence, nos dois sentidos', () => {
+    const a = salvarHistoria(emptyProgress(), h, t('1'));
+    const b = salvarHistoria(emptyProgress(), { ...h, resultado: 'R editado' }, t('2'));
+    expect(mergeProgress(a, b).historias.h1.resultado).toBe('R editado');
+    expect(mergeProgress(b, a)).toEqual(mergeProgress(a, b));
+  });
+  it('apagada não volta quando a versão apagada é a mais recente', () => {
+    const celular = salvarHistoria(emptyProgress(), h, t('1'));
+    const pc = apagarHistoria(celular, 'h1', t('3'));
+    const celularEditou = salvarHistoria(celular, { ...h, acao: 'A2' }, t('2'));
+    for (const m of [mergeProgress(celularEditou, pc), mergeProgress(pc, celularEditou)]) {
+      expect(m.historias.h1.apagada).toBe(true);
+    }
+    // e o aparelho desatualizado não a ressuscita depois de mesclar
+    const m = mergeProgress(celularEditou, pc);
+    expect(salvarHistoria(m, { ...h, acao: 'A3' }, t('4')).historias.h1.apagada).toBe(true);
+  });
+  it('edição mais recente que a apagada vence (regra única: mais recente)', () => {
+    const a = apagarHistoria(salvarHistoria(emptyProgress(), h, t('1')), 'h1', t('2'));
+    const b = salvarHistoria(emptyProgress(), { ...h, acao: 'A tardia' }, t('3'));
+    expect(mergeProgress(a, b).historias.h1).toMatchObject({ acao: 'A tardia' });
+    expect(mergeProgress(a, b).historias.h1.apagada).toBeUndefined();
+  });
+  it('empate de data: apagada vence, nos dois sentidos; mescla idempotente', () => {
+    const a = apagarHistoria(salvarHistoria(emptyProgress(), h, t('1')), 'h1', t('2'));
+    const b = salvarHistoria(emptyProgress(), { ...h, acao: 'mesmo instante' }, t('2'));
+    expect(mergeProgress(a, b).historias.h1.apagada).toBe(true);
+    expect(mergeProgress(b, a).historias.h1.apagada).toBe(true);
+    const m = mergeProgress(a, b);
+    expect(mergeProgress(m, m)).toEqual(m);
+  });
+  it('empate de data entre duas edições: resultado igual nos dois sentidos', () => {
+    const a = salvarHistoria(emptyProgress(), { ...h, acao: 'x' }, t('2'));
+    const b = salvarHistoria(emptyProgress(), { ...h, acao: 'y' }, t('2'));
+    expect(mergeProgress(a, b)).toEqual(mergeProgress(b, a));
+  });
+  it('histórias de aparelhos diferentes somam e não mexem nas outras regras', () => {
+    const a = recordResult(salvarHistoria(emptyProgress(), h, t('1')), 'c1', { correct: true, hintsUsed: 0 }, t('1'));
+    const b = salvarHistoria(emptyProgress(), { ...h, id: 'h2' }, t('1'));
+    const m = mergeProgress(a, b);
+    expect(Object.keys(m.historias).sort()).toEqual(['h1', 'h2']);
+    expect(m.records.c1.solved).toBe(true);
+  });
+  it('progresso salvo antes das histórias carrega (local e nuvem)', () => {
+    const s = new MemStorage();
+    s.setItem(STORAGE_KEY, JSON.stringify({ records: {}, reviews: {}, placement: null, events: [] }));
+    expect(loadLocal(s).historias).toEqual({});
+    const antigo = { records: {}, reviews: {}, placement: null, events: [] } as unknown as Parameters<typeof mergeProgress>[0];
+    expect(mergeProgress(antigo, salvarHistoria(emptyProgress(), h, t('1'))).historias.h1.titulo).toBe('Hackathon');
+    expect(mergeProgress(antigo, antigo).historias).toEqual({});
+  });
+  it('histórias salvas voltam iguais do armazenamento local', () => {
+    const s = new MemStorage();
+    const p = apagarHistoria(salvarHistoria(salvarHistoria(emptyProgress(), h, t('1')), { ...h, id: 'h2' }, t('1')), 'h2', t('2'));
+    saveLocal(p, s);
+    expect(loadLocal(s)).toEqual(p);
+  });
+});

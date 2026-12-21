@@ -1,0 +1,106 @@
+# Modelos para montar histórias STAR (Situação, Tarefa, Ação, Resultado).
+# Formato em src/selecao/entrevista.ts. Os exemplos são genéricos e fictícios: servem de forma, não de conteúdo.
+modelos:
+  - id: projeto-dados-publicos
+    tema: Um projeto com dados públicos
+    perguntas:
+      situacao:
+        - Que base pública você usou (governo, IBGE, transporte, saúde) e por que ela chamou sua atenção?
+        - Que pergunta você queria responder com esses dados?
+      tarefa:
+        - O que você se propôs a entregar (painel, relatório, notebook) e para quem?
+        - Havia prazo ou alguma restrição (dados incompletos, ferramenta, tempo)?
+      acao:
+        - Como você limpou e juntou os dados? Que problema de qualidade apareceu?
+        - Que ferramentas você usou (SQL, Python, Excel, Power BI) e por que essas?
+        - Que decisão técnica você tomou por conta própria e como a justificou?
+      resultado:
+        - Que número resume o que você descobriu ou entregou?
+        - Quem usou o resultado, ou o que você faria diferente hoje?
+    exemplo:
+      situacao: Numa disciplina, notei que os dados abertos de ônibus da minha cidade tinham horários previstos e realizados, mas ninguém da turma tinha olhado os atrasos.
+      tarefa: Quis descobrir quais linhas atrasavam mais e entregar um painel simples em três semanas.
+      acao: Baixei seis meses de registros, tirei 4% de linhas duplicadas com SQL, calculei o atraso médio por linha e por faixa de horário e montei o painel no Power BI.
+      resultado: Mostrei que 5 das 80 linhas concentravam 40% dos atrasos no horário de pico; o professor usou o painel como exemplo na turma seguinte.
+
+  - id: hackathon
+    tema: Um hackathon ou desafio em equipe
+    perguntas:
+      situacao:
+        - Qual era o desafio do hackathon e quanto tempo vocês tinham?
+        - Como a equipe se formou?
+      tarefa:
+        - Qual era o seu papel na equipe?
+        - O que precisava estar pronto na hora da apresentação?
+      acao:
+        - O que você fez de concreto (dados, modelo, apresentação)?
+        - Como vocês dividiram o trabalho e resolveram desacordos?
+        - O que você cortou do plano para caber no tempo?
+      resultado:
+        - Como foi a avaliação (colocação, nota, comentário da banca)?
+        - O que você aprendeu sobre trabalhar sob pressão?
+    exemplo:
+      situacao: Num hackathon de 36 horas sobre mobilidade urbana, entrei numa equipe de quatro pessoas que não se conheciam.
+      tarefa: Fiquei com a parte de dados, que precisava estar pronta até a manhã do segundo dia para dar tempo de montar a apresentação.
+      acao: Propus começar com uma pergunta só, organizei as bases numa planilha compartilhada e escrevi as consultas que alimentaram os três gráficos da apresentação.
+      resultado: Ficamos em 3º lugar entre 22 equipes, e a banca elogiou a clareza dos números.
+
+  - id: back-office
+    tema: Rotina de back-office com relatórios e fechamento diário
+    perguntas:
+      situacao:
+        - Que rotina era essa (conciliação, relatórios, fechamento do dia) e quem dependia dela?
+        - Qual era o problema ou o risco dessa rotina?
+      tarefa:
+        - Pelo que você era responsável no dia a dia?
+        - Que meta ou prazo existia (horário do fechamento, número de erros)?
+      acao:
+        - O que você mudou ou criou (checklist, fórmula, planilha, consulta)?
+        - Como você garantiu que os números batiam?
+      resultado:
+        - Quanto tempo ou quantos erros você economizou? Dá para dizer em número?
+        - Alguém passou a usar o que você criou?
+    exemplo:
+      situacao: Numa área administrativa, o fechamento diário dependia de copiar valores de três planilhas à mão, e às vezes saía com diferenças.
+      tarefa: Eu precisava entregar o relatório do dia até as 18h, com os totais conferidos.
+      acao: Montei uma planilha com PROCX e SOMASES que puxava os valores sozinha e uma aba de conferência que marcava em vermelho qualquer total que não batesse.
+      resultado: O fechamento passou de cerca de 2 horas para 40 minutos, e as diferenças no mês seguinte caíram de 6 para nenhuma.
+
+  - id: erro-aprendizado
+    tema: Um erro que virou aprendizado
+    perguntas:
+      situacao:
+        - Que erro foi esse e em que contexto ele aconteceu?
+        - Quem percebeu o erro e qual foi o impacto?
+      tarefa:
+        - O que precisava ser corrigido, e até quando?
+      acao:
+        - Como você assumiu o erro e o que fez para corrigir?
+        - O que você mudou no seu jeito de trabalhar para não repetir?
+      resultado:
+        - Como ficou a situação depois da correção?
+        - Que hábito novo você mantém até hoje por causa disso?
+    exemplo:
+      situacao: Num trabalho em grupo, entreguei uma análise com a média de gastos por cliente, mas a junção das tabelas duplicava clientes com mais de um cartão.
+      tarefa: Precisava corrigir o número antes da apresentação, dois dias depois.
+      acao: Avisei o grupo assim que percebi, refiz a consulta contando clientes distintos e passei a comparar o total de linhas antes e depois de cada junção.
+      resultado: A média correta era 18% menor; corrigimos a tempo, e a conferência de linhas virou um passo fixo do meu checklist.
+
+  - id: aprender-rapido
+    tema: Aprender algo novo em pouco tempo
+    perguntas:
+      situacao:
+        - O que você precisou aprender e por quê (curso, trabalho, projeto)?
+      tarefa:
+        - Em quanto tempo, e o que contava como "aprendi"?
+      acao:
+        - Como você estudou (documentação, curso, projeto pequeno, pedir ajuda)?
+        - Como você testou se tinha aprendido de verdade?
+      resultado:
+        - O que você conseguiu fazer no fim do prazo?
+        - Como esse aprendizado foi usado depois?
+    exemplo:
+      situacao: Num projeto da faculdade, a equipe decidiu entregar a análise em Python, e eu só tinha usado Excel.
+      tarefa: Eu tinha duas semanas para conseguir limpar e agrupar os dados com pandas.
+      acao: Refiz no pandas, passo a passo, uma análise que eu já sabia fazer no Excel, conferindo cada total com a planilha.
+      resultado: Na segunda semana escrevi sem ajuda o notebook de limpeza, que reduziu de 10 para 2 minutos o tempo de atualizar os dados.
