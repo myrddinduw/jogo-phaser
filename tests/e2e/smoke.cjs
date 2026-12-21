@@ -1,6 +1,10 @@
 // Teste de ponta a ponta no Chromium headless sobre o `vite preview` (porta 4173).
+const fs = require('fs');
 const { chromium } = require('playwright');
 const BASE = 'http://localhost:4173/';
+const STORAGE_KEY = 'detetive.progress.v1';
+const CSV_CABECALHO = 'data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao';
+const LIMITE_LEVE_MS = 3000;
 
 async function typeSql(page, sql) {
   await page.waitForSelector('.cm-content');
@@ -16,65 +20,143 @@ async function passConcepts(page) {
   while (await b.count()) { await b.click(); await page.waitForTimeout(50); }
 }
 
+async function openCase(page, id) {
+  await page.goto(BASE + '#/caso/' + id);
+  await passConcepts(page);
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
   const watch = (page) => { page.on('pageerror', (e) => errors.push(e.message)); };
   const check = (cond, msg) => { if (!cond) throw new Error(msg); console.log('✓', msg); };
 
-  // Computador
-  const desk = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  // ---------- Computador ----------
+  const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true });
+  const desk = await deskCtx.newPage();
   watch(desk);
   await desk.goto(BASE + '#/caso/d1-01');
   await desk.waitForSelector('.concept');
   check(true, 'cartão de conceito abre antes do primeiro caso do conceito');
   await passConcepts(desk);
-  await typeSql(desk, 'SELECT nome, cidade FROM agencias;');
+  await typeSql(desk, "SELECT nome, cidade, segmento FROM clientes WHERE segmento = 'private';");
   await desk.click('text=Entregar resposta');
   await desk.waitForSelector('text=Caso resolvido', { timeout: 90000 });
   check(true, 'caso d1-01 resolvido com a consulta digitada');
+
+  // Reflexão depois do acerto
+  const REFLEXAO = 'Porque private é um texto e não o nome de uma coluna';
+  await desk.fill('#reflexao', REFLEXAO);
+  await desk.click('.reflection >> text=Guardar');
+  await desk.waitForSelector('text=Anotado no seu histórico');
+  const salvo = JSON.parse(await desk.evaluate((k) => localStorage.getItem(k), STORAGE_KEY));
+  const ev = salvo.events.find((e) => e.caseId === 'd1-01' && e.correto);
+  check(ev && ev.reflexao === REFLEXAO, 'reflexão salva no histórico do aparelho');
+
   await desk.goto(BASE + '#/');
   await desk.reload();
   await desk.waitForSelector('.case-list');
   const firstStars = await desk.locator('.case-list li').first().locator('.stars').innerText();
   check(firstStars === '★★★', `estrelas persistem após recarregar (${firstStars})`);
 
-  await desk.goto(BASE + '#/caso/d1-02');
-  await passConcepts(desk);
+  // Exportar CSV
+  await desk.goto(BASE + '#/perfil');
+  await desk.waitForSelector('text=Baixar CSV');
+  const [download] = await Promise.all([desk.waitForEvent('download'), desk.click('text=Baixar CSV')]);
+  const csvPath = await download.path();
+  const csv = fs.readFileSync(csvPath, 'utf8').replace(/^\uFEFF/, '');
+  check(/^detetive-historico-\d{4}-\d{2}-\d{2}\.csv$/.test(download.suggestedFilename()), `CSV baixado (${download.suggestedFilename()})`);
+  check(csv.split('\r\n')[0] === CSV_CABECALHO, 'CSV com o cabeçalho certo');
+  check(csv.includes(REFLEXAO), 'CSV traz a reflexão');
+
+  // Resposta errada: explica a diferença sem revelar a resposta
+  await openCase(desk, 'd1-02');
   await typeSql(desk, 'SELECT nome FROM clientes');
   await desk.click('text=Entregar resposta');
   await desk.waitForSelector('.verdict.wrong', { timeout: 60000 });
   const wrong = await desk.locator('.verdict.wrong').innerText();
-  check(/1 coluna; o esperado tem 2/.test(wrong), 'resposta errada explica a diferença sem revelar a resposta');
+  check(/1 coluna; o esperado tem 3/.test(wrong), 'resposta errada explica a diferença sem revelar a resposta');
 
+  // Diagnóstico sem nenhuma linha do esperado: pega valores do esperado executando a oficial, recarrega e
+  // entrega uma resposta com as mesmas colunas e linhas erradas.
+  await typeSql(desk, "SELECT id, nome, renda_mensal FROM clientes WHERE segmento = 'alta_renda' ORDER BY renda_mensal DESC, id LIMIT 10");
+  await desk.click('text=▶ Executar');
+  await desk.waitForSelector('.result >> text=10 linhas', { timeout: 60000 });
+  const rendasEsperadas = await desk.locator('.result tbody tr td:nth-child(3)').allInnerTexts();
+  check(rendasEsperadas.length === 10, 'consulta oficial do d1-02 executada para pegar valores do esperado');
+  await desk.reload();
+  await passConcepts(desk);
+  await typeSql(desk, "SELECT id, nome, renda_mensal FROM clientes WHERE segmento = 'varejo' ORDER BY renda_mensal DESC, id LIMIT 10");
+  await desk.click('text=Entregar resposta');
+  await desk.waitForSelector('.verdict.wrong', { timeout: 60000 });
+  const pagina = await desk.locator('body').innerText();
+  const vazou = rendasEsperadas.filter((r) => pagina.includes(r));
+  check(vazou.length === 0, `diagnóstico não mostra nenhuma linha do esperado (vazou: ${JSON.stringify(vazou)})`);
+  check(/sobra/.test(await desk.locator('.verdict.wrong').innerText()), 'diagnóstico mostra as linhas que sobram do seu resultado');
+
+  // Comandos recusados
   await typeSql(desk, 'DROP TABLE clientes');
-  await desk.click('text=Executar');
+  await desk.click('text=▶ Executar');
   await desk.waitForSelector('.error');
   check(/só vale consultar/.test(await desk.locator('.error').innerText()), 'comando que altera o banco é recusado');
+  await typeSql(desk, "SELECT * FROM read_csv('https://exemplo.com/dados.csv')");
+  await desk.click('text=▶ Executar');
+  await desk.waitForSelector('.error >> text=de fora do Banco Aurora', { timeout: 20000 });
+  check((await desk.locator('.error').innerText()).includes('Aqui não dá para ler arquivos ou endereços de fora do Banco Aurora.'),
+    'read_csv de endereço externo é recusado');
 
-  // Celular
+  // Consulta pesada cancelada pelo tempo; a seguinte funciona
+  await typeSql(desk, 'SELECT count(*) FROM transacoes a, transacoes b, transacoes c');
+  const t0 = Date.now();
+  await desk.click('text=▶ Executar');
+  await desk.waitForSelector('.error >> text=A consulta demorou demais', { timeout: 30000 });
+  check(true, `consulta pesada cancelada pelo tempo (${Date.now() - t0} ms)`);
+  await typeSql(desk, 'SELECT 41 + 1 AS resposta');
+  await desk.click('text=▶ Executar');
+  await desk.waitForSelector('.result td >> text=42', { timeout: 20000 });
+  check(true, 'a consulta seguinte funciona depois do tempo esgotado');
+
+  // Muitas linhas: mostra só 500
+  await typeSql(desk, 'SELECT * FROM transacoes');
+  await desk.click('text=▶ Executar');
+  await desk.waitForSelector('.result >> text=500', { timeout: 60000 });
+  check(await desk.locator('.result tbody tr').count() === 500, 'resultado grande mostra só 500 linhas');
+
+  // Rota com ?code= (volta do login) abre o caso certo
+  await desk.goto(BASE + '?code=abc#/caso/d1-03');
+  await desk.waitForSelector('.case-head h2');
+  check((await desk.locator('.case-head h2').innerText()).includes('O telefone que não existe'), "rota '?code=abc#/caso/d1-03' abre o caso d1-03");
+
+  // ---------- Celular (modo leve) ----------
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const phone = await ctx.newPage();
   watch(phone);
   const heavy = [];
-  phone.on('request', (r) => { const u = r.url(); if (u.endsWith('.wasm') || /CityMap|duckBrowser|InvestigationChallenge/.test(u)) heavy.push(u); });
+  phone.on('request', (r) => {
+    const u = r.url();
+    if (/\.wasm(\?|$)/.test(u) || /CityMap|duckBrowser|duckdb|InvestigationChallenge|phaser|codemirror/i.test(u)) heavy.push(u);
+  });
+  const tLeve = Date.now();
   await phone.goto(BASE);
-  await phone.waitForSelector('.app.light');
-  await phone.goto(BASE + '#/caso/d1-06');
-  await passConcepts(phone);
-  await phone.click('.option >> text=FALSE');
+  await phone.waitForSelector('.app.light .case-list a', { state: 'visible' });
+  const msLeve = Date.now() - tLeve;
+  console.log(`  tempo até a primeira tela interativa no modo leve: ${msLeve} ms`);
+  check(msLeve <= LIMITE_LEVE_MS, `modo leve interativo em até ${LIMITE_LEVE_MS} ms (${msLeve} ms)`);
+
+  await openCase(phone, 'd1-05');
+  await phone.waitForSelector('text=Cronometrado');
+  await phone.click('.option:text-is("FALSE, TRUE, NULL")');
   await phone.click('text=Tenho certeza');
   await phone.click('text=Confirmar resposta');
   await phone.waitForSelector('text=Caso resolvido');
-  check(true, 'enigma de lógica resolvido no celular');
-  await phone.goto(BASE + '#/caso/d1-05');
-  await passConcepts(phone);
-  await phone.click('.line >> nth=2');
+  check(true, 'enigma de lógica cronometrado, com confiança, resolvido no celular');
+  await openCase(phone, 'd1-06');
+  await phone.click('.line >> nth=1');
   await phone.waitForSelector('text=Caso resolvido');
   check(true, 'achar o erro tocando na linha, no celular');
   await phone.goto(BASE + '#/');
   await phone.waitForSelector('.case-list');
-  check(heavy.length === 0, `modo leve não baixa DuckDB, Phaser nem editor (${heavy.length} arquivos pesados)`);
+  check(heavy.length === 0, `modo leve não baixa .wasm, DuckDB, Phaser nem editor (${heavy.length} arquivos pesados: ${heavy.join(', ')})`);
 
   check(errors.length === 0, `sem erros no navegador ${JSON.stringify(errors)}`);
   await browser.close();
