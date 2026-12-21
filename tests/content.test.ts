@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { allCases } from '../src/content/index';
 import { serializeRows, type Case, type MiniTabela } from '../src/content/schema';
 import { compareResults } from '../src/engine/compare';
+import { portabilityNotes } from '../src/engine/portability';
 import { createNodeRunner, type NodeRunner } from './node/duckNode';
 
 let A: NodeRunner, B: NodeRunner, Aembaralhada: NodeRunner;
@@ -82,7 +83,17 @@ describe('conteúdo', () => {
     }
   });
 
-  it.todo('nenhuma consulta oficial usa sintaxe que portabilityNotes marca, salvo com permite_duckdb e explicação citando a diferença');
+  it('nenhuma consulta oficial usa sintaxe que portabilityNotes marca, salvo com permite_duckdb e explicação citando a diferença', () => {
+    // LIMIT é só uma nota (funciona em PostgreSQL, MySQL, SQLite e DuckDB), não sintaxe exclusiva.
+    for (const c of cases) {
+      const consultas = [c.consultaOficial, ...(c.etapas ?? []).map((e) => e.consultaOficial)].filter(Boolean) as string[];
+      for (const sql of consultas) {
+        const notas = portabilityNotes(sql, { ignorar: ['limit'] });
+        if (c.permiteDuckdb) expect(c.explicacao, `${c.id}: explicação deve citar o DuckDB`).toMatch(/DuckDB/);
+        else expect(notas, `${c.id}`).toEqual([]);
+      }
+    }
+  });
 
   it.each(cases.filter((c) => c.tipo === 'montar-pecas').map((c) => [c.id, c] as [string, Case]))('%s: as peças certas formam a consulta oficial', async (_id, c) => {
     const montada = c.respostaPecas!.map((i) => c.pecas![i]).join(' ');
