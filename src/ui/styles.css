@@ -66,6 +66,7 @@ td.null { color: var(--muted); font-style: italic; }
 .options { display: flex; flex-direction: column; }
 .option { text-align: left; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
 .option.crossed, .line.crossed { text-decoration: line-through; opacity: 0.5; }
+.option.selected, .line.selected { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -3px; font-weight: 600; }
 .strip, .bank { display: flex; flex-wrap: wrap; gap: 6px; min-height: 52px; padding: 8px; border: 1px dashed var(--line); border-radius: 8px; margin: 8px 0; }
 .piece { font-family: ui-monospace, Menlo, Consolas, monospace; margin: 0; }
 .piece.placed { background: #2b2a1d; border-color: var(--accent); }
