@@ -11,7 +11,7 @@ import { rascContrapositiva, rascModus, rascNegacaoAlgum, rascNegacaoTodo, rascW
 import { montarDeducao, solucoes, type Pista } from '../src/aptidao/deducao';
 import { diferencas, rascContagem } from '../src/aptidao/velocidade';
 
-const SEIS = ['sequencias', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade'] as const;
+const SEIS = ['sequencias', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade', 'metricas'] as const;
 const DIFS: Dificuldade[] = [1, 2, 3];
 const SEMENTES = 1000;
 
@@ -35,17 +35,20 @@ const CARGA: Record<(typeof SEIS)[number], (q: Questao, seed: number, d: Dificul
   },
   // mais caracteres para comparar
   velocidade: (q) => (q.tabela?.linhas ?? []).reduce((s, l) => s + String(l[1]).length + String(l[2]).length, 0),
+  // bases maiores e classe mais rara: o maior número da matriz cresce com a dificuldade
+  metricas: (q) => Math.max(...numeros(q.enunciado), ...(q.tabela?.linhas ?? []).flat().filter((v): v is number => typeof v === 'number')),
 };
 
 describe('registro da Sala de Testes', () => {
-  it('as 7 categorias têm gerador registrado, inclusive matrizes', () => {
+  it('as 8 categorias têm gerador registrado, inclusive matrizes e métricas', () => {
     for (const c of CATEGORIAS) expect(typeof GERADORES[c], c).toBe('function');
     const q = gerarQuestao('matrizes', 3, 2);
     expect(q.id).toBe('matrizes:3:2');
     expect(q.opcoesSvg?.length).toBe(q.opcoes.length);
   });
-  it('lista as 7 categorias com rótulos e as 6 desta etapa registradas', () => {
-    expect(CATEGORIAS).toEqual(['sequencias', 'matrizes', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade']);
+  it('lista as 8 categorias com rótulos e as geradas por texto registradas', () => {
+    expect(CATEGORIAS).toEqual(['sequencias', 'matrizes', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade', 'metricas']);
+    expect(ROTULOS.metricas).toBe('Métricas de modelo');
     for (const c of CATEGORIAS) expect(ROTULOS[c].length).toBeGreaterThan(2);
     for (const c of SEIS) expect(typeof GERADORES[c]).toBe('function');
   });

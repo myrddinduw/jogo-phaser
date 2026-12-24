@@ -4,7 +4,7 @@
  */
 import type { CategoriaAptidao } from './types';
 
-export const CATEGORIAS: CategoriaAptidao[] = ['sequencias', 'matrizes', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade'];
+export const CATEGORIAS: CategoriaAptidao[] = ['sequencias', 'matrizes', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade', 'metricas'];
 
 export const ROTULOS: Record<CategoriaAptidao, string> = {
   sequencias: 'Sequências',
@@ -14,4 +14,5 @@ export const ROTULOS: Record<CategoriaAptidao, string> = {
   logica: 'Lógica',
   deducao: 'Dedução',
   velocidade: 'Velocidade',
+  metricas: 'Métricas de modelo',
 };

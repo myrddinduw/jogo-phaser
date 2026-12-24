@@ -31,12 +31,13 @@ describe('montarSimulado', () => {
     expect(montarSimulado(20, 5)).not.toEqual(montarSimulado(20, 6));
   });
 
-  it('mistura categorias: todas as 7 no de 20, ao menos 5 no de 10, sem duas iguais seguidas', () => {
+  it('mistura categorias: todas as 8 (com métricas) no de 20 e no de 10, sem duas iguais seguidas', () => {
     for (let s = 1; s <= 200; s++) {
       for (const tipo of [10, 20] as const) {
         const { itens } = montarSimulado(tipo, s);
         const cats = new Set(itens.map((i) => i.categoria));
-        expect(cats.size).toBeGreaterThanOrEqual(tipo === 20 ? 7 : 5);
+        expect(cats.size).toBe(CATEGORIAS.length);
+        expect(cats.has('metricas')).toBe(true);
         for (let i = 1; i < itens.length; i++) expect(itens[i].categoria).not.toBe(itens[i - 1].categoria);
       }
     }

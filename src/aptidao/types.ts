@@ -1,7 +1,7 @@
 /** Tipos compartilhados da Sala de Testes (Projeto 2). Mudança aqui = registrar no plano. */
 
 export type CategoriaAptidao =
-  | 'sequencias' | 'matrizes' | 'porcentagem' | 'tabelas' | 'logica' | 'deducao' | 'velocidade';
+  | 'sequencias' | 'matrizes' | 'porcentagem' | 'tabelas' | 'logica' | 'deducao' | 'velocidade' | 'metricas';
 
 export type Dificuldade = 1 | 2 | 3;
 

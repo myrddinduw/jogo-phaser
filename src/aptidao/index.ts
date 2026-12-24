@@ -7,13 +7,14 @@ import { gerar as tabelas } from './tabelas';
 import type { CategoriaAptidao, Dificuldade, Gerador, Questao } from './types';
 import { gerar as velocidade } from './velocidade';
 import { gerar as matrizes } from './matrizes';
+import { gerar as metricas } from './metricas';
 
 export type { CategoriaAptidao, Dificuldade, Gerador, Questao } from './types';
 export { CATEGORIAS, ROTULOS } from './categorias';
 
 /** As matrizes entram na junção com a etapa que cria `matrizes.ts`. */
 export const GERADORES: Record<CategoriaAptidao, Gerador> = {
-  sequencias, matrizes, porcentagem, tabelas, logica, deducao, velocidade,
+  sequencias, matrizes, porcentagem, tabelas, logica, deducao, velocidade, metricas,
 };
 
 export function gerarQuestao(categoria: CategoriaAptidao, seed: number, dificuldade: Dificuldade): Questao {

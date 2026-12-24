@@ -30,7 +30,7 @@ export default function CentroScreen() {
             <span className="centro-icone" aria-hidden="true">⏱️</span>
             <span className="centro-texto">
               <strong>Sala de Testes</strong>
-              <span className="muted">Sequências, matrizes, porcentagem, tabelas, lógica, dedução e velocidade.</span>
+              <span className="muted">Sequências, matrizes, porcentagem, tabelas, lógica, dedução, velocidade e métricas de modelo.</span>
               <span className="centro-resumo">
                 <span>{andamento ? `Simulado de ${andamento.tipo} min em andamento: continue de onde parou.`
                   : r.pontoFraco ? `Ponto fraco da semana: ${ROTULOS[r.pontoFraco]}. Próximo passo: treinar essa categoria.`

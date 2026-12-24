@@ -19,7 +19,7 @@ const SIMPLE = ['revisao', 'nivelamento', 'perfil'] as const;
 
 /** Categorias aceitas em #/selecao/treino/<categoria>. Cópia de CATEGORIAS (src/aptidao) para o roteador não
  * puxar os geradores para o pacote principal; um teste confere que as duas listas são iguais. */
-export const CATEGORIAS_ROTA = ['sequencias', 'matrizes', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade'] as const satisfies readonly CategoriaAptidao[];
+export const CATEGORIAS_ROTA = ['sequencias', 'matrizes', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade', 'metricas'] as const satisfies readonly CategoriaAptidao[];
 
 /**
  * Lê a rota do hash. Aceita também a URL a partir da query (`?code=abc#/caso/d1-03`): a query é do retorno do

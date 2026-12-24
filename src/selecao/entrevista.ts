@@ -20,7 +20,7 @@ import type { Historia } from '../progress/model';
  * tecnicas.yaml — cartões técnicos com revisão espaçada (tec:<id> em reviews):
  *   cartoes:
  *     - id: sql-count
- *       area: sql | excel | powerbi | estatistica | python
+ *       area: sql | excel | powerbi | estatistica | python | ml | credito
  *       pergunta: { pt, en }
  *       resposta: { pt, en }          # 2 a 4 frases
  *       exemplo: código ou fórmula    # em SQL, uma consulta que roda sozinha (WITH ... AS (VALUES ...))
@@ -28,6 +28,8 @@ import type { Historia } from '../progress/model';
  *       armadilha: frase curta
  *       fonte: { nome, url }          # documentação oficial onde conferir
  *       conferido: true | false       # true só quando o teste confere o exemplo (exige `resultado`)
+ *       conferido_por: calculo        # opcional, fora do SQL: as contas do exemplo são refeitas em TypeScript em
+ *                                     # tests/entrevistaContas.test.ts; permite `conferido: true` sem `resultado`
  *
  * Cartão de SQL sempre tem `resultado` (tests/entrevista.test.ts roda o exemplo no DuckDB). Excel e DAX ficam com
  * `conferido: false`: a rede da nuvem não alcança a documentação da Microsoft; a tela avisa que a resposta ainda
@@ -45,10 +47,10 @@ export interface ModeloStar {
 
 export interface PerguntaComportamental { id: string; pt: string; en: string; temas: string[]; dica: string }
 
-export const AREAS_TECNICAS = ['sql', 'excel', 'powerbi', 'estatistica', 'python'] as const;
+export const AREAS_TECNICAS = ['sql', 'excel', 'powerbi', 'estatistica', 'python', 'ml', 'credito'] as const;
 export type AreaTecnica = (typeof AREAS_TECNICAS)[number];
 export const ROTULOS_AREA: Record<AreaTecnica, string> = {
-  sql: 'SQL', excel: 'Excel', powerbi: 'Power BI', estatistica: 'Estatística', python: 'Python',
+  sql: 'SQL', excel: 'Excel', powerbi: 'Power BI', estatistica: 'Estatística', python: 'Python', ml: 'ML', credito: 'Crédito',
 };
 
 export interface Bilingue { pt: string; en: string }
@@ -56,6 +58,8 @@ export interface CartaoTecnico {
   id: string; area: AreaTecnica; pergunta: Bilingue; resposta: Bilingue;
   exemplo: string; resultado?: string; armadilha: string;
   fonte: { nome: string; url: string }; conferido: boolean;
+  /** 'calculo': as contas do exemplo são refeitas num teste do repositório (não há saída de SQL para conferir). */
+  conferidoPor?: 'calculo';
 }
 
 type Raw = Record<string, unknown>;
@@ -135,12 +139,19 @@ export function parseTecnicas(text: string, file: string): CartaoTecnico[] {
     if (typeof r.conferido !== 'boolean') f('campo obrigatório "conferido" (true ou false)');
     const resultado = r.resultado === undefined || r.resultado === null ? undefined : String(r.resultado);
     if (area === 'sql' && resultado === undefined) f('cartão de SQL precisa de "resultado" (o teste roda o exemplo)');
-    if (r.conferido === true && resultado === undefined) f('"conferido: true" só com "resultado" que o teste confere');
+    const porRaw = r.conferido_por;
+    if (porRaw !== undefined && porRaw !== null && porRaw !== 'calculo') f('"conferido_por" só aceita "calculo"');
+    const porCalculo = porRaw === 'calculo';
+    if (porCalculo && r.conferido !== true) f('"conferido_por: calculo" só com "conferido: true"');
+    if (r.conferido === true && resultado === undefined && !porCalculo) {
+      f('"conferido: true" só com "resultado" que o teste confere (ou "conferido_por: calculo", com as contas num teste)');
+    }
     const c: CartaoTecnico = {
       id: r.id as string, area, pergunta: bilingue(r, 'pergunta', f), resposta: bilingue(r, 'resposta', f),
       exemplo: texto(r, 'exemplo', f, false), armadilha: texto(r, 'armadilha', f), fonte, conferido: r.conferido as boolean,
     };
     if (resultado !== undefined) c.resultado = resultado;
+    if (porCalculo) c.conferidoPor = 'calculo';
     return c;
   });
 }
