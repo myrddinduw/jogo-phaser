@@ -88,6 +88,10 @@ export function Cartao({ c, idioma, n, total, novo, onMarcar, onAnterior, onProx
         <>
           <div className="ent-resposta" lang={lang}><p>{c.resposta[idioma]}</p></div>
           {!c.conferido && <p className="hint" role="note">⚠️ Resposta ainda não conferida na documentação oficial. Confira pelo link da fonte.</p>}
+          {c.conferidoPor === 'calculo' && (
+            <p className="hint" role="note">🧮 As contas do exemplo foram conferidas por cálculo, num teste do jogo. O texto da
+              resposta ainda não foi conferido na fonte (a rede não abriu o link): leia por lá.</p>
+          )}
           <h3>Exemplo</h3>
           <pre className="code">{c.exemplo}</pre>
           {c.resultado && <p className="muted">Resultado: <code>{c.resultado}</code></p>}

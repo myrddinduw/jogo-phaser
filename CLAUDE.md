@@ -115,17 +115,20 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    treino de 2 minutos) e `modelos-star.yaml` (modelos de história). O formato está no cabeçalho de
    `src/selecao/entrevista.ts` (`parseTecnicas`, `parseComportamentais`, `parseModelosStar`).
 2. Cartão técnico (lista `cartoes`): `id` único (vira `tec:<id>` na revisão espaçada, então não renomeie um cartão já
-   publicado), `area` (sql, excel, powerbi, estatistica, python), `pergunta` e `resposta` com `pt` e `en` (resposta de
+   publicado), `area` (sql, excel, powerbi, estatistica, python, ml, credito), `pergunta` e `resposta` com `pt` e `en` (resposta de
    2 a 4 frases), `exemplo`, `armadilha`, `fonte` (`nome` e `url` https da documentação oficial) e `conferido`.
    - `resultado` (saída do exemplo no texto de `serializeRows`, como `"A, 60 | C, 70"`) é obrigatório nos cartões de
      SQL, que precisam de `conferido: true`; o exemplo roda sozinho (`WITH t(a, b) AS (VALUES …)`) e sem sintaxe só do DuckDB.
    - `conferido: true` só com `resultado` que o teste confere. Excel e Power BI ficam com `conferido: false` (a rede da
      nuvem não alcança a documentação da Microsoft) e a tela avisa para conferir pelo link da fonte.
+   - ML e crédito: exemplo com contas (sem SQL) pode ter `conferido: true` com `conferido_por: calculo`; cada número do
+     exemplo entra em `CONTAS` de `tests/entrevistaContas.test.ts` (dado do enunciado ou conta refeita em TypeScript, que
+     precisa aparecer no exemplo exatamente como calculada). Faixas de mercado (PSI, IV) aparecem como regra de bolso.
 3. Pergunta comportamental (lista `perguntas`): `id`, `pt`, `en` (diferente do `pt`), `temas` (ids de modelos de
    `modelos-star.yaml`, para sugerir uma história) e `dica` (o que quem entrevista quer ouvir).
 4. Inglês: o texto `en` é obrigatório no arquivo (o formato recusa sem ele); opcional é só para quem joga, que escolhe
    Português ou English no topo da Sala de Entrevista.
-5. `tests/entrevista.test.ts` confere o formato, a quantidade por área (5 ou mais), os domínios das fontes, os temas
+5. `tests/entrevista.test.ts` confere o formato, a quantidade por área (5 ou mais; crédito, 4 ou mais), os domínios das fontes, os temas
    pedidos e roda cada exemplo com `resultado` no DuckDB.
 
 ## Como criar um gerador de raciocínio

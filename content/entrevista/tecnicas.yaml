@@ -1,5 +1,7 @@
 # Cartões técnicos de entrevista de estágio (revisão espaçada como tec:<id>). Formato em src/selecao/entrevista.ts.
-# conferido: true só quando tests/entrevista.test.ts roda o exemplo no DuckDB e confere o `resultado`.
+# conferido: true só quando tests/entrevista.test.ts roda o exemplo no DuckDB e confere o `resultado`, ou, em ML e
+# crédito, com `conferido_por: calculo`: cada número do exemplo é refeito em tests/entrevistaContas.test.ts.
+# A rede da nuvem bloqueou as fontes (scikit-learn, DOI, arXiv, BIS): o texto ainda deve ser lido no link.
 # Excel e DAX: conferido false (a rede da nuvem não alcança a documentação da Microsoft; confira pelo link da fonte).
 cartoes:
   # ---------------------------------------------------------------- SQL
@@ -248,6 +250,74 @@ cartoes:
     fonte:
       nome: "PostgreSQL: WITH Queries (Common Table Expressions)"
       url: https://www.postgresql.org/docs/current/queries-with.html
+    conferido: true
+
+  - id: sql-row-number-rank
+    area: sql
+    pergunta:
+      pt: Qual é a diferença entre ROW_NUMBER, RANK e DENSE_RANK?
+      en: What is the difference between ROW_NUMBER, RANK and DENSE_RANK?
+    resposta:
+      pt: As três numeram as linhas na ordem do OVER (ORDER BY …), e a diferença está nos empates. ROW_NUMBER dá números sempre diferentes, mesmo empatados, então a ordem do desempate precisa estar no ORDER BY. RANK dá o mesmo número aos empatados e pula os seguintes (1, 2, 2, 4); DENSE_RANK também repete, mas não pula (1, 2, 2, 3).
+      en: All three number rows in the order given by OVER (ORDER BY …); the difference is how they handle ties. ROW_NUMBER always gives distinct numbers, even to ties, so the tie-breaker must be in the ORDER BY. RANK gives tied rows the same number and skips the next ones (1, 2, 2, 4); DENSE_RANK also repeats but does not skip (1, 2, 2, 3).
+    exemplo: |
+      WITH renda(nome, valor) AS (VALUES ('Ana', 9000), ('Bia', 7000), ('Caio', 7000), ('Davi', 5000))
+      SELECT nome,
+             ROW_NUMBER() OVER (ORDER BY valor DESC, nome) AS rn,
+             RANK() OVER (ORDER BY valor DESC) AS rk,
+             DENSE_RANK() OVER (ORDER BY valor DESC) AS drk
+      FROM renda
+      ORDER BY rn
+    resultado: "Ana, 1, 1, 1 | Bia, 2, 2, 2 | Caio, 3, 2, 2 | Davi, 4, 4, 3"
+    armadilha: ROW_NUMBER sem desempate no ORDER BY escolhe ao acaso entre os empatados; o "registro mais recente por cliente" pode mudar de uma execução para outra.
+    fonte:
+      nome: "DuckDB: Window Functions"
+      url: https://duckdb.org/docs/stable/sql/functions/window_functions
+    conferido: true
+
+  - id: sql-lag-lead
+    area: sql
+    pergunta:
+      pt: Para que servem LAG e LEAD?
+      en: What are LAG and LEAD used for?
+    resposta:
+      pt: LAG traz o valor de uma linha anterior e LEAD o de uma linha seguinte, na ordem do OVER (ORDER BY …), sem precisar de self-join. Servem para comparar com o mês anterior, calcular variação ou ver o próximo evento do cliente. Na primeira linha não há anterior (e na última não há seguinte), então o resultado é NULL.
+      en: LAG returns the value from a previous row and LEAD from a following row, in the order given by OVER (ORDER BY …), with no self-join needed. They are used to compare with the previous month, compute changes or look at a customer's next event. The first row has no previous row (and the last has no next one), so the result is NULL.
+    exemplo: |
+      WITH saldo(mes, valor) AS (VALUES (1, 100), (2, 120), (3, 90), (4, 130))
+      SELECT mes, valor,
+             LAG(valor) OVER (ORDER BY mes) AS anterior,
+             valor - LAG(valor) OVER (ORDER BY mes) AS variacao,
+             LEAD(valor) OVER (ORDER BY mes) AS seguinte
+      FROM saldo
+      ORDER BY mes
+    resultado: "1, 100, NULL, NULL, 120 | 2, 120, 100, 20, 90 | 3, 90, 120, -30, 130 | 4, 130, 90, 40, NULL"
+    armadilha: Esquecer o PARTITION BY cliente_id quando há vários clientes; o LAG passa a comparar o primeiro mês de um cliente com o último mês do anterior.
+    fonte:
+      nome: "PostgreSQL: Window Functions (LAG, LEAD)"
+      url: https://www.postgresql.org/docs/current/functions-window.html
+    conferido: true
+
+  - id: sql-media-movel
+    area: sql
+    pergunta:
+      pt: Como calcular uma soma ou média móvel em SQL?
+      en: How do you compute a moving sum or moving average in SQL?
+    resposta:
+      pt: Use a agregação com OVER e uma moldura de linhas, como AVG(x) OVER (ORDER BY dia ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), que olha a linha atual e as duas anteriores. ROWS conta linhas físicas; RANGE agrupa valores iguais da ordenação, o que muda o resultado quando há empates ou dias faltando. Nas primeiras linhas a janela é menor, então a média usa menos valores.
+      en: Use the aggregate with OVER and a row frame, such as AVG(x) OVER (ORDER BY day ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), which looks at the current row and the two before it. ROWS counts physical rows; RANGE groups equal values of the ordering, which changes the result when there are ties or missing days. In the first rows the window is smaller, so the average uses fewer values.
+    exemplo: |
+      WITH saques(dia, qtd) AS (VALUES (1, 100), (2, 120), (3, 110), (4, 130))
+      SELECT dia,
+             SUM(qtd) OVER (ORDER BY dia ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) AS soma3,
+             AVG(qtd) OVER (ORDER BY dia ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) AS media3
+      FROM saques
+      ORDER BY dia
+    resultado: "1, 100, 100.0 | 2, 220, 110.0 | 3, 330, 110.0 | 4, 360, 120.0"
+    armadilha: Achar que o dia 2 já é uma "média de 3 dias"; ali a janela tem só 2 linhas. Se a série tem dias sem registro, preencha antes, senão "2 linhas antes" não é "2 dias antes".
+    fonte:
+      nome: "PostgreSQL: Window Function Calls (moldura ROWS BETWEEN)"
+      url: https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-WINDOW-FUNCTIONS
     conferido: true
 
   # ---------------------------------------------------------------- Excel
@@ -732,3 +802,211 @@ cartoes:
       nome: "pandas: Series.value_counts"
       url: https://pandas.pydata.org/docs/reference/api/pandas.Series.value_counts.html
     conferido: false
+
+  # ---------------------------------------------------------------- ML (métricas e validação de modelos)
+  # conferido_por: calculo = as contas do exemplo são refeitas em tests/entrevistaContas.test.ts; a rede da nuvem não
+  # abriu as fontes, então o texto da resposta ainda deve ser lido no link.
+  - id: ml-acuracia-classe-rara
+    area: ml
+    pergunta:
+      pt: Por que a acurácia engana quando a classe que interessa é rara?
+      en: Why is accuracy misleading when the class you care about is rare?
+    resposta:
+      pt: Acurácia é a fração de previsões certas, e com classe rara quase tudo é da classe comum. Um modelo que nunca prevê a classe rara já tem acurácia alta e não acha nenhum caso. Por isso, em fraude ou inadimplência, olhe precisão, recall e o custo de cada erro, e compare com a taxa-base.
+      en: Accuracy is the share of correct predictions, and with a rare class almost everything belongs to the common class. A model that never predicts the rare class already has high accuracy and finds no cases at all. That is why, in fraud or default, you look at precision, recall and the cost of each error, and compare against the base rate.
+    exemplo: |
+      10.000 transações, 50 fraudes (taxa-base de 0,5%).
+      Modelo "nunca é fraude": acerta 9.950 → acurácia de 99,5%, recall de 0%.
+      Modelo novo: 300 alertas, 40 fraudes de verdade (VP = 40, FP = 260, FN = 10, VN = 9.690).
+      Acurácia = (40 + 9.690) ÷ 10.000 = 97,3%: menor que a do modelo que não faz nada, mas ele pega 80% das fraudes.
+    armadilha: Comemorar "97% de acurácia" sem dizer que o modelo que não faz nada tem 99,5%.
+    fonte:
+      nome: "scikit-learn: Metrics and scoring (accuracy_score)"
+      url: https://scikit-learn.org/stable/modules/model_evaluation.html#accuracy-score
+    conferido: true
+    conferido_por: calculo
+
+  - id: ml-precisao-recall-f1
+    area: ml
+    pergunta:
+      pt: Qual é a diferença entre precisão, recall e F1?
+      en: What is the difference between precision, recall and F1?
+    resposta:
+      pt: Precisão é a fração dos alertas que eram de fato positivos, VP ÷ (VP + FP). Recall (sensibilidade) é a fração dos positivos reais que o modelo achou, VP ÷ (VP + FN). F1 é a média harmônica das duas e só fica alta quando as duas são altas; subir o corte do score costuma aumentar a precisão e baixar o recall.
+      en: Precision is the share of alerts that were actually positive, TP ÷ (TP + FP). Recall (sensitivity) is the share of actual positives the model found, TP ÷ (TP + FN). F1 is the harmonic mean of the two and is high only when both are high; raising the score cutoff usually increases precision and lowers recall.
+    exemplo: |
+      Mesma matriz: VP = 40, FP = 260, FN = 10.
+      Precisão = 40 ÷ (40 + 260) = 13,3%: de cada 100 alertas, cerca de 13 são fraude.
+      Recall = 40 ÷ (40 + 10) = 80%: o modelo pega 80% das fraudes.
+      F1 = 2 × P × R ÷ (P + R) = 22,9%
+      (ou, direto da matriz: 2 × VP ÷ (2 × VP + FP + FN) = 22,9%).
+    armadilha: Trocar os denominadores; precisão divide pelo que o modelo previu, recall pelo que existe de verdade.
+    fonte:
+      nome: "scikit-learn: Precision, recall and F-measures"
+      url: https://scikit-learn.org/stable/modules/model_evaluation.html#precision-recall-f-measure-metrics
+    conferido: true
+    conferido_por: calculo
+
+  - id: ml-matriz-confusao-custo
+    area: ml
+    pergunta:
+      pt: Como usar a matriz de confusão para escolher um modelo quando os erros têm custos diferentes?
+      en: How do you use the confusion matrix to choose a model when errors have different costs?
+    resposta:
+      pt: A matriz de confusão separa os acertos (VP, VN) dos dois tipos de erro, o alarme falso (FP) e o caso perdido (FN). Multiplique cada erro pelo seu custo e some, e o melhor modelo é o de menor custo total, não o de maior acurácia. O mesmo raciocínio escolhe o corte do score.
+      en: The confusion matrix separates the hits (TP, TN) from the two kinds of error, the false alarm (FP) and the missed case (FN). Multiply each error by its cost and add them up, and the best model is the one with the lowest total cost, not the highest accuracy. The same reasoning picks the score cutoff.
+    exemplo: |
+      Base: 10.000 transações, 50 fraudes. Fraude perdida custa R$ 1.000; alarme falso custa R$ 10.
+      Modelo A: VP = 40, FP = 260, FN = 10 → custo = 260 × 10 + 10 × 1.000 = R$ 12.600; acurácia de 97,3%.
+      Modelo B: VP = 30, FP = 60, FN = 20 → custo = 60 × 10 + 20 × 1.000 = R$ 20.600; acurácia de 99,2%.
+      O B erra menos no total, mas erra onde dói: o A sai R$ 8.000 mais barato.
+    armadilha: Escolher o modelo pela acurácia ou pela AUC sem perguntar quanto custa cada tipo de erro para o negócio.
+    fonte:
+      nome: "scikit-learn: Confusion matrix"
+      url: https://scikit-learn.org/stable/modules/model_evaluation.html#confusion-matrix
+    conferido: true
+    conferido_por: calculo
+
+  - id: ml-auc-ks-gini
+    area: ml
+    pergunta:
+      pt: O que medem AUC, KS e Gini num modelo de score?
+      en: What do AUC, KS and Gini measure in a scoring model?
+    resposta:
+      pt: A AUC é a chance de, sorteando um mau e um bom, o modelo dar score pior ao mau; 0,5 é sorteio e 1 é separação perfeita. O Gini é 2 × AUC − 1, a mesma informação numa escala de 0 a 1. O KS é a maior distância, em pontos percentuais, entre as distribuições acumuladas de maus e de bons ao longo do score.
+      en: AUC is the chance that, picking one bad and one good at random, the model gives the bad one the worse score; 0.5 is a coin flip and 1 is perfect separation. Gini is 2 × AUC − 1, the same information on a 0 to 1 scale. KS is the largest gap, in percentage points, between the cumulative distributions of bads and goods along the score.
+    exemplo: |
+      Score em 5 faixas (faixa 1 = pior score), 100 maus e 1.000 bons:
+      maus 40, 25, 15, 12, 8 · bons 100, 150, 200, 250, 300.
+      Acumulado de maus: 40%, 65%, 80%, 92%, 100% · de bons: 10%, 25%, 45%, 70%, 100%.
+      KS = maior distância = 65 − 25 = 40 pontos (na faixa 2).
+      AUC (empate na mesma faixa vale meio) = 0,747 → Gini = 2 × 0,747 − 1 = 0,49.
+    armadilha: Comparar KS ou Gini de bases diferentes (outro público, outra safra, outra definição de mau) como se fossem o mesmo número.
+    fonte:
+      nome: "Fawcett (2006), An introduction to ROC analysis, Pattern Recognition Letters"
+      url: https://doi.org/10.1016/j.patrec.2005.10.010
+    conferido: true
+    conferido_por: calculo
+
+  - id: ml-vazamento
+    area: ml
+    pergunta:
+      pt: O que é vazamento de dados (data leakage) num modelo?
+      en: What is data leakage in a model?
+    resposta:
+      pt: Vazamento é usar no treino uma informação que não estaria disponível no momento da decisão, como dados posteriores à contratação ou o próprio alvo disfarçado. O modelo fica ótimo na validação e falha em produção. Para evitar, monte cada variável com a data de corte da decisão e desconfie de desempenho bom demais.
+      en: Leakage means training on information that would not be available at decision time, such as data recorded after the loan was granted or the target itself in disguise. The model looks great in validation and fails in production. To avoid it, build every feature as of the decision cut-off date and be suspicious of performance that is too good.
+    exemplo: |
+      Alvo: o empréstimo fica mais de 90 dias em atraso nos 12 meses depois da contratação; AUC de 0,97 na validação.
+      Vazam o futuro: número de ligações da cobrança nos 6 meses após a contratação; saldo devedor atual.
+      Podem entrar: renda declarada, score de bureau e idade, todos na data da proposta.
+    armadilha: Também vaza ajustar a padronização ou a seleção de variáveis com a base inteira antes de separar treino e teste.
+    fonte:
+      nome: "scikit-learn: Common pitfalls (data leakage)"
+      url: https://scikit-learn.org/stable/common_pitfalls.html#data-leakage
+    conferido: false
+
+  - id: ml-out-of-time
+    area: ml
+    pergunta:
+      pt: O que é validação fora do tempo (out-of-time) e por que usar em crédito?
+      en: What is out-of-time validation and why use it in credit?
+    resposta:
+      pt: Na validação fora do tempo, o modelo treina com safras mais antigas e é testado em safras posteriores, como vai acontecer em produção. Sorteio aleatório mistura meses e deixa o futuro vazar para o treino, então o resultado sai otimista. Só entram safras com o alvo maduro, isto é, com toda a janela de desempenho já observada.
+      en: In out-of-time validation, the model is trained on older vintages and tested on later ones, just as it will be used in production. A random split mixes months and lets the future leak into training, so the result looks too optimistic. Only vintages whose target has matured, meaning the whole performance window has been observed, are used.
+    exemplo: |
+      Safras de jan/2023 a dez/2024; alvo = mais de 90 dias de atraso em até 12 meses; dados observados até dez/2024.
+      Safras com alvo maduro (12 meses observados): jan/2023 a dez/2023.
+      Treino: jan/2023 a set/2023 · teste fora do tempo: out/2023 a dez/2023.
+      Safras de 2024: ainda sem a janela completa; servem para monitorar o score, não para medir o alvo.
+    armadilha: Colocar as safras recentes no teste; elas ainda não tiveram tempo de atrasar e fazem o modelo parecer melhor do que é.
+    fonte:
+      nome: "scikit-learn: Cross-validation of time series data (TimeSeriesSplit)"
+      url: https://scikit-learn.org/stable/modules/cross_validation.html#time-series-split
+    conferido: true
+    conferido_por: calculo
+
+  # ---------------------------------------------------------------- Crédito (risco de crédito; sem regulação)
+  - id: credito-pd-lgd-ead
+    area: credito
+    pergunta:
+      pt: O que são PD, LGD e EAD, e como calcular a perda esperada?
+      en: What are PD, LGD and EAD, and how do you compute expected loss?
+    resposta:
+      pt: PD é a probabilidade de o cliente inadimplir num horizonte, em geral 12 meses. LGD é a fração do valor exposto que se perde se ele inadimplir, e EAD é o valor exposto no momento da inadimplência. A perda esperada é PD × LGD × EAD e soma de contrato em contrato na carteira.
+      en: PD is the probability that the borrower defaults within a horizon, usually 12 months. LGD is the share of the exposure that is lost if they default, and EAD is the amount exposed at the time of default. Expected loss is PD × LGD × EAD and adds up contract by contract across the portfolio.
+    exemplo: |
+      Contrato: EAD = R$ 10.000, PD (12 meses) = 5%, LGD = 60%.
+      Perda se inadimplir = EAD × LGD = R$ 6.000.
+      Perda esperada = PD × LGD × EAD = 0,05 × 0,60 × 10.000 = R$ 300.
+      Carteira com 1.000 contratos iguais: perda esperada de R$ 300.000.
+    armadilha: Responder R$ 6.000, que é a perda se inadimplir; falta multiplicar pela chance, a PD.
+    fonte:
+      nome: "BIS (2005), An Explanatory Note on the Basel II IRB Risk Weight Functions (definições de PD, LGD, EAD e perda esperada)"
+      url: https://www.bis.org/bcbs/irbriskweight.pdf
+    conferido: true
+    conferido_por: calculo
+
+  - id: credito-safra-over
+    area: credito
+    pergunta:
+      pt: O que são safra (vintage) e indicadores como over30 e over90?
+      en: What are vintages and indicators such as over30 and over90?
+    resposta:
+      pt: Safra é o grupo de contratos feitos no mesmo mês, acompanhado mês a mês desde a contratação (MOB, meses na carteira). Over30 é a fração da safra que chegou a mais de 30 dias de atraso até um MOB; over90, a mais de 90 dias, que é perto do que se chama de inadimplência. Safras só se comparam no mesmo MOB, porque uma safra nova ainda não teve tempo de atrasar.
+      en: A vintage is the group of loans granted in the same month, followed month by month since origination (MOB, months on book). Over30 is the share of the vintage that has reached more than 30 days past due by a given MOB; over90 means more than 90 days, close to what is called default. Vintages are only compared at the same MOB, because a new vintage has not had time to fall behind yet.
+    exemplo: |
+      Safra · contratos · over30 no MOB 3 · over90 no MOB 6
+      jan/2024 · 1.000 · 40 (4,0%) · 20 (2,0%)
+      fev/2024 · 1.200 · 54 (4,5%) · 30 (2,5%)
+      mar/2024 · 800 · 56 (7,0%) · ainda não chegou ao MOB 6
+      No mesmo MOB, março está pior (7,0% contra 4,0% e 4,5%).
+    armadilha: Dizer que a safra mais nova é a melhor só porque o over90 dela ainda é zero; ela não chegou ao MOB em que se mede.
+    fonte:
+      nome: "Thomas, Edelman e Crook (2002), Credit Scoring and Its Applications, SIAM"
+      url: https://doi.org/10.1137/1.9780898718317
+    conferido: true
+    conferido_por: calculo
+
+  - id: credito-woe-iv
+    area: credito
+    pergunta:
+      pt: O que são WOE e IV num scorecard?
+      en: What are WOE and IV in a scorecard?
+    resposta:
+      pt: O WOE (weight of evidence) de uma faixa é ln(%bons ÷ %maus), em que cada porcentagem é sobre o total de bons ou de maus. O IV (information value) soma (%bons − %maus) × WOE de todas as faixas e resume o quanto a variável separa bons de maus. Os cortes de "IV forte" (por exemplo, acima de 0,3) são regra de bolso, e IV alto demais pede investigar vazamento.
+      en: The WOE (weight of evidence) of a bin is ln(%goods ÷ %bads), where each percentage is over the total goods or bads. The IV (information value) adds (%goods − %bads) × WOE over all bins and summarizes how well the variable separates goods from bads. The "strong IV" cutoffs (for instance, above 0.3) are rules of thumb, and an IV that is too high calls for checking for leakage.
+    exemplo: |
+      Faixa de renda · bons · maus · %bons · %maus · WOE = ln(%bons ÷ %maus)   (1.000 bons e 100 maus)
+      baixa · 300 · 60 · 30% · 60% · −0,69
+      média · 400 · 30 · 40% · 30% · 0,29
+      alta · 300 · 10 · 30% · 10% · 1,10
+      IV = Σ (%bons − %maus) × WOE = 0,208 + 0,029 + 0,220 = 0,46
+    armadilha: O sinal do WOE depende da convenção (bons ÷ maus ou maus ÷ bons); confira qual a equipe usa antes de ler "WOE negativo".
+    fonte:
+      nome: "Thomas, Edelman e Crook (2002), Credit Scoring and Its Applications, SIAM"
+      url: https://doi.org/10.1137/1.9780898718317
+    conferido: true
+    conferido_por: calculo
+
+  - id: credito-psi
+    area: credito
+    pergunta:
+      pt: O que é o PSI e como ler o resultado?
+      en: What is the PSI and how do you read it?
+    resposta:
+      pt: O PSI (population stability index) compara a distribuição do score, por faixas, entre a base de desenvolvimento e a atual, somando (atual − desenv.) × ln(atual ÷ desenv.). A leitura usual é uma regra de bolso do mercado, não uma norma, com PSI abaixo de 0,1 estável, de 0,1 a 0,25 atenção e acima de 0,25 mudança relevante. PSI alto diz que o público mudou, não que o modelo piorou; para isso, olhe KS e inadimplência.
+      en: The PSI (population stability index) compares the score distribution, by bins, between the development sample and the current one, adding (current − dev) × ln(current ÷ dev). The usual reading is a market rule of thumb, not a standard, with PSI below 0.1 stable, 0.1 to 0.25 worth watching and above 0.25 a relevant shift. A high PSI says the population changed, not that the model got worse; for that, look at KS and default rates.
+    exemplo: |
+      Faixa · desenvolvimento · mês atual · (atual − desenv.) × ln(atual ÷ desenv.)
+      1 · 20% · 10% · 0,069
+      2 · 30% · 25% · 0,009
+      3 · 30% · 35% · 0,008
+      4 · 20% · 30% · 0,041
+      PSI = soma = 0,127 → entre 0,1 e 0,25: "atenção" pela regra de bolso do mercado.
+    armadilha: Achar que 0,127 está "estável" porque é menor que 0,25; e esquecer que faixa com 0% quebra o ln (junte faixas antes).
+    fonte:
+      nome: "arXiv:2303.01227 (estudo sobre o PSI e as faixas usuais de leitura)"
+      url: https://arxiv.org/abs/2303.01227
+    conferido: true
+    conferido_por: calculo
