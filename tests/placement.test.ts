@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { placementItems, placementOf } from '../src/content/index';
+import { casesOfDistrict, placementItems, placementOf } from '../src/content/index';
 import { parsePlacement, serializeRows, type MiniTabela, type PlacementItem } from '../src/content/schema';
 import { auroraSchema } from '../src/data/schema';
 import { emptyProgress, masteredConcepts, placementMastery, recordPlacementAnswer, withPlacement } from '../src/progress/model';
@@ -131,10 +131,15 @@ describe('nivelamento do Distrito 1 conferido no DuckDB', () => {
     await expect(A.run(it.consultaErrada!)).rejects.toThrow();
   });
 
-  it('n1-01: NULL AND FALSE, NULL OR TRUE, NOT NULL', async () => {
-    const r = (await A.run('SELECT NULL AND FALSE, NULL OR TRUE, NOT NULL')).rows[0];
-    expect(r).toEqual(['false', 'true', null]);
-    expect(certa('n1-01')).toBe('FALSE, TRUE, NULL');
+  it('n1-01: a opção certa é o que o DuckDB devolve, e a pergunta não repete o caso d1-05 nem as variantes dele', async () => {
+    const it = byId('n1-01');
+    const exprs = it.pergunta.match(/nesta ordem, (.*)\?/)![1].split(/, | e /);
+    expect(exprs).toHaveLength(3);
+    const r = (await A.run(`SELECT ${exprs.join(', ')}`)).rows[0];
+    expect(r.map((v) => (v === null ? 'NULL' : v.toUpperCase())).join(', ')).toBe(certa('n1-01'));
+    const d105 = casesOfDistrict(1).find((c) => c.id === 'd1-05')!;
+    const norma = (p: string) => p.replace(/[()\s]/g, '').toUpperCase();
+    for (const p of [d105.pergunta, ...d105.variantes.map((v) => v.pergunta)]) expect(norma(p)).not.toBe(norma(it.pergunta));
   });
 
   it('n1-03: AND vem antes de OR', async () => {
@@ -156,21 +161,23 @@ describe('nivelamento do Distrito 1 conferido no DuckDB', () => {
     expect(certa('n1-05')).toMatch(/^Não/);
   });
 
-  it('n1-08: só os cartões que podem esconder uma violação precisam ser virados', async () => {
-    // Regra: valor alto ⇒ autorizada. Cada cartão mostra um lado; o outro pode ser qualquer um.
-    const t: MiniTabela = {
-      nome: 'cartoes_mini', colunas: ['cartao VARCHAR', 'valor_alto BOOLEAN', 'autorizada BOOLEAN'],
-      linhas: [],
-    };
+  it('n1-08: só os cartões que podem esconder uma violação precisam ser virados (e não é o caso d1-10)', async () => {
+    // Regra: private ⇒ tem gerente. Cada cartão mostra um lado; o outro pode ser qualquer um.
+    const t: MiniTabela = { nome: 'cartoes_mini', colunas: ['cartao VARCHAR', 'private BOOLEAN', 'tem_gerente BOOLEAN'], linhas: [] };
     const linhas: (string | null)[][] = [];
-    for (const v of [true, false]) for (const a of [true, false]) {
-      linhas.push([v ? 'R$ 15.000' : 'R$ 200', String(v), String(a)]);
-      linhas.push([a ? 'autorizada' : 'não autorizada', String(v), String(a)]);
+    for (const p of [true, false]) for (const g of [true, false]) {
+      linhas.push([p ? 'private' : 'varejo', String(p), String(g)]);
+      linhas.push([g ? 'tem gerente' : 'sem gerente', String(p), String(g)]);
     }
-    const saida = await rodarNaMini(t, 'SELECT DISTINCT cartao FROM cartoes_mini WHERE valor_alto AND NOT autorizada ORDER BY cartao',
-      linhas.map((l) => [l[0], l[1] === 'true' ? 'true' : 'false', l[2] === 'true' ? 'true' : 'false']));
-    expect(saida).toBe('R$ 15.000 | não autorizada');
-    expect(certa('n1-08')).toBe('R$ 15.000 e não autorizada');
+    const saida = await rodarNaMini(t, 'SELECT DISTINCT cartao FROM cartoes_mini WHERE private AND NOT tem_gerente ORDER BY cartao', linhas);
+    expect(saida).toBe('private | sem gerente');
+    expect(certa('n1-08')).toBe('private e sem gerente');
+    const d110 = casesOfDistrict(1).find((c) => c.id === 'd1-10')!;
+    expect(byId('n1-08').pergunta).not.toMatch(/R\$ 10\.000/);
+    for (const v of d110.variantes) expect(v.pergunta).not.toContain('gerente');
+  });
+  it('só cobra o que o D1 ensina: nada de LIKE nem DISTINCT', () => {
+    for (const it of itens) expect(`${it.consulta ?? ''} ${it.consultaCerta ?? ''} ${it.pergunta}`, it.id).not.toMatch(/\bLIKE\b|\bDISTINCT\b/i);
   });
 });
 
