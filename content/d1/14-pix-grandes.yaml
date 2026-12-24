@@ -21,8 +21,8 @@ dicas:
   - "WHERE tipo = 'pix' AND canal = '…' AND valor > 2500 AND data_transacao BETWEEN DATE '…' AND DATE '…'"
 explicacao: |
   Com AND, só passa a transação que cumpre as quatro regras. BETWEEN inclui as duas pontas: um PIX de
-  31/03 entra. Aqui a coluna é só data; quando ela tiver hora também (Distrito 4), "BETWEEN … AND '2024-03-31'"
-  deixa de fora o que aconteceu depois da meia-noite do dia 31, e o cuidado muda.
+  31/03 entra. Aqui a coluna é só data; quando ela tiver hora também (Distrito 4), BETWEEN … AND '2024-03-31' para
+  em 31/03 às 00:00 e deixa de fora quase todo o dia 31. Aí o certo é data_transacao < DATE '2024-04-01'.
 alternativa: |
   SELECT id, conta_id, data_transacao, valor FROM transacoes
   WHERE tipo = 'pix' AND canal = 'internet' AND valor > 2500

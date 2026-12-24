@@ -20,7 +20,8 @@ dicas:
 explicacao: |
   IS NULL é o único jeito de perguntar "está vazio?": telefone = NULL dá desconhecido para todas as linhas.
   OR deixa passar quem não tem um, o outro ou os dois contatos. Na base de treino são 51 clientes: 31 sem
-  telefone, 25 sem e-mail e 5 sem nenhum dos dois (contados uma vez só, porque cada linha aparece no máximo uma vez).
+  telefone, 25 sem e-mail e 5 sem nenhum dos dois. Os 5 estão nos dois grupos, e o OR conta cada linha uma vez
+  só: 31 + 25 − 5 = 51.
 consulta_oficial: |
   SELECT id, nome
   FROM clientes

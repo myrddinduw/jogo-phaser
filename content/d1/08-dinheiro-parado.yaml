@@ -20,8 +20,8 @@ dicas:
   - AND exige as duas condições; ORDER BY … DESC põe o maior primeiro e a segunda coluna desempata.
   - "SELECT id, cliente_id, saldo FROM contas WHERE status = '…' AND saldo > 0 ORDER BY saldo DESC, id"
 explicacao: |
-  status = 'bloqueada' AND saldo > 0 deixa passar só quem cumpre as duas condições. Na base de treino a maior é a
-  conta 358, com 78998.53 parados. O ", id" no fim do ORDER BY não muda nada se não houver empate, mas
+  status = 'bloqueada' AND saldo > 0 deixa passar só quem cumpre as duas condições. Na base de treino, a conta com mais
+  dinheiro preso é a 358, com 78998.53. O ", id" no fim do ORDER BY não muda nada se não houver empate, mas
   garante a mesma ordem sempre, em qualquer base.
 consulta_oficial: |
   SELECT id, cliente_id, saldo

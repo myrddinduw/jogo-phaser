@@ -9,7 +9,8 @@ dificuldade: 1
 minutos: 6
 historia: |
   A auditoria interna avisou Rita: há clientes com renda negativa e gente que "ainda vai nascer".
-  Nenhum dos dois é possível; são erros de digitação ou de sistema que precisam ser corrigidos.
+  A base foi extraída em 01/01/2025: ninguém pode ter nascido depois disso. São erros de digitação ou de sistema
+  que precisam ser corrigidos.
 pergunta: Liste id e nome dos clientes com renda negativa ou com data de nascimento depois de 01/01/2025.
 pistas:
   - Datas se escrevem DATE 'AAAA-MM-DD'.
@@ -19,9 +20,9 @@ dicas:
   - "SELECT id, nome FROM clientes WHERE renda_mensal < 0 OR data_nascimento > DATE '…'"
 explicacao: |
   Renda negativa e nascimento no futuro são valores impossíveis: o banco aceita, mas o dado está errado.
-  Na base de treino são 7 cadastros (4 com renda negativa e 3 nascidos depois de 2030). A data de corte é fixa
-  (DATE '2025-01-01'), não CURRENT_DATE: assim o resultado não muda com o passar do tempo, e o relatório
-  de hoje bate com o de amanhã.
+  Na base de treino são 7 cadastros (4 com renda negativa e 3 nascidos depois de 2030). A base foi extraída em
+  01/01/2025, então ninguém pode ter nascido depois disso. Por isso a data de corte é fixa (DATE '2025-01-01'), e não
+  CURRENT_DATE: assim o resultado não muda com o passar do tempo, e o relatório de hoje bate com o de amanhã.
 consulta_oficial: |
   SELECT id, nome
   FROM clientes
