@@ -201,7 +201,7 @@ describe('registros de caso: resolvido nunca volta', () => {
     for (const m of [mergeProgress(pc, celular), mergeProgress(celular, pc)]) {
       expect(m.records['d1-01']).toEqual({
         caseId: 'd1-01', solved: true, solvedAt: '2026-12-20T10:00:00.000Z', hintsUsed: 2, wrongAttempts: 1,
-        updatedAt: '2026-12-20T11:00:00.000Z',
+        updatedAt: '2026-12-20T11:00:00.000Z', errosTolerados: 0,
       });
     }
   });
@@ -220,6 +220,41 @@ describe('registros de caso: resolvido nunca volta', () => {
     expect(mergeProgress(m, m)).toEqual(m);
     expect(mergeProgress(m, b)).toEqual(m);
     expect(mergeProgress(a, a)).toEqual(a);
+  });
+});
+
+import { stars, type CaseRecord } from '../src/progress/model';
+
+describe('regra nova de estrelas e domínio na sincronização', () => {
+  const rec = (over: Partial<CaseRecord>): CaseRecord => ({ caseId: 'c', solved: true, hintsUsed: 0, wrongAttempts: 0, solvedAt: '2026-12-20T10:00:00.000Z', updatedAt: '2026-12-20T10:00:00.000Z', ...over });
+  const comRec = (r: CaseRecord) => ({ ...emptyProgress(), records: { c: r } });
+  it('revelado e chute de um lado resolvido valem no resultado (nos dois sentidos)', () => {
+    const a = comRec(rec({ errosTolerados: 0, revelado: true, wrongAttempts: 2 }));
+    const b = comRec(rec({ errosTolerados: 0, chute: true, updatedAt: '2026-12-20T11:00:00.000Z' }));
+    expect(mergeProgress(a, b)).toEqual(mergeProgress(b, a));
+    expect(mergeProgress(a, b).records.c).toMatchObject({ revelado: true, chute: true, errosTolerados: 0, wrongAttempts: 2 });
+  });
+  it('tolerância: vale a menor; mescla idempotente', () => {
+    const a = comRec(rec({ errosTolerados: 2 }));
+    const b = comRec(rec({ errosTolerados: 0, solved: false, solvedAt: undefined }));
+    const m = mergeProgress(a, b);
+    expect(m.records.c.errosTolerados).toBe(0);
+    expect(mergeProgress(b, a)).toEqual(m);
+    expect(mergeProgress(m, m)).toEqual(m);
+  });
+  it('registro antigo resolvido continua congelado (estrelas e domínio não caem) ao mesclar com um aparelho novo', () => {
+    const antigo = comRec(rec({ wrongAttempts: 3 }));
+    const novo = comRec(rec({ solved: false, solvedAt: undefined, wrongAttempts: 5, errosTolerados: 0, updatedAt: '2026-12-21T10:00:00.000Z' }));
+    for (const m of [mergeProgress(antigo, novo), mergeProgress(novo, antigo)]) {
+      expect(m.records.c.errosTolerados).toBeUndefined();
+      expect(m.records.c.solved).toBe(true);
+      expect(stars(m.records.c)).toBe(3);
+    }
+  });
+  it('revisão: a marca de armadilha viaja com o item', () => {
+    let a = recordResult(emptyProgress(), 'c', { correct: false, hintsUsed: 0, confianca: 2 }, d('2026-12-20T10:00:00Z'));
+    a = { ...a, records: {} };
+    expect(mergeProgress(a, emptyProgress()).reviews.c.armadilha).toBe(true);
   });
 });
 

@@ -129,10 +129,20 @@ describe('sessionSummary', () => {
     expect(sessionSummary(s, p, TODAY, cases).conceitoMaisErrado).toBe('y');
   });
 
-  it('sem erros e sem revisões pendentes', () => {
+  it('sem erros: o acerto de primeira também volta, com intervalo maior (3 dias)', () => {
     const p = recordResult(emptyProgress(), 'n1', { correct: true, hintsUsed: 0 }, d(TODAY));
     const s = todaySession(p, TODAY, false, cases);
-    expect(sessionSummary(s, p, TODAY, cases)).toMatchObject({ conceitoMaisErrado: null, proximaRevisao: null });
+    expect(sessionSummary(s, p, TODAY, cases)).toMatchObject({ conceitoMaisErrado: null, proximaRevisao: '2026-12-23' });
+  });
+  it('sem nada resolvido, sem revisão pendente', () => {
+    const s = todaySession(emptyProgress(), TODAY, false, cases);
+    expect(sessionSummary(s, emptyProgress(), TODAY, cases).proximaRevisao).toBeNull();
+  });
+  it('resposta revelada na múltipla escolha: o caso novo conta como feito, mas errado', () => {
+    let p = recordResult(emptyProgress(), 'n1', { correct: false, hintsUsed: 0 }, d(TODAY));
+    p = recordResult(p, 'n1', { correct: false, hintsUsed: 0, revelado: true }, d(TODAY));
+    const s = todaySession(p, TODAY, false, [mk('n1', 'prever-saida', ['x']), mk('n2', 'prever-saida', ['x'])]);
+    expect(s.itens[0]).toEqual({ kind: 'novo', caseId: 'n1', done: true, correct: false });
   });
 });
 

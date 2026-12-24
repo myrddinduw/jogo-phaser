@@ -154,6 +154,38 @@ async function openCase(page, id) {
   await phone.click('.line >> nth=1');
   await phone.waitForSelector('text=Caso resolvido');
   check(true, 'achar o erro tocando na linha, no celular');
+
+  // Múltipla escolha: no máximo 2 tentativas; depois mostra a resposta, conta como erro e volta na revisão amanhã
+  await openCase(phone, 'd1-03');
+  await phone.click('.option:text-is("(nenhuma linha)")');
+  await phone.click('text=Acho que sim');
+  await phone.click('text=Confirmar resposta');
+  await phone.waitForSelector('text=Você tem mais uma tentativa');
+  check(true, 'primeiro erro na múltipla escolha explica e avisa que resta uma tentativa');
+  await phone.click('.option:text-is("Ana | Bruno | Carla")');
+  await phone.click('text=Acho que sim');
+  await phone.click('text=Confirmar resposta');
+  await phone.waitForSelector('.verdict.wrong h3 >> text=Resposta');
+  check((await phone.locator('.verdict.wrong h3').innerText()).includes('Carla'), 'segundo erro mostra a resposta com a explicação');
+  check(await phone.locator('.option').count() === 0, 'depois da resposta revelada não dá para continuar tentando');
+  const revelado = await phone.evaluate((k) => {
+    const p = JSON.parse(localStorage.getItem(k));
+    const d = new Date(); d.setDate(d.getDate() + 1);
+    const amanha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return { rec: p.records['d1-03'], rev: p.reviews['d1-03'], amanha };
+  }, STORAGE_KEY);
+  check(revelado.rec.revelado === true && revelado.rec.wrongAttempts === 2, 'resposta revelada conta como erro no registro');
+  check(revelado.rev && revelado.rev.due === revelado.amanha && revelado.rev.step === 0, `caso com resposta revelada volta na revisão amanhã (${revelado.rev && revelado.rev.due})`);
+
+  // Peças: o retorno não conta peças no lugar certo
+  await openCase(phone, 'd1-13');
+  const bank = phone.locator('.bank');
+  for (const peca of ['SELECT', 'nome, renda_mensal', "WHERE uf = 'RJ'", 'FROM clientes', 'ORDER BY renda_mensal DESC, id', 'LIMIT 5']) {
+    await bank.getByRole('button', { name: peca, exact: true }).click();
+  }
+  await phone.click('.pieces >> text=Conferir');
+  const retornoPecas = await phone.locator('.pieces .error').innerText();
+  check(/FROM vem antes de WHERE/.test(retornoPecas) && !/lugar certo|\d/.test(retornoPecas), `peças: retorno pela ordem lógica, sem contagem (${retornoPecas})`);
   await phone.goto(BASE + '#/');
   await phone.waitForSelector('.case-list');
   check(heavy.length === 0, `modo leve não baixa .wasm, DuckDB, Phaser nem editor (${heavy.length} arquivos pesados: ${heavy.join(', ')})`);

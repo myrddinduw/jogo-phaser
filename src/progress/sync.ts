@@ -15,7 +15,9 @@ function newest<T extends { updatedAt: string }>(a: T | undefined, b: T | undefi
 /**
  * Registro de caso: resolvido nunca volta a não resolvido (um aparelho desatualizado que erra depois não desfaz
  * o acerto do outro). solved = a || b; solvedAt = o mais antigo; dicas e erros = o maior; updatedAt = o mais
- * recente. Campo a campo, então a mescla é comutativa e idempotente.
+ * recente. Regra nova (ver CaseRecord): revelado e chute vêm de qualquer lado resolvido; errosTolerados = o menor,
+ * mas um registro resolvido antes da regra nova (sem errosTolerados) continua congelado na regra antiga.
+ * Campo a campo, então a mescla é comutativa e idempotente.
  */
 export function mergeRecord(a: CaseRecord | undefined, b: CaseRecord | undefined): CaseRecord | undefined {
   if (!a) return b;
@@ -27,6 +29,11 @@ export function mergeRecord(a: CaseRecord | undefined, b: CaseRecord | undefined
   };
   const datas = [a.solved ? a.solvedAt : undefined, b.solved ? b.solvedAt : undefined].filter((x): x is string => !!x).sort();
   if (datas.length) out.solvedAt = datas[0];
+  const congelado = [a, b].some((r) => r.solved && r.errosTolerados === undefined);
+  const tolerancias = [a.errosTolerados, b.errosTolerados].filter((x): x is number => x !== undefined);
+  if (!congelado && tolerancias.length) out.errosTolerados = Math.min(...tolerancias);
+  if ([a, b].some((r) => r.solved && r.revelado)) out.revelado = true;
+  if ([a, b].some((r) => r.solved && r.chute)) out.chute = true;
   return out;
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Case } from '../src/content/schema';
 import {
   applyVariant, calibrationMessage, conceptToShow, correctedLines, formatClock, piecesFeedback, piecesInPlace,
-  remainingSeconds, resultSummary, reviewPlan, shuffleOrder,
+  errosToleradosDoDesafio, MAX_TENTATIVAS_ESCOLHA, remainingSeconds, resultSummary, reviewPlan, shuffleOrder,
 } from '../src/ui/logic';
 
 const base = (over: Partial<Case>): Case => ({
@@ -41,10 +41,49 @@ describe('piecesInPlace / piecesFeedback', () => {
     expect(piecesInPlace([1, 0, 2], [0, 1, 2, 3], pecas)).toBe(1);
     expect(piecesInPlace([], [0, 1], pecas)).toBe(0);
   });
-  it('diz só quantas estão no lugar certo, sem revelar o total', () => {
-    expect(piecesFeedback(0)).toBe('Nenhuma peça está no lugar certo.');
-    expect(piecesFeedback(1)).toBe('1 peça está no lugar certo.');
-    expect(piecesFeedback(3)).toBe('3 peças estão no lugar certo.');
+});
+
+describe('piecesFeedback: retorno sem contagem (não dá para acertar testando posições)', () => {
+  // peças do d1-13
+  const pecas = ['SELECT', 'nome, renda_mensal', 'FROM clientes', "WHERE uf = 'RJ'", "WHERE uf == 'RJ'", 'ORDER BY renda_mensal DESC, id', 'LIMIT 5', "HAVING uf = 'RJ'"];
+  const resposta = [0, 1, 2, 3, 5, 6];
+  const fb = (ch: number[]) => piecesFeedback(ch, resposta, pecas);
+  it('cláusula fora da ordem lógica: diz qual vem antes', () => {
+    expect(fb([0, 1, 3, 2, 5, 6])).toMatch(/^Ainda não\..*FROM vem antes de WHERE/);
+    expect(fb([0, 1, 2, 3, 6, 5])).toMatch(/ORDER BY vem antes de LIMIT/);
+  });
+  it('duas peças da mesma cláusula', () => {
+    expect(fb([0, 1, 2, 3, 4, 5, 6])).toMatch(/mais de uma peça de WHERE/);
+  });
+  it('cláusula que falta e cláusula que sobra', () => {
+    expect(fb([0, 1, 2, 3, 5])).toMatch(/Falta/);
+    expect(fb([0, 1, 2, 3, 7, 5, 6])).toMatch(/Sobrou/);
+  });
+  it('estrutura certa com conteúdo errado: manda olhar dentro das cláusulas', () => {
+    expect(fb([0, 1, 2, 4, 5, 6])).toMatch(/ordem das cláusulas está boa/);
+    expect(fb([1, 0, 2, 3, 5, 6])).toMatch(/^Ainda não\./);
+  });
+  it('nunca conta peças nem posições', () => {
+    for (const ch of [[0, 1, 3, 2, 5, 6], [0, 1, 2, 4, 5, 6], [1, 0, 2, 3, 5, 6], [2, 0], [0, 1, 2, 3, 5], [0, 1, 2, 3, 7, 5, 6]]) {
+      expect(fb(ch)).not.toMatch(/\d|lugar certo|posiç/);
+    }
+  });
+  it('mesmo retorno para tentativas com quantidades diferentes de peças no lugar', () => {
+    // [1, 0, ...] tem 4 no lugar; [0, 1, 2, 4, ...] tem 5: o retorno não distingue pela contagem
+    expect(fb([1, 0, 2, 3, 5, 6])).toBe(fb([0, 1, 2, 4, 5, 6]));
+  });
+});
+
+describe('tentativas por desafio', () => {
+  it('múltipla escolha: no máximo 2 tentativas', () => {
+    expect(MAX_TENTATIVAS_ESCOLHA).toBe(2);
+  });
+  it('só a investigação com SQL no editor tolera entregas erradas', () => {
+    expect(errosToleradosDoDesafio(base({ tipo: 'investigacao' }), false)).toBe(2);
+    expect(errosToleradosDoDesafio(base({ tipo: 'dados-sujos' }), false)).toBe(2);
+    expect(errosToleradosDoDesafio(base({ tipo: 'achar-erro' }), false)).toBe(2);
+    expect(errosToleradosDoDesafio(base({ tipo: 'achar-erro' }), true)).toBe(0); // no celular é tocar na linha
+    for (const tipo of ['prever-saida', 'logica', 'montar-pecas'] as const) expect(errosToleradosDoDesafio(base({ tipo }), false)).toBe(0);
   });
 });
 
@@ -104,11 +143,20 @@ describe('conceptToShow (PRIMM: cartão antes do primeiro caso do conceito)', ()
 });
 
 describe('calibrationMessage', () => {
-  it('certeza e erro: rever o ponto', () => {
-    expect(calibrationMessage(2, false)).toBe("Você disse 'Tenho certeza' e errou: vale rever este ponto.");
+  it('certeza e erro: armadilha que volta amanhã e em 3 dias', () => {
+    expect(calibrationMessage(2, false)).toBe("Você disse 'Tenho certeza' e errou: vale rever este ponto. Ele volta na revisão amanhã e de novo em 3 dias.");
   });
-  it('chute e acerto: ler a explicação', () => {
+  it('chute e acerto: ler a explicação; volta amanhã e não conta para o domínio', () => {
     expect(calibrationMessage(0, true)).toMatch(/^Você disse 'Chute' e acertou/);
+    expect(calibrationMessage(0, true)).toMatch(/amanhã/);
+  });
+  it('"Acho que sim" e acerto também recebe retorno', () => {
+    expect(calibrationMessage(1, true)).toMatch(/^Você disse 'Acho que sim' e acertou: /);
+  });
+  it('as 6 combinações têm mensagem, todas diferentes', () => {
+    const ms = ([0, 1, 2] as const).flatMap((c) => [true, false].map((ok) => calibrationMessage(c, ok)));
+    expect(ms.every((m) => !!m)).toBe(true);
+    expect(new Set(ms).size).toBe(6);
   });
   it('sem confiança informada, nada', () => {
     expect(calibrationMessage(undefined, false)).toBeNull();

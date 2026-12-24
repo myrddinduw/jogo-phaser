@@ -4,16 +4,21 @@ import { piecesFeedback, piecesInPlace, shuffleOrder } from './logic';
 
 interface Props { c: Case; onResult: (correct: boolean) => void }
 
-/** Montar a consulta tocando nas peças (feito para o celular). As peças vêm embaralhadas, com sobras. */
+/**
+ * Montar a consulta tocando nas peças (feito para o celular). As peças vêm embaralhadas, com sobras.
+ * O retorno do erro não conta peças nem posições (piecesFeedback), e cada conferência errada conta como tentativa.
+ */
 export function PiecesChallenge({ c, onResult }: Props) {
   const [chosen, setChosen] = useState<number[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
+  const [erradas, setErradas] = useState(0);
   const pecas = c.pecas!;
   const resposta = c.respostaPecas!;
   const ordem = useMemo(() => shuffleOrder(pecas.length, c.id, resposta), [pecas.length, c.id, resposta]);
   const check = () => {
     const ok = chosen.length === resposta.length && piecesInPlace(chosen, resposta, pecas) === resposta.length;
-    setMsg(ok ? null : `${piecesFeedback(piecesInPlace(chosen, resposta, pecas))} Lembre que pode sobrar peça.`);
+    setMsg(ok ? null : piecesFeedback(chosen, resposta, pecas));
+    if (!ok) setErradas((n) => n + 1);
     onResult(ok);
   };
   return (
@@ -28,6 +33,7 @@ export function PiecesChallenge({ c, onResult }: Props) {
       </div>
       <button className="primary" onClick={check} disabled={chosen.length === 0}>Conferir</button>
       {msg && <p className="error" role="alert">{msg}</p>}
+      {erradas > 0 && <p className="muted">Tentativas erradas: {erradas}. 3 estrelas são para quem monta sem errar; pense na ordem lógica antes de conferir.</p>}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { getModo, setModo, type Modo } from '../app/useMobile';
 import { allCases, conceptCard } from '../content/index';
-import { calibration, emptyProgress, exportEventsCsv, localDay } from '../progress/model';
+import { calibration, consolidatedConcepts, emptyProgress, exportEventsCsv, localDay, masteredConcepts } from '../progress/model';
 import { accuracyByConcept, casesPerDay } from '../progress/session';
 import { copyCsv, csvFileName, downloadCsv } from './exportCsv';
 import { sendMagicLink, signOut, supabaseEnabled } from '../progress/sync';
@@ -75,6 +75,8 @@ function Evolucao() {
   const dias = casesPerDay(progress, today);
   const maxDia = Math.max(1, ...dias.map((d) => d.casos));
   const conceitos = accuracyByConcept(progress, allCases());
+  const dominados = masteredConcepts(progress, allCases());
+  const consolidados = consolidatedConcepts(progress, allCases());
   const calib = calibration(progress);
   const [msg, setMsg] = useState<string | null>(null);
   const csv = () => exportEventsCsv(progress);
@@ -96,11 +98,13 @@ function Evolucao() {
       </div>
 
       <h3>Acerto por conceito</h3>
+      <p className="muted">Dominado: 3 casos resolvidos sem dica e sem tentativa e erro (ou o nivelamento). 🏅 Consolidado: além
+        disso, você lembrou numa revisão feita 3 ou mais dias depois. {dominados.size > 0 && `Dominados: ${dominados.size} · consolidados: ${consolidados.size}.`}</p>
       {conceitos.length === 0 ? <p className="muted">Resolva alguns casos para ver aqui como você vai em cada conceito.</p> : (
         <ul className="stat-list">
           {conceitos.map((c) => (
             <li key={c.conceito}>
-              <span>{conceptCard(c.conceito)?.titulo ?? c.conceito}</span>
+              <span>{conceptCard(c.conceito)?.titulo ?? c.conceito}{consolidados.has(c.conceito) ? <span title="Consolidado"> 🏅</span> : dominados.has(c.conceito) ? <span className="muted"> · dominado</span> : null}</span>
               <Barra valor={c.taxa} rotulo={`${pct(c.taxa)} de acerto`} />
               <span className="muted">{pct(c.taxa)} · {c.acertos}/{c.respostas}</span>
             </li>
