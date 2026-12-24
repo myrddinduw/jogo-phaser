@@ -9,6 +9,7 @@ import { ProfileScreen } from '../ui/ProfileScreen';
 import { ReviewScreen } from '../ui/ReviewScreen';
 import { parseRoute, type Route } from './router';
 import { useLightMode } from './useMobile';
+import { TituloDaTela } from './TituloDaTela';
 
 const CentroScreen = lazy(() => import('../ui/selecao/CentroScreen'));
 const EntrevistaScreen = lazy(() => import('../ui/selecao/entrevista/EntrevistaScreen'));
@@ -43,6 +44,7 @@ function Shell() {
         <a href="#/perfil">Perfil</a>
       </nav>
       <main>
+        <TituloDaTela route={route} />
         {route.name === 'inicio' && <Home light={light} />}
         {route.name === 'caso' && <CaseScreen key={route.id} id={route.id} light={light} />}
         {route.name === 'revisao' && <ReviewScreen key={route.item ?? ''} light={light} item={route.item} />}
