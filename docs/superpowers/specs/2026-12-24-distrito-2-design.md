@@ -82,21 +82,25 @@ varejo/alta_renda/private), canal VARCHAR (app, email, sms, agencia), data_ofert
 aceita BOOLEAN, valor_contratado DECIMAL(12,2)`. No máximo uma oferta por cliente e campanha, salvo os duplicados.
 Clientes 1–294 (não os cadastros duplicados).
 
-Padrões plantados (quantidades que A1 fixa em teste; valores do esboço de viabilidade, 24/12):
+Padrões plantados (valores definitivos da A1, 24/12, conferidos no DuckDB em Node; `ofertas` tem 1.203 linhas na
+semente 1 e 1.240 na 2):
 
 | Padrão | Para quê | Semente 1 | Semente 2 |
 |---|---|---|---|
-| Campanhas 1–4, 7, 8: 120–260 ofertas, conversão 2–15% | taxa por campanha, HAVING | taxas 7.2/9.4/4.1/10.3/–/–/14.5/5.7 | 11.2/6.6/2.3/8.0/–/–/14.9/5.0 |
-| **Simpson** na campanha 5: agência converte mais em cada segmento e menos no total (mistura: app quase só alta_renda, agência quase só varejo) | d2-14, d2-15 | total agência 13.1% × app 22.6%; alta_renda 37.5 × 31.0; varejo 10.5 × 5.0 | 12.5 × 21.7; 37.5 × 30.0; 10.0 × 5.0 |
-| Campanha 6 minúscula (10–14 ofertas, metade aceitas) | média de médias | 13 ofertas, 53.8% | 13, 53.8% |
-| Média das taxas × taxa geral | d2-12, d2-14 | 15.3 × 9.7 | 14.8 × 9.6 |
-| Disparos duplicados (mesma campanha e cliente, linha copiada com id novo), 4–8, **fora das campanhas 5 e 6** | d2-05, d2-09 | 6 | 7 |
-| Aceitas sem `valor_contratado` (~8%, "contrato pendente") | COUNT(*) × COUNT(col) | 117 aceitas, 111 com valor | 119, 109 |
+| Campanhas 1–4, 7, 8: 120–260 ofertas, conversão 2–15% | taxa por campanha, HAVING | taxas 7.1/9.5/4.1/10.3/–/–/14.4/5.7 | 11.2/7.0/2.3/8.0/–/–/14.9/5.0 |
+| **Simpson** na campanha 5: agência converte mais em cada segmento e menos no total (mistura: app quase só alta_renda, agência quase só varejo) | d2-14, d2-15 | 146 ofertas (taxa 17.1); total agência 13.1% × app 22.6%; alta_renda 37.5 × 31.0; varejo 10.5 × 5.0 | 148 (16.2); 12.5 × 21.7; 37.5 × 30.0; 10.0 × 5.0 |
+| Campanha 6 minúscula (10–14 ofertas, metade aceitas) | média de médias | 12 ofertas, 6 aceitas, 50.0% | 12, 6, 50.0% |
+| Média das taxas × taxa geral | d2-12, d2-14 | 14.8 × 9.6 | 14.3 × 9.6 |
+| Disparos duplicados (mesma campanha e cliente, linha copiada com id novo), 4–8, **fora das campanhas 5 e 6** | d2-05, d2-09 | 6 (campanhas 1, 2, 3, 7, 8, 8) | 7 (1, 1, 2, 2, 3, 7, 7) |
+| Aceitas sem `valor_contratado` (~8%, "contrato pendente") | COUNT(*) × COUNT(col) | 116 aceitas, 110 com valor | 119, 108 |
 
 **`transacoes`** (só acréscimo): 5–9 contas com **dois saques no mesmo dia na mesma cidade** (legítimos), valores
 ≤ R$ 1.000 (o teste "saques acima de R$ 1.000 são só os plantados" continua valendo), em dia sem outro saque da
-conta, com ids depois do último (a numeração atual não muda). Sem isso, `HAVING COUNT(*) > 1` dava a mesma
-resposta que `COUNT(DISTINCT cidade) > 1` no chefe (conferido: ambos 6). Com eles: 14 × 6 (semente 1), 15 × 6 (2).
+conta, com ids depois do último (a numeração atual não muda), só de clientes com cidade limpa. Sem isso, `HAVING COUNT(*) > 1`
+dava a mesma resposta que `COUNT(DISTINCT cidade) > 1` no chefe (conferido: ambos 6). Com eles (definitivo, A1):
+14 × 6 (semente 1: 8 pares legítimos), 15 × 6 (semente 2: 9 pares). Outras quantidades da A1 para os lotes B:
+d2-01 388 contas ativas (sem. 2: 399); d2-04 errada 27 linhas nas duas sementes; d2-10 faixas 74/139/83 + 4
+inválidas (sem. 1); d2-13 193/87/20 (sem. 1), 205/66/29 (sem. 2); d2-17 com `>= 5` dá 115 e 127 linhas (calibrar N).
 
 Testes de quantidade (A1, `tests/aurora.test.ts`, sementes 1 e 2): tabelas e colunas; 8 campanhas; inversão de
 Simpson nas duas sementes (por segmento a agência vence, no total perde); campanha 6 com < 20 ofertas; nº exato de
@@ -140,9 +144,10 @@ GROUP BY conta_id, data_transacao
 HAVING COUNT(DISTINCT cidade) > 1
 ORDER BY conta_id, data_transacao
 ```
-Semente 1: 6 linhas (contas 8, 97, 115, 120, 133, 392); semente 2: 6 linhas com outras contas — copiar ids
-falha. Armadilhas que dão resultado diferente (conferido): `COUNT(*) > 1` → 14 (pega os saques legítimos);
-sem `WHERE tipo = 'saque'` → 25 (PIX e compras em outra cidade); agrupar só por `conta_id` → 38. A explicação
+Semente 1: 6 linhas (contas 8, 97, 115, 120, 133, 392); semente 2: 6 linhas (contas 3, 16, 106, 194, 216, 232) —
+copiar ids falha. Armadilhas que dão resultado diferente (conferido na A1, sem. 1 / sem. 2): `COUNT(*) > 1` → 14 / 15
+(pega os saques legítimos); sem `WHERE tipo = 'saque'` → 25 / 20 (PIX e compras em outra cidade); agrupar só por
+`conta_id` → 38 / 36. A explicação
 cita as três; a `reflexao` pergunta por que `COUNT(DISTINCT cidade)` e não `COUNT(*)`.
 
 ## 5. Cartões de conceito (`content/conceitos/d2.yaml`, 6 cartões)

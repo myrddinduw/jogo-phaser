@@ -153,7 +153,8 @@ export function generateAurora(seed: number): AuroraDb {
   transacoes.rows.forEach((r, i) => (r[0] = i + 1));
 
   plantarAnomaliasD1(seed, clientes, contas, new Set([...negRenda, ...futuro, ...dupSrc]));
-  return [agencias, clientes, contas, cartoes, transacoes];
+  const [campanhas, ofertas] = plantarD2(seed, clientes, contas, transacoes);
+  return [agencias, clientes, contas, cartoes, transacoes, campanhas, ofertas];
 }
 
 const SEGMENTOS_SUJOS = ['Varejo', 'VAREJO', 'alta renda', 'Alta_Renda', 'privado'];
@@ -198,4 +199,113 @@ function plantarAnomaliasD1(seed: number, clientes: Table, contas: Table, ocupad
     ocupados.add(Number(r[1]));
     r[3] = -(int(1000, 150000) / 100);
   }
+}
+
+/** Campanha da inversão de Simpson (d2-14, d2-15): a agência converte mais em cada segmento e menos no total. */
+export const CAMPANHA_SIMPSON = 5;
+/** Campanha minúscula e com taxa alta, que puxa a média das taxas para cima (média de médias). */
+export const CAMPANHA_PEQUENA = 6;
+
+/** id, nome, produto, início, fim e chance de aceitar (as campanhas 5 e 6 têm plano próprio). */
+const CAMPANHAS: [number, string, string, string, string, number][] = [
+  [1, 'Cartão Aurora Mais', 'cartao', '2024-02-01', '2024-03-31', 0.10],
+  [2, 'Crédito Pessoal Fácil', 'emprestimo', '2024-03-01', '2024-05-31', 0.06],
+  [3, 'Seguro Residencial', 'seguro', '2024-04-01', '2024-06-30', 0.04],
+  [4, 'Investe Aurora', 'investimento', '2024-05-01', '2024-07-31', 0.08],
+  [CAMPANHA_SIMPSON, 'Cartão Platinum', 'cartao', '2024-06-01', '2024-08-31', 0],
+  [CAMPANHA_PEQUENA, 'Consórcio Auto', 'consorcio', '2024-08-01', '2024-08-31', 0],
+  [7, 'Portabilidade de Salário', 'conta', '2024-09-01', '2024-10-31', 0.12],
+  [8, 'Pix Parcelado', 'emprestimo', '2024-10-01', '2024-12-31', 0.05],
+];
+/** segmento do cadastro (com as sujeiras do D1) → segmento limpo, que `ofertas` guarda desnormalizado. */
+const SEGMENTO_LIMPO: Record<string, string> = { varejo: 'varejo', Varejo: 'varejo', VAREJO: 'varejo',
+  alta_renda: 'alta_renda', 'alta renda': 'alta_renda', Alta_Renda: 'alta_renda', private: 'private', privado: 'private' };
+
+/**
+ * Ampliação do Distrito 2 (GROUP BY), só por acréscimo e com sorteio próprio, depois de tudo: nenhuma linha,
+ * id ou número das tabelas antigas muda.
+ * - `campanhas`: 8 campanhas de nomes fixos; só o custo é sorteado.
+ * - `ofertas`: uma oferta por cliente (1–294, sem os cadastros duplicados) e campanha, com segmento limpo e canal
+ *   desnormalizados (o D2 não usa JOIN). Campanhas 1–4, 7 e 8: 120–260 ofertas, conversão baixa. Campanha 5:
+ *   inversão de Simpson (app quase só alta_renda, agência quase só varejo). Campanha 6: 10–14 ofertas, metade
+ *   aceitas. Aceitas às vezes sem `valor_contratado` (contrato pendente); recusadas nunca têm valor.
+ *   Depois, 4–8 disparos duplicados (cópia de uma oferta com id novo), nunca nas campanhas 5 e 6.
+ * - `transacoes`: 5–9 contas com dois saques legítimos no mesmo dia e na mesma cidade (≤ R$ 1.000, em dia sem
+ *   outro saque da conta, ids depois do último), para que `HAVING COUNT(*) > 1` não acerte o chefe do D2 por sorte.
+ */
+function plantarD2(seed: number, clientes: Table, contas: Table, transacoes: Table): [Table, Table] {
+  const rnd = mulberry32(seed * 104729 + 23);
+  const int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)];
+  const money = (a: number, b: number) => Math.round((a + rnd() * (b - a)) * 100) / 100;
+  const dia = (ini: string, fim: string) => {
+    const a = Date.parse(ini), b = Date.parse(fim);
+    return new Date(a + Math.floor(rnd() * ((b - a) / 864e5 + 1)) * 864e5).toISOString().slice(0, 10);
+  };
+
+  const campanhas: Table = {
+    name: 'campanhas',
+    columns: [{ name: 'id', type: 'INTEGER' }, { name: 'nome', type: 'VARCHAR' }, { name: 'produto', type: 'VARCHAR' },
+      { name: 'data_inicio', type: 'DATE' }, { name: 'data_fim', type: 'DATE' }, { name: 'custo', type: 'DECIMAL(12,2)' }],
+    rows: CAMPANHAS.map(([id, nome, produto, ini, fim]) => [id, nome, produto, ini, fim, money(5000, 60000)]),
+  };
+  const ofertas: Table = {
+    name: 'ofertas',
+    columns: [{ name: 'id', type: 'INTEGER' }, { name: 'campanha_id', type: 'INTEGER' }, { name: 'cliente_id', type: 'INTEGER' },
+      { name: 'segmento', type: 'VARCHAR' }, { name: 'canal', type: 'VARCHAR' }, { name: 'data_oferta', type: 'DATE' },
+      { name: 'aceita', type: 'BOOLEAN' }, { name: 'valor_contratado', type: 'DECIMAL(12,2)' }],
+    rows: [],
+  };
+  const seg = (c: Cell[]) => SEGMENTO_LIMPO[c[9] as string];
+  const add = (camp: number, c: Cell[], canal: string, aceita: boolean, ini: string, fim: string) => {
+    const valor = aceita ? (rnd() < 0.08 ? null : money(200, 20000)) : null;
+    ofertas.rows.push([ofertas.rows.length + 1, camp, c[0], seg(c), canal, dia(ini, fim), aceita, valor]);
+  };
+  const embaralhados = () => {
+    const xs = clientes.rows.slice(0, 294);
+    for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]]; }
+    return xs;
+  };
+  for (const [id, , , ini, fim, p] of CAMPANHAS) {
+    if (id === CAMPANHA_SIMPSON) {
+      const xs = embaralhados();
+      const alta = xs.filter((c) => seg(c) === 'alta_renda'), varejo = xs.filter((c) => seg(c) === 'varejo');
+      const d = seed % 2; // pequena variação entre as sementes
+      // [clientes, canal, ofertas, aceitas]: por segmento a agência converte mais; no total, menos.
+      const plano: [Cell[][], string, number, number][] = [[alta, 'app', 40 + d * 2, 12 + d], [alta, 'agencia', 8, 3],
+        [varejo, 'app', 20, 1], [varejo, 'agencia', 80 - d * 4, 8]];
+      for (const [pool, canal, n, ok] of plano) for (let k = 0; k < n; k++) add(id, pool.shift()!, canal, k < ok, ini, fim);
+    } else if (id === CAMPANHA_PEQUENA) {
+      const n = int(10, 14), ok = Math.ceil(n / 2), xs = embaralhados();
+      for (let k = 0; k < n; k++) add(id, xs[k], 'agencia', k < ok, ini, fim);
+    } else {
+      const n = int(120, 260), xs = embaralhados();
+      for (let k = 0; k < n; k++) add(id, xs[k], pick(['app', 'app', 'email', 'sms', 'agencia']), rnd() < p, ini, fim);
+    }
+  }
+  // Disparos duplicados: cópias de ofertas diferentes, fora das campanhas 5 e 6.
+  const copiaveis = ofertas.rows.filter((o) => o[1] !== CAMPANHA_SIMPSON && o[1] !== CAMPANHA_PEQUENA);
+  const dups = int(4, 8);
+  for (let k = 0; k < dups; k++) {
+    const o = copiaveis.splice(int(0, copiaveis.length - 1), 1)[0].slice();
+    o[0] = ofertas.rows.length + 1;
+    ofertas.rows.push(o);
+  }
+
+  // Saques legítimos: dois no mesmo dia e na mesma cidade (a do cliente, só cadastros com cidade limpa).
+  const cidadesLimpas = new Set(CIDADES.map(([c]) => c));
+  const cidadeCli = new Map(clientes.rows.map((c) => [c[0], c[3] as string]));
+  const ocupado = new Set(transacoes.rows.filter((r) => r[4] === 'saque').map((r) => `${r[1]}|${r[2]}`));
+  let proximo = transacoes.rows.length + 1;
+  const pares = int(5, 9);
+  for (let n = 0; n < pares;) {
+    const conta = pick(contas.rows);
+    const d = dia('2024-01-01', '2024-12-28');
+    const cidade = cidadeCli.get(conta[1])!;
+    if (ocupado.has(`${conta[0]}|${d}`) || !cidadesLimpas.has(cidade)) continue;
+    ocupado.add(`${conta[0]}|${d}`);
+    for (let k = 0; k < 2; k++) transacoes.rows.push([proximo++, conta[0], d, int(2, 100) * 10, 'saque', cidade, 'caixa_eletronico']);
+    n++;
+  }
+  return [campanhas, ofertas];
 }
