@@ -1,0 +1,36 @@
+id: d2-11
+distrito: 2
+ordem: 11
+titulo: A taxa de conversão
+tipo: investigacao
+conceitos: [case-when, agregacao, group-by]
+area: marketing
+dificuldade: 2
+minutos: 8
+historia: |
+  A diretoria quer um quadro com todas as campanhas lado a lado.
+  O Pix Parcelado (campanha 8) foi a que mais ofereceu: 245 ofertas, mas só 14 aceitas, 5.7%.
+pergunta: |
+  Para cada campanha, mostre campanha_id, ofertas (quantas), aceitas (quantas) e taxa
+  (% de aceitas, com 1 casa), por campanha_id.
+dicas:
+  - Uma linha por campanha. Ofertas é a contagem de linhas; aceitas é uma contagem só das linhas com aceita.
+  - "SUM(CASE WHEN aceita THEN 1 ELSE 0 END) conta as aceitas. Divida por COUNT(*) e multiplique por 100.0."
+  - "ROUND(100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa … GROUP BY campanha_id"
+explicacao: |
+  SUM(CASE WHEN aceita THEN 1 ELSE 0 END) soma 1 para cada aceita e 0 para o resto: é uma contagem com condição.
+  O 100.0 garante a divisão com casas decimais em qualquer banco. No Postgres e no SQL Server, inteiro dividido
+  por inteiro corta a parte decimal: 14 / 245 dá 0. No DuckDB, / já dá decimal.
+  Repare na campanha 6: 50% de conversão, mas com só 12 ofertas. Taxa sem o tamanho do grupo engana.
+consulta_oficial: |
+  SELECT campanha_id,
+         COUNT(*) AS ofertas,
+         SUM(CASE WHEN aceita THEN 1 ELSE 0 END) AS aceitas,
+         ROUND(100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa
+  FROM ofertas
+  GROUP BY campanha_id
+  ORDER BY campanha_id
+correcao:
+  ordem: true
+  tolerancia: 0.05
+reflexao: Por que SUM(CASE WHEN aceita THEN 1 ELSE 0 END) conta as ofertas aceitas?

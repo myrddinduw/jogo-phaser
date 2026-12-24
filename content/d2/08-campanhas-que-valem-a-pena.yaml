@@ -1,0 +1,40 @@
+id: d2-08
+distrito: 2
+ordem: 8
+titulo: Campanhas que valem a pena
+tipo: investigacao
+conceitos: [having, case-when, agregacao]
+area: marketing
+dificuldade: 2
+minutos: 8
+historia: |
+  O marketing vai repetir as campanhas que converteram mais de 10% das ofertas.
+  Mas uma campanha de teste teve só 12 ofertas: qualquer taxa nela é sorte.
+  Por isso a regra também pede pelo menos 100 ofertas.
+pergunta: |
+  Liste campanha_id, ofertas (quantas) e taxa (% de aceitas, com 1 casa) das campanhas com
+  pelo menos 100 ofertas e taxa acima de 10%, por campanha_id.
+pistas:
+  - Cada linha de ofertas é uma oferta; a coluna aceita diz se o cliente aceitou.
+dicas:
+  - Agrupe por campanha. As duas regras falam de contagens, então vão depois do agrupamento.
+  - "Some 1 para cada aceita com SUM(CASE WHEN aceita THEN 1 ELSE 0 END). No HAVING, junte as duas regras com AND e repita as contas (sem apelido)."
+  - "HAVING COUNT(*) >= 100 AND 100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*) > 10"
+explicacao: |
+  O HAVING filtra grupos, por isso aceita COUNT e SUM; no WHERE essas contas dariam erro.
+  As duas regras ficam juntas com AND. Sem o mínimo de 100, a campanha de teste entraria com 50%.
+  A conta foi repetida no HAVING em vez de usar o apelido taxa. O apelido funciona no DuckDB, mas dá erro
+  no Postgres e no SQL Server.
+consulta_oficial: |
+  SELECT campanha_id,
+         COUNT(*) AS ofertas,
+         ROUND(100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa
+  FROM ofertas
+  GROUP BY campanha_id
+  HAVING COUNT(*) >= 100
+     AND 100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*) > 10
+  ORDER BY campanha_id
+correcao:
+  ordem: true
+  tolerancia: 0.05
+reflexao: Por que a regra das 100 ofertas não pode ir no WHERE?
