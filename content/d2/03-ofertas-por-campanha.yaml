@@ -1,0 +1,29 @@
+id: d2-03
+distrito: 2
+ordem: 3
+titulo: Ofertas por campanha
+tipo: investigacao
+conceitos: [group-by, agregacao]
+area: marketing
+dificuldade: 1
+minutos: 6
+historia: |
+  O time de marketing rodou 8 campanhas neste ano e quer saber o tamanho de cada uma.
+  Um total geral não serve: o pedido é uma linha por campanha, com a quantidade de ofertas enviadas.
+pergunta: Mostre campanha_id e a quantidade de ofertas de cada campanha, por campanha_id.
+pistas:
+  - As ofertas ficam na tabela ofertas; cada linha é uma oferta enviada a um cliente.
+dicas:
+  - Você precisa de um COUNT por campanha, não de um COUNT da tabela toda.
+  - GROUP BY campanha_id junta as linhas de cada campanha numa linha de resposta.
+  - "SELECT campanha_id, COUNT(*) AS ofertas FROM ofertas GROUP BY … ORDER BY …"
+explicacao: |
+  GROUP BY junta as linhas com o mesmo campanha_id, e o COUNT(*) conta cada grupo separado.
+  Na base de treino são 8 linhas: a campanha 8 é a maior, com 245 ofertas, e a 6 tem só 12, de 1.203 no total.
+  campanha_id pode ficar no SELECT porque está no GROUP BY; qualquer outra coluna solta daria erro.
+consulta_oficial: |
+  SELECT campanha_id, COUNT(*) AS ofertas
+  FROM ofertas
+  GROUP BY campanha_id
+  ORDER BY campanha_id
+reflexao: Por que campanha_id pode aparecer no SELECT e canal, sozinho, não poderia?

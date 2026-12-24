@@ -1,0 +1,29 @@
+id: d2-05
+distrito: 2
+ordem: 5
+titulo: Clientes, não disparos
+tipo: investigacao
+conceitos: [contagem-distinta, group-by]
+area: marketing
+dificuldade: 2
+minutos: 7
+historia: |
+  O sistema de disparos falhou e mandou a mesma oferta duas vezes para alguns clientes.
+  O marketing quer saber, por campanha, quantas ofertas saíram e quantos clientes de fato receberam.
+pergunta: Mostre campanha_id, a quantidade de ofertas e a quantidade de clientes diferentes de cada campanha.
+pistas:
+  - Na tabela ofertas, cliente_id diz quem recebeu cada oferta.
+dicas:
+  - São duas contagens por campanha; uma conta linhas e a outra conta pessoas.
+  - COUNT(*) conta disparos; COUNT(DISTINCT cliente_id) conta cada cliente uma vez.
+  - "SELECT campanha_id, COUNT(*) AS ofertas, COUNT(DISTINCT …) AS clientes FROM ofertas GROUP BY … ORDER BY …"
+explicacao: |
+  Quem recebeu a mesma oferta duas vezes vale 2 no COUNT(*) e 1 no COUNT(DISTINCT cliente_id).
+  Na base de treino, as campanhas 1, 2, 3, 7 e 8 têm disparos repetidos: 6 a mais no total.
+  A campanha 8, por exemplo, tem 245 ofertas para 243 clientes. Contar linhas no lugar de clientes infla o alcance.
+consulta_oficial: |
+  SELECT campanha_id, COUNT(*) AS ofertas, COUNT(DISTINCT cliente_id) AS clientes
+  FROM ofertas
+  GROUP BY campanha_id
+  ORDER BY campanha_id
+reflexao: Numa campanha sem disparos repetidos, as duas contagens dão o mesmo número? Por quê?

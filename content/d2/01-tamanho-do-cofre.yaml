@@ -1,0 +1,29 @@
+id: d2-01
+distrito: 2
+ordem: 1
+titulo: O tamanho do cofre
+tipo: investigacao
+conceitos: [agregacao]
+area: produtos
+dificuldade: 1
+minutos: 5
+historia: |
+  Nova fase: agora você trabalha na Tesouraria do Banco Aurora.
+  Para a reunião de produtos, a Tesouraria quer dois números numa linha só:
+  quantas contas estão ativas e quanto dinheiro elas guardam juntas.
+pergunta: Mostre, numa linha, a quantidade de contas ativas e a soma dos saldos delas.
+pistas:
+  - As contas ficam na tabela contas; o status está escrito em minúsculas.
+dicas:
+  - Primeiro filtre as contas ativas; depois resuma tudo numa linha.
+  - COUNT(*) conta as linhas que passaram no WHERE; SUM(coluna) soma os valores delas.
+  - "SELECT COUNT(*) AS contas, SUM(…) AS saldo_total FROM contas WHERE status = '…'"
+explicacao: |
+  Sem GROUP BY, as funções de agregação juntam todas as linhas que passaram no WHERE numa linha só.
+  Na base de treino são 388 contas ativas, com R$ 13.933.192,48 somados.
+  O WHERE roda antes da agregação: as contas bloqueadas e encerradas nem entram na conta.
+consulta_oficial: |
+  SELECT COUNT(*) AS contas, SUM(saldo) AS saldo_total
+  FROM contas
+  WHERE status = 'ativa'
+reflexao: Por que a consulta devolve uma linha só, se a tabela tem centenas de contas?

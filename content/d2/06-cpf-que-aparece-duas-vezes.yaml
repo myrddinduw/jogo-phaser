@@ -1,0 +1,31 @@
+id: d2-06
+distrito: 2
+ordem: 6
+titulo: O CPF que aparece duas vezes
+tipo: dados-sujos
+conceitos: [having, contagem-distinta, group-by]
+area: cadastro
+dificuldade: 2
+minutos: 8
+historia: |
+  Lembra do cadastro fantasma da Agência Central? Ele tinha mais um esconderijo.
+  A tabela clientes tem 300 linhas, mas só 294 CPFs diferentes: há pessoas cadastradas duas vezes.
+pergunta: Liste os CPFs (cpf_mascarado) que aparecem mais de uma vez e quantos cadastros cada um tem, por CPF.
+pistas:
+  - Não escreva CPFs na consulta; ela será conferida numa outra base, com outros clientes.
+dicas:
+  - Agrupe os cadastros pelo CPF e fique só com os grupos grandes demais.
+  - Condição sobre COUNT(*) não vai no WHERE; vai no HAVING, depois do GROUP BY.
+  - "SELECT cpf_mascarado, COUNT(*) AS cadastros FROM clientes GROUP BY … HAVING COUNT(*) > 1 ORDER BY …"
+explicacao: |
+  COUNT(DISTINCT cpf_mascarado) mostra que há repetição (294 CPFs para 300 cadastros), mas não diz quais.
+  GROUP BY cpf_mascarado com HAVING COUNT(*) > 1 diz: na base de treino são 6 CPFs, cada um com 2 cadastros.
+  Um deles é o de Bruno Almeida (ids 32 e 296), que aparecia duas vezes na lista de ligações da Rita.
+  O WHERE não enxerga o COUNT, porque roda antes do agrupamento; por isso a condição vai no HAVING.
+consulta_oficial: |
+  SELECT cpf_mascarado, COUNT(*) AS cadastros
+  FROM clientes
+  GROUP BY cpf_mascarado
+  HAVING COUNT(*) > 1
+  ORDER BY cpf_mascarado
+reflexao: Por que COUNT(*) > 1 vai no HAVING e não no WHERE?
