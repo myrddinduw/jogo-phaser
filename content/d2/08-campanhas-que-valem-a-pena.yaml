@@ -37,4 +37,5 @@ consulta_oficial: |
 correcao:
   ordem: true
   tolerancia: 0.05
+  anti_decoreba: true
 reflexao: Por que a regra das 100 ofertas não pode ir no WHERE?
