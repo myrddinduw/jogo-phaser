@@ -16,7 +16,7 @@ perguntas:
   - id: conflito
     pt: Conte sobre um conflito que você teve com alguém da equipe e como resolveu.
     en: Tell me about a time you had a conflict with a teammate and how you handled it.
-    temas: [hackathon, erro-aprendizado]
+    temas: [hackathon]
     dica: Mostre que você ouviu o outro lado, separou a pessoa do problema e chegou a um acordo. Não culpe ninguém.
 
   - id: erro
@@ -86,7 +86,7 @@ perguntas:
     dica: Responda com um exemplo real, não só com uma lista de ferramentas. Mostre um critério de prioridade e como você avisou sobre atrasos.
 
   - id: pontos-fortes-fracos
-    pt: Qual é um ponto forte e um ponto a desenvolver seu?
+    pt: Qual é um ponto forte seu e um ponto que você quer desenvolver?
     en: What is one of your strengths and one area you are working to improve?
     temas: [aprender-rapido, erro-aprendizado]
     dica: Dê um exemplo para cada um. O ponto a desenvolver precisa ser real e vir com o que você já está fazendo para melhorar.
