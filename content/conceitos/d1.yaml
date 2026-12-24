@@ -34,7 +34,7 @@ cartoes:
     titulo: Filtrar linhas com WHERE
     resumo: >-
       WHERE filtra linhas: só passam aquelas em que a condição é verdadeira.
-      Compare valores com =, <>, <, <=, > e >=.
+      Compare valores com =, <> (ou !=), <, <=, > e >=.
       Texto e datas vão entre aspas simples, como 'ativa' ou DATE '2024-01-01'.
       O WHERE vem depois do FROM e antes do ORDER BY.
     exemplo_resolvido:
@@ -80,7 +80,7 @@ cartoes:
         O LIMIT 2 corta o resto.
     exemplo_lacuna:
       consulta_com_lacuna: SELECT id, valor FROM saques_mini ORDER BY valor ___, id LIMIT 2
-      opcoes: ["DESC", "ASC"]
+      opcoes: ["DESC", "ASC", "(nada)"]
       resposta: 0
     armadilha: "LIMIT sem ORDER BY, ou com empate sem desempate, devolve linhas que podem mudar de uma vez para outra."
 
@@ -88,7 +88,8 @@ cartoes:
     titulo: NULL não é zero nem vazio
     resumo: >-
       NULL quer dizer valor desconhecido ou ausente, não zero nem texto vazio.
-      Qualquer comparação com NULL, como = NULL ou <> 'x', dá desconhecido, e o WHERE só deixa passar o que é verdadeiro.
+      Qualquer comparação em que um dos lados é NULL dá desconhecido: email = NULL sempre, e telefone <> 'x' quando o telefone é NULL.
+      O WHERE só deixa passar o que é verdadeiro.
       Para achar o que falta, use IS NULL; para o que existe, IS NOT NULL.
     exemplo_resolvido:
       consulta: SELECT nome FROM contatos_mini WHERE email IS NULL
@@ -145,7 +146,7 @@ cartoes:
     resumo: >-
       Dado real vem com erro: renda negativa, nascimento no futuro, categoria que não existe, cadastro repetido.
       Antes de confiar num número, procure o que é impossível pela regra do negócio.
-      Use uma data fixa, como DATE '2025-01-01', e não a data de hoje, para o resultado não mudar com o tempo.
+      Para "nasceu no futuro", compare com a data de referência da base, fixa, como DATE '2025-01-01', e não com a data de hoje: assim o resultado não muda com o tempo.
     exemplo_resolvido:
       consulta: >-
         SELECT id, nome FROM cadastro_mini
