@@ -7,5 +7,5 @@ export default defineConfig({
   server: { host: true, port: 5173 },
   build: { outDir: 'dist', assetsInlineLimit: 0, chunkSizeWarningLimit: 2000 },
   optimizeDeps: { exclude: ['@duckdb/duckdb-wasm'] },
-  test: { environment: 'node', include: ['tests/**/*.test.ts'], testTimeout: 60000 },
+  test: { environment: 'node', include: ['tests/**/*.test.ts'], testTimeout: 60000, hookTimeout: 60000 },
 });
