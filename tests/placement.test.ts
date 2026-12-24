@@ -181,13 +181,14 @@ describe('nivelamento do Distrito 1 conferido no DuckDB', () => {
   });
 });
 
-// Conceitos do Distrito 2 (lista fixa enquanto os casos do D2 não existem; a C1 troca por casesOfDistrict(2)).
-const D2 = ['agregacao', 'contagem-distinta', 'group-by', 'having', 'case-when', 'media-de-medias'];
+// Conceitos do Distrito 2: os que os casos do distrito usam.
+const D2 = [...new Set(casesOfDistrict(2).flatMap((c) => c.conceitos))];
 
 describe('nivelamento do Distrito 2', () => {
   const itens = placementItems(2);
   const n = (k: string) => itens.filter((i) => i.conceitos.includes(k)).length;
   it('distrito 2: 12 a 14 itens, ids únicos, cada conceito com ≥ 2 itens e having e media-de-medias com ≥ 3', () => {
+    expect(D2).toHaveLength(6);
     expect(placementOf(2)?.nome).toBeTruthy();
     expect(itens.length).toBeGreaterThanOrEqual(12);
     expect(itens.length).toBeLessThanOrEqual(14);

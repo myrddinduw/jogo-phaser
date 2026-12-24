@@ -28,3 +28,27 @@ describe('distritos', () => {
     expect(DISTRICTS[1].area).toBe('Marketing e produtos');
   });
 });
+
+import { allCases, casesOfDistrict } from '../src/content/index';
+import { emptyProgress, isDistrictUnlocked, recordResult, withPlacement } from '../src/progress/model';
+
+describe('desbloqueio do Distrito 2 com o conteúdo real', () => {
+  it('o D2 fica trancado sem o D1 dominado e abre com conceitos do D1 dominados e d1-15 resolvido', () => {
+    const cases = allCases();
+    const agora = new Date('2026-12-24T12:00:00');
+    const conceitosD1 = [...new Set(casesOfDistrict(1).flatMap((c) => c.conceitos))];
+    expect(isDistrictUnlocked(2, emptyProgress(), cases)).toBe(false);
+    // Só o chefe resolvido não basta.
+    const soChefe = recordResult(emptyProgress(), 'd1-15', { correct: true, hintsUsed: 0, errosTolerados: 2 }, agora);
+    expect(isDistrictUnlocked(2, soChefe, cases)).toBe(false);
+    // Conceitos dominados (pelo nivelamento) sem o chefe também não.
+    const dominados = withPlacement(emptyProgress(), conceitosD1, agora);
+    expect(isDistrictUnlocked(2, dominados, cases)).toBe(false);
+    // Faltando um conceito, segue trancado.
+    const quase = recordResult(withPlacement(emptyProgress(), conceitosD1.slice(1), agora), 'd1-15', { correct: true, hintsUsed: 0, errosTolerados: 2 }, agora);
+    expect(isDistrictUnlocked(2, quase, cases)).toBe(false);
+    const tudo = recordResult(dominados, 'd1-15', { correct: true, hintsUsed: 0, errosTolerados: 2 }, agora);
+    expect(isDistrictUnlocked(2, tudo, cases)).toBe(true);
+    expect(isDistrictUnlocked(3, tudo, cases)).toBe(false);
+  });
+});

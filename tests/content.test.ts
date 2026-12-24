@@ -204,6 +204,53 @@ describe('Distrito 1', () => {
   });
 });
 
+describe('Distrito 2', () => {
+  const D2 = ['agregacao', 'contagem-distinta', 'group-by', 'having', 'case-when', 'media-de-medias'];
+  const cs = () => casesOfDistrict(2);
+  it('cada conceito em ≥ 3 casos e só os 6 do spec', () => {
+    for (const k of D2) expect(cs().filter((c) => c.conceitos.includes(k)).length, k).toBeGreaterThanOrEqual(3);
+    expect([...new Set(cs().flatMap((c) => c.conceitos))].sort()).toEqual([...D2].sort());
+  });
+  it('18 casos com a distribuição do spec e um chefe anti-decoreba (d2-18)', () => {
+    expect(cs()).toHaveLength(18);
+    const porTipo: Record<string, number> = {};
+    for (const c of cs()) porTipo[c.tipo] = (porTipo[c.tipo] ?? 0) + 1;
+    expect(porTipo).toEqual({ investigacao: 8, 'prever-saida': 2, 'achar-erro': 2, 'dados-sujos': 2, logica: 3, 'montar-pecas': 1 });
+    const chefes = cs().filter((c) => c.chefe);
+    expect(chefes.map((c) => c.id)).toEqual(['d2-18']);
+    expect(chefes[0].correcao.antiDecoreba).toBe(true);
+  });
+  it('ordem 1..18 com o chefe por último', () => {
+    expect(cs().map((c) => c.ordem)).toEqual(cs().map((_, i) => i + 1));
+    expect(cs()[cs().length - 1].id).toBe('d2-18');
+  });
+  it('todo caso tem reflexão e área; lógica com 90 s e ≥ 2 variantes', () => {
+    for (const c of cs()) {
+      expect(c.reflexao, c.id).toBeTruthy();
+      expect(c.area, c.id).toBeTruthy();
+    }
+    const logica = cs().filter((c) => c.tipo === 'logica');
+    expect(logica.length).toBe(3);
+    for (const c of logica) {
+      expect(c.tempoLimite, c.id).toBe(90);
+      expect(c.variantes.length, c.id).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('nenhuma consulta oficial do D2 cita duas tabelas', () => {
+    for (const c of cs()) {
+      const consultas = [c.consultaOficial, ...(c.etapas ?? []).map((e) => e.consultaOficial)].filter(Boolean) as string[];
+      for (const sql of consultas) {
+        expect(sql, `${c.id}: JOIN`).not.toMatch(/\bJOIN\b/i);
+        expect(sql.match(/\bFROM\b/gi) ?? [], `${c.id}: um FROM só`).toHaveLength(1);
+        expect(sql.match(/\bSELECT\b/gi) ?? [], `${c.id}: sem subconsulta`).toHaveLength(1);
+        expect(sql, `${c.id}: sem CTE`).not.toMatch(/^\s*WITH\b/i);
+        expect(sql, `${c.id}: FROM com uma tabela`).toMatch(/\bFROM\s+\w+(\s+(AS\s+)?\w+)?\s*(\n|$|WHERE|GROUP|ORDER)/i);
+        expect(sql, `${c.id}: sem vírgula depois da tabela`).not.toMatch(/\bFROM\s+\w+(\s+(AS\s+)?\w+)?\s*,/i);
+      }
+    }
+  });
+});
+
 describe('Distrito 1: números citados nas histórias e explicações (base de treino, semente 1)', () => {
   const caso = (id: string) => cases.find((c) => c.id === id)!;
   const oficial = async (id: string) => (await A.run(caso(id).consultaOficial!)).rows;
