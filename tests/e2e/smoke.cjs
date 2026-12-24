@@ -1,9 +1,9 @@
 // Teste de ponta a ponta no Chromium headless sobre o `vite preview` (porta 4173).
 const fs = require('fs');
 const { chromium } = require('playwright');
-const BASE = 'http://localhost:4173/';
+const BASE = process.env.E2E_BASE || 'http://localhost:4173/'; // E2E_BASE: outro servidor
 const STORAGE_KEY = 'detetive.progress.v1';
-const CSV_CABECALHO = 'data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao';
+const CSV_CABECALHO = 'data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao,previsao,previsao_confianca,linhas_reais';
 const LIMITE_LEVE_MS = 3000;
 
 async function typeSql(page, sql) {
@@ -41,8 +41,16 @@ async function openCase(page, id) {
   await passConcepts(desk);
   await typeSql(desk, "SELECT nome, cidade, segmento FROM clientes WHERE segmento = 'private';");
   await desk.click('text=Entregar resposta');
+  // Prever antes de rodar: o primeiro "Entregar" abre o passo da previsão em vez de rodar.
+  await desk.waitForSelector('.previsao');
+  check(true, 'primeira execução de uma investigação pergunta quantas linhas você espera');
+  await desk.click('.previsao .chip:text-is("11–100")');
+  await desk.click('.previsao .chip:text-is("Acho que sim")');
+  await desk.click('text=Entregar com essa previsão');
   await desk.waitForSelector('text=Caso resolvido', { timeout: 90000 });
   check(true, 'caso d1-01 resolvido com a consulta digitada');
+  check(await desk.locator('text=Você esperava 11–100; vieram 19. Bateu com a sua previsão.').count() === 1,
+    'depois de rodar, a previsão é comparada com o resultado real');
 
   // Reflexão depois do acerto
   const REFLEXAO = 'Porque private é um texto e não o nome de uma coluna';
@@ -52,6 +60,9 @@ async function openCase(page, id) {
   const salvo = JSON.parse(await desk.evaluate((k) => localStorage.getItem(k), STORAGE_KEY));
   const ev = salvo.events.find((e) => e.caseId === 'd1-01' && e.reflexao === REFLEXAO);
   check(ev && ev.reflexao === REFLEXAO, 'reflexão salva no histórico do aparelho');
+  const acerto = salvo.events.find((e) => e.caseId === 'd1-01' && e.modo === 'caso');
+  check(acerto?.previsao?.faixa === '11–100' && acerto.previsao.confianca === 1 && acerto.previsao.linhas === 19,
+    `previsão guardada no evento do acerto (${JSON.stringify(acerto?.previsao)})`);
 
   await desk.goto(BASE + '#/');
   await desk.reload();
@@ -68,11 +79,14 @@ async function openCase(page, id) {
   check(/^detetive-historico-\d{4}-\d{2}-\d{2}\.csv$/.test(download.suggestedFilename()), `CSV baixado (${download.suggestedFilename()})`);
   check(csv.split('\r\n')[0] === CSV_CABECALHO, 'CSV com o cabeçalho certo');
   check(csv.includes(REFLEXAO), 'CSV traz a reflexão');
+  check(csv.includes(',11–100,1,19'), 'CSV traz a previsão de linhas');
 
   // Resposta errada: explica a diferença sem revelar a resposta
   await openCase(desk, 'd1-02');
   await typeSql(desk, 'SELECT nome FROM clientes');
   await desk.click('text=Entregar resposta');
+  // Um toque pula a previsão e roda; fica lembrado na sessão (os próximos casos não perguntam).
+  await desk.click('.previsao >> text=Pular');
   await desk.waitForSelector('.verdict.wrong', { timeout: 60000 });
   const wrong = await desk.locator('.verdict.wrong').innerText();
   check(/1 coluna; o esperado tem 3/.test(wrong), 'resposta errada explica a diferença sem revelar a resposta');

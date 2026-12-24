@@ -128,3 +128,12 @@ th.suspect, td.suspect { background: #3a2420; }
   .stat-list li { grid-template-columns: 1fr auto; }
   .stat-list li .bar { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Previsão antes de rodar (investigações) */
+.previsao { border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: var(--panel2); }
+.previsao p { margin: 2px 0 4px; }
+.previsao .chips { display: flex; flex-wrap: wrap; }
+.previsao .chip { min-width: 52px; }
+.previsao .actions { margin: 6px 0 0; }
+.previsao-sub { font-size: 0.9em; margin-top: 6px !important; }
+.previsao-comparacao { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--panel2); border-radius: 6px; }

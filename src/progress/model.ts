@@ -25,6 +25,8 @@ export type ModoEvento = 'caso' | 'revisao' | 'nivelamento' | 'reflexao' | 'apti
 export interface ProgressEvent {
   at: string; caseId: string; tipo: Tipo | string; conceitos: string[]; modo: ModoEvento;
   correto: boolean; dicas: number; segundos: number; confianca?: Confianca; variante?: number; reflexao?: string;
+  /** Investigação: faixa de linhas prevista antes da primeira execução (src/ui/previsao.ts) e quantas vieram nela. */
+  previsao?: { faixa: string; confianca?: Confianca; linhas: number };
 }
 export interface Progress {
   records: Record<string, CaseRecord>;
@@ -276,7 +278,7 @@ export function recordReflection(p: Progress, acerto: ProgressEvent, texto: stri
   });
 }
 
-const CSV_COLUNAS = ['data', 'caso', 'tipo', 'conceitos', 'modo', 'correto', 'dicas', 'segundos', 'confianca', 'variante', 'reflexao'];
+const CSV_COLUNAS = ['data', 'caso', 'tipo', 'conceitos', 'modo', 'correto', 'dicas', 'segundos', 'confianca', 'variante', 'reflexao', 'previsao', 'previsao_confianca', 'linhas_reais'];
 function csvCampo(v: string | number | undefined): string {
   if (v === undefined) return '';
   const s = String(v);
@@ -290,8 +292,10 @@ function csvCampo(v: string | number | undefined): string {
  */
 export function exportEventsCsv(p: Progress): string {
   const linhas = p.events.map((e) => (isAnswerEvent(e)
-    ? [e.at, e.caseId, e.tipo, e.conceitos.join(';'), e.modo, e.correto ? 1 : 0, e.dicas, e.segundos, e.confianca, e.variante, e.reflexao]
-    : [e.at, e.caseId, e.tipo, e.conceitos.join(';'), e.modo, undefined, undefined, undefined, undefined, undefined, e.reflexao]
+    ? [e.at, e.caseId, e.tipo, e.conceitos.join(';'), e.modo, e.correto ? 1 : 0, e.dicas, e.segundos, e.confianca, e.variante, e.reflexao,
+      e.previsao?.faixa, e.previsao?.confianca, e.previsao?.linhas]
+    : [e.at, e.caseId, e.tipo, e.conceitos.join(';'), e.modo, undefined, undefined, undefined, undefined, undefined, e.reflexao,
+      undefined, undefined, undefined]
   ).map(csvCampo).join(','));
   return [CSV_COLUNAS.join(','), ...linhas].join('\r\n');
 }

@@ -13,12 +13,13 @@ import { Reflection } from './Reflection';
 import { Stars } from './Stars';
 import { applyVariant, calibrationMessage, conceptToShow, correctedLines, reviewPlan } from './logic';
 import { loadSeenConcepts, markConceptSeen } from './seenConcepts';
+import { comparacaoPrevisao } from './previsao';
 
 const InvestigationChallenge = lazy(() => import('./InvestigationChallenge'));
 
 interface Props { id: string; light: boolean; review?: { onDone: (correct: boolean) => void } }
 
-interface Extra extends ChoiceExtra { notas?: string[] }
+interface Extra extends ChoiceExtra { notas?: string[]; previsao?: ProgressEvent['previsao'] }
 
 function nextCase(c: Case): Case | undefined {
   const all = allCases();
@@ -46,6 +47,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const [tempoEsgotado, setTempoEsgotado] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [calib, setCalib] = useState<string | null>(null);
+  const [previsaoMsg, setPrevisaoMsg] = useState<string | null>(null);
   const [notas, setNotas] = useState<string[]>([]);
   const [pedeReflexao, setPedeReflexao] = useState(false);
   const reviewRecorded = useRef(false);
@@ -68,6 +70,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     };
     if (extra.confianca !== undefined) evento.confianca = extra.confianca as Confianca;
     if (plano) evento.variante = plano.variante;
+    if (extra.previsao) evento.previsao = extra.previsao;
     const comReflexao = correct && !review && !!c.reflexao;
     const jaRespondeu = reviewRecorded.current;
     update((p) => recordAnswer(p, {
@@ -80,6 +83,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     if (extra.tempoEsgotado) { setTempoEsgotado(true); return; }
     if (correct) {
       setCalib(calibrationMessage(extra.confianca, true));
+      if (extra.previsao) setPrevisaoMsg(comparacaoPrevisao(extra.previsao, extra.previsao.linhas));
       setNotas(extra.notas ?? []);
       setSolvedNow(true);
     }
@@ -143,6 +147,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
             <div className="verdict right" role="status">
               <h3>Caso resolvido! {!review && <Stars n={stars({ ...(rec ?? { caseId: c.id, wrongAttempts: 0, updatedAt: '' }), solved: true, hintsUsed: Math.max(hints, rec?.hintsUsed ?? 0) })} />}</h3>
               {calib && <p className="calib">{calib}</p>}
+              {previsaoMsg && <p className="previsao-comparacao">🔎 {previsaoMsg}</p>}
               <p>{c.explicacao}</p>
               {c.tipo === 'achar-erro' && c.consultaErrada && c.consultaOficial && c.linhaDoErro && <LinhaCorrigida c={c} />}
               {porQue.length > 0 && (
@@ -177,7 +182,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
             <BugLineChallenge key={c.id} c={c} onResult={(ok) => onResult(ok)} />
           ) : (
             <Suspense fallback={<p className="muted">Abrindo o editor…</p>}>
-              <InvestigationChallenge key={c.id} c={c} semente={plano?.semente ?? 1} onResult={onResult} />
+              <InvestigationChallenge key={c.id} c={c} semente={plano?.semente ?? 1} onResult={onResult} previsaoAtiva={!light} />
             </Suspense>
           )}
           {review && !fim && <button className="ghost" onClick={() => { if (!reviewRecorded.current) update((p) => recordReview(p, c.id, false, new Date(), plano?.variante ?? 0)); review.onDone(false); }}>Pular (conta como erro)</button>}
