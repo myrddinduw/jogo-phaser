@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Case } from '../src/content/schema';
 import {
-  applyVariant, calibrationMessage, conceptToShow, correctedLines, formatClock, piecesFeedback, piecesInPlace,
+  applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, deferredConcepts, correctedLines, formatClock, piecesFeedback, piecesInPlace,
   errosToleradosDoDesafio, MAX_TENTATIVAS_ESCOLHA, remainingSeconds, resultSummary, reviewPlan, shuffleOrder,
 } from '../src/ui/logic';
 
@@ -142,6 +142,35 @@ describe('conceptToShow (PRIMM: cartão antes do primeiro caso do conceito)', ()
   });
 });
 
+describe('tentar primeiro (cartão opcional para quem já sabe)', () => {
+  const c1 = base({ id: 'c1', conceitos: ['select-colunas'] });
+  const c2 = base({ id: 'c2', conceitos: ['select-colunas', 'where-filtros'] });
+  const cases = [c1, c2];
+  const cards = ['select-colunas', 'where-filtros'];
+  it('conceito dominado no nivelamento (ou escolhido "tentar sem o cartão") não abre antes do caso', () => {
+    expect(conceptToShow(c1, cards, new Set(), cases, {}, new Set(['select-colunas']))).toBeNull();
+    expect(conceptToShow(c2, cards, new Set(), cases, {}, new Set(['select-colunas']))).toBe('where-filtros');
+  });
+  it('os adiados são os conceitos novos do caso que ficaram para depois, na ordem do caso', () => {
+    expect(deferredConcepts(c2, cards, new Set(), cases, {}, new Set(['where-filtros', 'select-colunas'])))
+      .toEqual(['select-colunas', 'where-filtros']);
+    expect(deferredConcepts(c2, cards, new Set(), cases, {}, new Set(['where-filtros']))).toEqual(['where-filtros']);
+  });
+  it('conceito já visto, já jogado ou sem cartão não fica adiado', () => {
+    const adiar = new Set(['select-colunas', 'where-filtros', 'outro']);
+    expect(deferredConcepts(c2, cards, new Set(['select-colunas']), cases, {}, adiar)).toEqual(['where-filtros']);
+    expect(deferredConcepts(c2, cards, new Set(), cases, { c2: {} }, adiar)).toEqual([]);
+    expect(deferredConcepts(base({ conceitos: ['outro'] }), cards, new Set(), cases, {}, adiar)).toEqual([]);
+  });
+  it('o cartão adiado abre sozinho no primeiro erro ou na dica 2', () => {
+    expect(cardOnStruggle(['where-filtros'], { erros: 0, dicas: 0 })).toBeNull();
+    expect(cardOnStruggle(['where-filtros'], { erros: 0, dicas: 1 })).toBeNull();
+    expect(cardOnStruggle(['where-filtros'], { erros: 1, dicas: 0 })).toBe('where-filtros');
+    expect(cardOnStruggle(['where-filtros', 'x'], { erros: 0, dicas: 2 })).toBe('where-filtros');
+    expect(cardOnStruggle([], { erros: 3, dicas: 3 })).toBeNull();
+  });
+});
+
 describe('calibrationMessage', () => {
   it('certeza e erro: armadilha que volta amanhã e em 3 dias', () => {
     expect(calibrationMessage(2, false)).toBe("Você disse 'Tenho certeza' e errou: vale rever este ponto. Ele volta na revisão amanhã e de novo em 3 dias.");
@@ -195,5 +224,49 @@ describe('cronômetro', () => {
   it('formata m:ss', () => {
     expect(formatClock(65)).toBe('1:05');
     expect(formatClock(9)).toBe('0:09');
+  });
+});
+
+import { emptyResultHint, nextPlayableCase } from '../src/ui/logic';
+
+describe('nextPlayableCase (próximo caso; no modo leve, só os que dão para jogar no celular)', () => {
+  const a = base({ id: 'a', tipo: 'prever-saida' });
+  const b = base({ id: 'b', tipo: 'investigacao' });
+  const d = base({ id: 'd', tipo: 'logica' });
+  const all = [a, b, d];
+  it('no computador, é o seguinte da lista', () => {
+    expect(nextPlayableCase(a, all, false)?.id).toBe('b');
+  });
+  it('no modo leve, pula os casos só de computador', () => {
+    expect(nextPlayableCase(a, all, true)?.id).toBe('d');
+  });
+  it('sem próximo possível, undefined', () => {
+    expect(nextPlayableCase(d, all, true)).toBeUndefined();
+    expect(nextPlayableCase(b, [a, b, base({ id: 'e', tipo: 'investigacao' })], true)).toBeUndefined();
+  });
+});
+
+describe('emptyResultHint (resultado vazio com texto entre aspas no WHERE)', () => {
+  const MSG = 'Resultado vazio: confira se o texto está escrito igual ao da base (maiúsculas, acentos).';
+  it('resultado vazio com texto no WHERE sugere conferir a grafia', () => {
+    expect(emptyResultHint("SELECT * FROM clientes WHERE segmento = 'Private'", 0)).toBe(MSG);
+    expect(emptyResultHint("select nome from clientes\nwhere cidade = 'Sao Paulo' and ativo", 0)).toBe(MSG);
+  });
+  it('com linhas, nada', () => {
+    expect(emptyResultHint("SELECT * FROM clientes WHERE segmento = 'Private'", 3)).toBeNull();
+  });
+  it('sem texto entre aspas no WHERE, nada', () => {
+    expect(emptyResultHint('SELECT * FROM clientes WHERE renda_mensal > 1000000', 0)).toBeNull();
+    expect(emptyResultHint("SELECT 'a' AS x FROM clientes WHERE id < 0", 0)).toBeNull();
+  });
+  it('ignora WHERE e aspas dentro de comentários e de strings', () => {
+    expect(emptyResultHint("SELECT * FROM t -- WHERE x = 'a'\nWHERE id < 0", 0)).toBeNull();
+    expect(emptyResultHint("SELECT * FROM t /* where x = 'a' */ WHERE id < 0", 0)).toBeNull();
+    expect(emptyResultHint("SELECT 'where x = ''a''' AS s FROM t WHERE id < 0", 0)).toBeNull();
+    expect(emptyResultHint('SELECT "where" FROM t WHERE id < 0', 0)).toBeNull();
+    expect(emptyResultHint("SELECT * FROM t WHERE nome = 'O''Brien' -- 'x'", 0)).toBe(MSG);
+  });
+  it('a palavra precisa ser WHERE inteira (não parte de um nome)', () => {
+    expect(emptyResultHint("SELECT nowhere, 'a' FROM t", 0)).toBeNull();
   });
 });

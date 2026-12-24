@@ -1,5 +1,5 @@
 /** Regras puras das telas de caso (testadas em tests/uiLogic.test.ts). Sem React e sem imports pesados. */
-import type { Case } from '../content/schema';
+import { isMobileFriendly, type Case } from '../content/schema';
 import { ENTREGAS_ERRADAS_TOLERADAS, pickReviewVariant, ROTULOS_CONFIANCA, type Confianca, type ReviewItem, type ReviewVariant } from '../progress/model';
 
 /** Hash de texto (FNV-1a) para semente determinística. */
@@ -112,19 +112,39 @@ export function reviewPlan(c: Case, item: Pick<ReviewItem, 'step' | 'ultimaVaria
 }
 
 /**
- * Qual cartão de conceito abrir antes do caso (PRIMM): o primeiro conceito do caso que tem cartão, que você
- * ainda não viu e de que você não jogou nenhum caso (o registro pode ter vindo de outro aparelho).
+ * Conceitos novos do caso: os que têm cartão, que você ainda não viu e de que você não jogou nenhum caso (o registro
+ * pode ter vindo de outro aparelho). Na ordem do caso.
+ */
+function newConcepts(
+  c: Pick<Case, 'conceitos'>, cardIds: string[], vistos: Set<string>,
+  cases: Pick<Case, 'id' | 'conceitos'>[], records: Record<string, unknown>,
+): string[] {
+  return c.conceitos.filter((k) => cardIds.includes(k) && !vistos.has(k)
+    && !cases.some((x) => x.conceitos.includes(k) && records[x.id]));
+}
+
+/**
+ * Qual cartão de conceito abrir antes do caso (PRIMM): o primeiro conceito novo do caso. Os de `adiar` (dominados no
+ * nivelamento ou em que você escolheu "Tentar sem o cartão") não abrem antes: ficam para cardOnStruggle.
  */
 export function conceptToShow(
   c: Pick<Case, 'conceitos'>, cardIds: string[], vistos: Set<string>,
-  cases: Pick<Case, 'id' | 'conceitos'>[], records: Record<string, unknown>,
+  cases: Pick<Case, 'id' | 'conceitos'>[], records: Record<string, unknown>, adiar: Set<string> = new Set(),
 ): string | null {
-  for (const k of c.conceitos) {
-    if (!cardIds.includes(k) || vistos.has(k)) continue;
-    if (cases.some((x) => x.conceitos.includes(k) && records[x.id])) continue;
-    return k;
-  }
-  return null;
+  return newConcepts(c, cardIds, vistos, cases, records).find((k) => !adiar.has(k)) ?? null;
+}
+
+/** Conceitos novos do caso que ficaram para depois (tentar primeiro). */
+export function deferredConcepts(
+  c: Pick<Case, 'conceitos'>, cardIds: string[], vistos: Set<string>,
+  cases: Pick<Case, 'id' | 'conceitos'>[], records: Record<string, unknown>, adiar: Set<string>,
+): string[] {
+  return newConcepts(c, cardIds, vistos, cases, records).filter((k) => adiar.has(k));
+}
+
+/** O cartão adiado que abre sozinho quando você tropeça: no primeiro erro ou ao pedir a dica 2. */
+export function cardOnStruggle(adiados: string[], s: { erros: number; dicas: number }): string | null {
+  return adiados.length > 0 && (s.erros >= 1 || s.dicas >= 2) ? adiados[0] : null;
 }
 
 /** Retorno de calibração depois de responder com confiança declarada. */
@@ -161,3 +181,42 @@ export const remainingSeconds = (inicioMs: number, agoraMs: number, limite: numb
   Math.max(0, limite - Math.floor((agoraMs - inicioMs) / 1000));
 
 export const formatClock = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/** O caso seguinte da lista; no modo leve, o seguinte que dá para jogar no celular. */
+export function nextPlayableCase(c: Pick<Case, 'id'>, all: Case[], light: boolean): Case | undefined {
+  return all.slice(all.findIndex((x) => x.id === c.id) + 1).find((x) => !light || isMobileFriendly(x));
+}
+
+/** true se o SQL tem texto entre aspas simples depois de um WHERE (ignorando comentários, strings e "identificadores"). */
+function whereComTexto(sql: string): boolean {
+  let i = 0;
+  let depoisDoWhere = false;
+  while (i < sql.length) {
+    const ch = sql[i];
+    if (ch === '-' && sql[i + 1] === '-') { const f = sql.indexOf('\n', i); i = f < 0 ? sql.length : f + 1; continue; }
+    if (ch === '/' && sql[i + 1] === '*') { const f = sql.indexOf('*/', i + 2); i = f < 0 ? sql.length : f + 2; continue; }
+    if (ch === "'" || ch === '"') {
+      if (ch === "'" && depoisDoWhere) return true;
+      // Fim do literal: a próxima aspa igual que não esteja dobrada ('' ou "").
+      let j = i + 1;
+      while (j < sql.length) { if (sql[j] === ch) { if (sql[j + 1] === ch) { j += 2; continue; } break; } j++; }
+      i = j + 1;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      let j = i;
+      while (j < sql.length && /[A-Za-z0-9_]/.test(sql[j])) j++;
+      if (sql.slice(i, j).toUpperCase() === 'WHERE') depoisDoWhere = true;
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  return false;
+}
+
+/** Dica para resultado vazio quando o filtro compara com um texto (erro comum: maiúsculas, acentos). */
+export function emptyResultHint(sql: string, linhas: number): string | null {
+  if (linhas !== 0 || !whereComTexto(sql)) return null;
+  return 'Resultado vazio: confira se o texto está escrito igual ao da base (maiúsculas, acentos).';
+}

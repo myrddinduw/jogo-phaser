@@ -11,7 +11,7 @@ h2 { margin: 0 0 8px; font-size: 1.35rem; }
 h3 { margin: 12px 0 6px; font-size: 1.1rem; }
 .muted { color: var(--muted); font-size: 0.92em; }
 code, pre, .code { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
-pre.code, ol.code { background: #0f1118; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; margin: 8px 0; }
+pre.code, ol.code { background: #0f1118; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; margin: 8px 0; }
 
 .app main { max-width: 1280px; margin: 0 auto; padding: 16px; }
 .topbar { display: flex; gap: 18px; align-items: center; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
@@ -128,3 +128,18 @@ th.suspect, td.suspect { background: #3a2420; }
   .stat-list li { grid-template-columns: 1fr auto; }
   .stat-list li .bar { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Previsão antes de rodar (investigações) */
+.previsao { border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: var(--panel2); }
+.previsao p { margin: 2px 0 4px; }
+.previsao .chips { display: flex; flex-wrap: wrap; }
+.previsao .chip { min-width: 52px; }
+.previsao .actions { margin: 6px 0 0; }
+.previsao-sub { font-size: 0.9em; margin-top: 6px !important; }
+.previsao-comparacao { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--panel2); border-radius: 6px; }
+
+/* Tentar primeiro (cartão de conceito opcional) */
+.tentar-primeiro { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 4px 0 10px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; }
+.tentar-primeiro p { margin: 0; flex: 1 1 260px; font-size: 0.92em; }
+.tentar-aviso { font-size: 0.9em; margin: 6px 0; }
+.cartao-aberto { scroll-margin-top: 110px; }

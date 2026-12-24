@@ -1,9 +1,9 @@
 // Teste de ponta a ponta no Chromium headless sobre o `vite preview` (porta 4173).
 const fs = require('fs');
 const { chromium } = require('playwright');
-const BASE = 'http://localhost:4173/';
+const BASE = process.env.E2E_BASE || 'http://localhost:4173/'; // E2E_BASE: outro servidor
 const STORAGE_KEY = 'detetive.progress.v1';
-const CSV_CABECALHO = 'data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao';
+const CSV_CABECALHO = 'data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao,previsao,previsao_confianca,linhas_reais';
 const LIMITE_LEVE_MS = 3000;
 
 async function typeSql(page, sql) {
@@ -41,8 +41,16 @@ async function openCase(page, id) {
   await passConcepts(desk);
   await typeSql(desk, "SELECT nome, cidade, segmento FROM clientes WHERE segmento = 'private';");
   await desk.click('text=Entregar resposta');
+  // Prever antes de rodar: o primeiro "Entregar" abre o passo da previsão em vez de rodar.
+  await desk.waitForSelector('.previsao');
+  check(true, 'primeira execução de uma investigação pergunta quantas linhas você espera');
+  await desk.click('.previsao .chip:text-is("11–100")');
+  await desk.click('.previsao .chip:text-is("Acho que sim")');
+  await desk.click('text=Entregar com essa previsão');
   await desk.waitForSelector('text=Caso resolvido', { timeout: 90000 });
   check(true, 'caso d1-01 resolvido com a consulta digitada');
+  check(await desk.locator('text=Você esperava 11–100; vieram 19. Bateu com a sua previsão.').count() === 1,
+    'depois de rodar, a previsão é comparada com o resultado real');
 
   // Reflexão depois do acerto
   const REFLEXAO = 'Porque private é um texto e não o nome de uma coluna';
@@ -52,6 +60,9 @@ async function openCase(page, id) {
   const salvo = JSON.parse(await desk.evaluate((k) => localStorage.getItem(k), STORAGE_KEY));
   const ev = salvo.events.find((e) => e.caseId === 'd1-01' && e.reflexao === REFLEXAO);
   check(ev && ev.reflexao === REFLEXAO, 'reflexão salva no histórico do aparelho');
+  const acerto = salvo.events.find((e) => e.caseId === 'd1-01' && e.modo === 'caso');
+  check(acerto?.previsao?.faixa === '11–100' && acerto.previsao.confianca === 1 && acerto.previsao.linhas === 19,
+    `previsão guardada no evento do acerto (${JSON.stringify(acerto?.previsao)})`);
 
   await desk.goto(BASE + '#/');
   await desk.reload();
@@ -68,11 +79,14 @@ async function openCase(page, id) {
   check(/^detetive-historico-\d{4}-\d{2}-\d{2}\.csv$/.test(download.suggestedFilename()), `CSV baixado (${download.suggestedFilename()})`);
   check(csv.split('\r\n')[0] === CSV_CABECALHO, 'CSV com o cabeçalho certo');
   check(csv.includes(REFLEXAO), 'CSV traz a reflexão');
+  check(csv.includes(',11–100,1,19'), 'CSV traz a previsão de linhas');
 
   // Resposta errada: explica a diferença sem revelar a resposta
   await openCase(desk, 'd1-02');
   await typeSql(desk, 'SELECT nome FROM clientes');
   await desk.click('text=Entregar resposta');
+  // Um toque pula a previsão e roda; fica lembrado na sessão (os próximos casos não perguntam).
+  await desk.click('.previsao >> text=Pular');
   await desk.waitForSelector('.verdict.wrong', { timeout: 60000 });
   const wrong = await desk.locator('.verdict.wrong').innerText();
   check(/1 coluna; o esperado tem 3/.test(wrong), 'resposta errada explica a diferença sem revelar a resposta');
@@ -127,6 +141,33 @@ async function openCase(page, id) {
   await desk.waitForSelector('.case-head h2');
   check((await desk.locator('.case-head h2').innerText()).includes('O telefone que não existe'), "rota '?code=abc#/caso/d1-03' abre o caso d1-03");
 
+  // Tentar primeiro: "Tentar sem o cartão" pula os cartões; no primeiro erro o cartão abre sozinho.
+  await desk.goto(BASE + '#/caso/d1-07');
+  await desk.waitForSelector('.concept');
+  while (await desk.locator('text=Tentar sem o cartão').count()) { await desk.click('text=Tentar sem o cartão'); await desk.waitForTimeout(50); }
+  await desk.waitForSelector('.tentar-aviso');
+  check(await desk.locator('.concept').count() === 0, '"Tentar sem o cartão" vai direto ao caso');
+  await typeSql(desk, "SELECT * FROM clientes WHERE segmento = 'Private'");
+  await desk.click('text=Entregar resposta');
+  await desk.waitForSelector('.verdict.wrong', { timeout: 60000 });
+  check(await desk.locator('text=Resultado vazio: confira se o texto está escrito igual ao da base').count() === 1,
+    'resultado vazio com texto no WHERE sugere conferir maiúsculas e acentos');
+  await desk.waitForSelector('.concept');
+  check(await desk.locator('text=O cartão abriu para ajudar').count() === 1, 'no primeiro erro, o cartão adiado abre sozinho');
+
+  // Com o conceito dominado no nivelamento, o caso abre direto no editor.
+  const nivCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await nivCtx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, JSON.stringify({
+    records: {}, reviews: {}, events: [], historias: {},
+    placement: { concepts: ['select-colunas', 'where-filtros'], updatedAt: '2026-12-24T10:00:00.000Z' },
+  })]);
+  const niv = await nivCtx.newPage();
+  watch(niv);
+  await niv.goto(BASE + '#/caso/d1-01');
+  await niv.waitForSelector('.tentar-aviso');
+  check(await niv.locator('.concept').count() === 0, 'conceito dominado no nivelamento: o caso abre sem o cartão');
+  await nivCtx.close();
+
   // ---------- Celular (modo leve) ----------
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const phone = await ctx.newPage();
@@ -143,7 +184,13 @@ async function openCase(page, id) {
   console.log(`  tempo até a primeira tela interativa no modo leve: ${msLeve} ms`);
   check(msLeve <= LIMITE_LEVE_MS, `modo leve interativo em até ${LIMITE_LEVE_MS} ms (${msLeve} ms)`);
 
-  await openCase(phone, 'd1-05');
+  // Cada "Entendi" volta ao topo (no celular a página ficava rolada no meio do cartão seguinte).
+  await phone.goto(BASE + '#/caso/d1-05');
+  await phone.waitForSelector('.concept');
+  const entendi = phone.locator('text=Entendi, ir para o caso');
+  const rolagens = [];
+  while (await entendi.count()) { await entendi.click(); await phone.waitForTimeout(150); rolagens.push(await phone.evaluate(() => scrollY)); }
+  check(rolagens.length === 2 && rolagens.every((y) => y === 0), `celular: depois de cada "Entendi" a tela volta ao topo (${rolagens})`);
   await phone.waitForSelector('text=Cronometrado');
   await phone.click('.option:text-is("FALSE, TRUE, NULL")');
   await phone.click('text=Tenho certeza');
@@ -154,6 +201,12 @@ async function openCase(page, id) {
   await phone.click('.line >> nth=1');
   await phone.waitForSelector('text=Caso resolvido');
   check(true, 'achar o erro tocando na linha, no celular');
+  const prox = await phone.locator('a:has-text("Próximo caso")').getAttribute('href');
+  check(prox === '#/caso/d1-09', `celular: "Próximo caso" pula os casos só de computador (${prox})`);
+  await phone.goto(BASE + '#/caso/d1-04');
+  await phone.waitForSelector('.desktop-only');
+  check(await phone.locator('.concept').count() === 0 && await phone.locator('.hints').count() === 0,
+    'celular: caso só de computador mostra o aviso no topo, sem cartão antes e sem dicas');
 
   // Múltipla escolha: no máximo 2 tentativas; depois mostra a resposta, conta como erro e volta na revisão amanhã
   await openCase(phone, 'd1-03');

@@ -226,13 +226,17 @@ describe('registro de eventos', () => {
       reflexao: 'Porque "NULL" não é igual a nada,\nnem a NULL',
     }));
     const linhas = exportEventsCsv(p).split('\r\n');
-    expect(linhas[0]).toBe('data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao');
-    expect(linhas[1]).toBe('2026-12-20T10:00:00.000Z,d1-01,prever-saida,null-logica;where-filtros,caso,1,0,42,2,1,');
+    expect(linhas[0]).toBe('data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao,previsao,previsao_confianca,linhas_reais');
+    expect(linhas[1]).toBe('2026-12-20T10:00:00.000Z,d1-01,prever-saida,null-logica;where-filtros,caso,1,0,42,2,1,,,,');
     expect(exportEventsCsv(p).split('\r\n').length).toBe(3); // quebra de linha dentro do campo não vira linha nova do CSV
-    expect(linhas[2]).toBe('2026-12-20T10:05:00.000Z,d1-02,investigacao,null-logica,revisao,0,2,300,,,"Porque ""NULL"" não é igual a nada,\nnem a NULL"');
+    expect(linhas[2]).toBe('2026-12-20T10:05:00.000Z,d1-02,investigacao,null-logica,revisao,0,2,300,,,"Porque ""NULL"" não é igual a nada,\nnem a NULL",,,');
+  });
+  it('CSV traz a previsão de linhas no fim (colunas novas, o CSV antigo continua lendo igual)', () => {
+    const p = recordEvent(emptyProgress(), ev({ tipo: 'investigacao', previsao: { faixa: '2–10', confianca: 1, linhas: 37 } }));
+    expect(exportEventsCsv(p).split('\r\n')[1]).toBe('2026-12-20T10:00:00.000Z,d1-01,investigacao,null-logica,caso,1,0,42,,,,2–10,1,37');
   });
   it('CSV sem eventos tem só o cabeçalho', () => {
-    expect(exportEventsCsv(emptyProgress())).toBe('data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao');
+    expect(exportEventsCsv(emptyProgress())).toBe('data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao,previsao,previsao_confianca,linhas_reais');
   });
 });
 

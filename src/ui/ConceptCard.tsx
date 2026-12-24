@@ -2,10 +2,14 @@ import { useState } from 'react';
 import type { ConceptCard as Card } from '../content/concepts';
 import { MiniTable } from './MiniTable';
 
-interface Props { card: Card; onClose: () => void; fechar: string }
+interface Props {
+  card: Card; onClose: () => void; fechar: string;
+  /** Antes do caso: "Tentar sem o cartão" (o cartão fica adiado e abre sozinho se você tropeçar). */
+  onTentar?: () => void;
+}
 
 /** Cartão de conceito (PRIMM): exemplo resolvido, depois um exemplo com lacuna para você prever. */
-export function ConceptCard({ card, onClose, fechar }: Props) {
+export function ConceptCard({ card, onClose, fechar, onTentar }: Props) {
   const [escolha, setEscolha] = useState<number | null>(null);
   const [erradas, setErradas] = useState<number[]>([]);
   const { exemploResolvido: er, exemploLacuna: el } = card;
@@ -15,6 +19,12 @@ export function ConceptCard({ card, onClose, fechar }: Props) {
     <section className="concept" aria-label={`Conceito: ${card.titulo}`}>
       <p className="muted">Conceito</p>
       <h3>{card.titulo}</h3>
+      {onTentar && (
+        <div className="tentar-primeiro">
+          <p className="muted">Já conhece este conceito? Vá direto ao caso: o cartão abre sozinho se você errar ou pedir a dica 2.</p>
+          <button className="ghost" onClick={onTentar}>Tentar sem o cartão →</button>
+        </div>
+      )}
       <p className="story">{card.resumo}</p>
       <h4>Exemplo resolvido</h4>
       <MiniTable t={er.tabelaMini} />

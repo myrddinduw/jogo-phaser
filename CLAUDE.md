@@ -72,7 +72,9 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    `_mini`, `resultado` no mesmo texto das opções de prever-saida, como `"1, Ana | 2, NULL"`, e `comentario`),
    `exemplo_lacuna` (`consulta_com_lacuna` com exatamente uma lacuna `___`, `opcoes`, `resposta`) e `armadilha`.
 3. O cartão abre sozinho antes do primeiro caso que usa o conceito (botão "Entendi, ir para o caso") e depois fica
-   no botão "📘 Conceito". `npm test` (`tests/concepts.test.ts` e `tests/content.test.ts`) roda o exemplo resolvido
+   no botão "📘 Conceito". Se o nivelamento marcou o conceito como dominado, ou se você toca "Tentar sem o cartão", ele
+   fica adiado e abre sozinho no primeiro erro ou na dica 2 (`conceptToShow`, `deferredConcepts`, `cardOnStruggle` em
+   `src/ui/logic.ts`). `npm test` (`tests/concepts.test.ts` e `tests/content.test.ts`) roda o exemplo resolvido
    e a lacuna preenchida com a opção certa no DuckDB e exige cartão para todo conceito citado nos casos.
 
 ## Como criar o nivelamento de um distrito
