@@ -28,7 +28,11 @@ button.ghost { background: transparent; }
 button.danger { border-color: var(--bad); color: var(--bad); }
 
 section.today, .district, .profile section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-.map { margin-bottom: 16px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+/* Mapa: o rodapé tem o aviso dos links equivalentes e o botão de pausar a animação. */
+.map-bloco { margin-bottom: 16px; }
+.map-rodape { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.map-rodape p { margin: 4px 0; }
+.map { margin-bottom: 4px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
 .map-placeholder { padding: 40px; text-align: center; color: var(--muted); }
 
 .case-list { list-style: none; padding: 0; margin: 0; }
