@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { allCases, caseById, casesOfDistrict, conceptCard } from '../content/index';
 import { isMobileFriendly, type Case } from '../content/schema';
-import { isDistrictUnlocked, localDay, masteredConcepts, stars, type Progress } from '../progress/model';
+import { consolidatedConcepts, isDistrictUnlocked, localDay, masteredConcepts, stars, type Progress } from '../progress/model';
 import { QUESTOES_TREINO_TRILHA, sessionSummary, todaySession, type SessionItem, type TodaySession } from '../progress/session';
 import { ROTULOS } from '../aptidao/categorias';
 import { useProgress } from '../progress/useProgress';
@@ -99,6 +99,7 @@ export function Home({ light }: { light: boolean }) {
   const { progress } = useProgress();
   const cases = allCases();
   const mastered = masteredConcepts(progress, cases);
+  const consolidados = consolidatedConcepts(progress, cases);
   const abertos = DISTRICTS.filter((d) => casesOfDistrict(d.numero).length > 0 && isDistrictUnlocked(d.numero, progress, cases));
 
   return (
@@ -124,7 +125,7 @@ export function Home({ light }: { light: boolean }) {
           <section key={d.numero} className="district" id={`distrito-${d.numero}`}>
             <h2>Distrito {d.numero}: {d.nome}</h2>
             <p className="muted">Área do banco: {d.area} · 🎯 Caso-chefe: {d.chefe}</p>
-            <p className="muted">{d.tema} · Conceitos dominados: {conceitos.filter((k) => mastered.has(k)).length} de {conceitos.length}</p>
+            <p className="muted">{d.tema} · Conceitos dominados: {conceitos.filter((k) => mastered.has(k)).length} de {conceitos.length}{conceitos.some((k) => consolidados.has(k)) && <> · <span title="Lembrou numa revisão feita 3 ou mais dias depois de dominar">🏅 consolidados: {conceitos.filter((k) => consolidados.has(k)).length}</span></>}</p>
             <ol className="case-list">
               {cs.map((c) => {
                 const desk = light && !isMobileFriendly(c);

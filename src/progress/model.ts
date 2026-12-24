@@ -354,6 +354,15 @@ export function consolidatedConcepts(p: Progress, cases: Case[]): Set<string> {
   return out;
 }
 
+/** Distritos com casos em que todos os conceitos estão consolidados (selo 🏅 no mapa e no início). */
+export function consolidatedDistricts(p: Progress, cases: Case[]): Set<number> {
+  const ok = consolidatedConcepts(p, cases);
+  const porDistrito = new Map<number, boolean>();
+  for (const c of cases) porDistrito.set(c.distrito, (porDistrito.get(c.distrito) ?? true) && c.conceitos.every((k) => ok.has(k)));
+  return new Set([...porDistrito].filter(([, v]) => v).map(([n]) => n));
+}
+
+/** O desbloqueio continua pelo domínio simples (masteredConcepts), não pelo consolidado, para não travar o jogo. */
 export function isDistrictUnlocked(n: number, p: Progress, cases: Case[]): boolean {
   if (n <= 1) return true;
   const prev = cases.filter((c) => c.distrito === n - 1);

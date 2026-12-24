@@ -484,3 +484,15 @@ describe('consolidado: domínio que resistiu ao tempo', () => {
     expect(isDistrictUnlocked(2, p, cs)).toBe(true);
   });
 });
+
+import { consolidatedDistricts } from '../src/progress/model';
+
+describe('selo de distrito consolidado (mapa e início)', () => {
+  it('distrito com todos os conceitos consolidados ganha o selo; os outros não', () => {
+    const cs = [mk('a', 1, ['x']), mk('b', 1, ['x']), mk('c', 1, ['x']), mk('z', 2, ['w'])];
+    let p = ['a', 'b', 'c'].reduce((q, id) => recordResult(q, id, { correct: true, hintsUsed: 0 }, d('2026-12-10')), emptyProgress());
+    expect(consolidatedDistricts(p, cs).size).toBe(0);
+    p = recordEvent(p, { at: new Date('2026-12-14T15:00:00').toISOString(), caseId: 'a', tipo: 'investigacao', conceitos: ['x'], modo: 'revisao', correto: true, dicas: 0, segundos: 9 });
+    expect([...consolidatedDistricts(p, cs)]).toEqual([1]);
+  });
+});

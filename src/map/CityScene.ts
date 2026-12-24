@@ -3,8 +3,11 @@ import { CENTRO_SELECAO, DISTRICTS } from './districts';
 
 const FONT = 'system-ui, -apple-system, Segoe UI, sans-serif';
 
-/** onPredio: clique num prédio especial (Centro de Seleção), com o hash para onde ele leva. */
-export interface MapState { unlocked: Set<number>; done: Set<number>; onPick: (n: number) => void; onPredio: (href: string) => void }
+/**
+ * onPredio: clique num prédio especial (Centro de Seleção), com o hash para onde ele leva.
+ * consolidated: distritos com todos os conceitos consolidados (selo 🏅).
+ */
+export interface MapState { unlocked: Set<number>; done: Set<number>; consolidated?: Set<number>; onPick: (n: number) => void; onPredio: (href: string) => void }
 
 export class CityScene extends Phaser.Scene {
   constructor() { super('City'); }
@@ -26,6 +29,7 @@ export class CityScene extends Phaser.Scene {
       g.fillStyle(color, 1).fillTriangle(d.x - 32, d.y - 40, d.x + 32, d.y - 40, d.x, d.y - 64);
       this.add.text(d.x, d.y - 18, open ? String(d.numero) : '🔒', { fontFamily: FONT, fontSize: '20px', color: '#14161f', fontStyle: 'bold' }).setOrigin(0.5);
       this.add.text(d.x, d.y + 14, d.nome, { fontFamily: FONT, fontSize: '13px', color: open ? '#e8e9f0' : '#7d8299', align: 'center', wordWrap: { width: 120 } }).setOrigin(0.5, 0);
+      if (state.consolidated?.has(d.numero)) this.add.text(d.x + 30, d.y - 62, '🏅', { fontFamily: FONT, fontSize: '20px' }).setOrigin(0.5);
       if (open) {
         building.setInteractive({ useHandCursor: true }).on('pointerdown', () => state.onPick(d.numero));
         this.tweens.add({ targets: building, scaleY: 1.06, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.easeInOut' });
@@ -43,6 +47,6 @@ export class CityScene extends Phaser.Scene {
     this.tweens.add({ targets: centro, scaleY: 1.05, yoyo: true, repeat: -1, duration: 1100, ease: 'Sine.easeInOut' });
 
     this.add.text(16, 14, 'Cidade de Aurora', { fontFamily: FONT, fontSize: '22px', color: '#e8e9f0', fontStyle: 'bold' });
-    this.add.text(16, 42, 'Amarelo: aberto · Verde: concluído · Cinza: trancado · Roxo: Centro de Seleção', { fontFamily: FONT, fontSize: '13px', color: '#9aa0b5' });
+    this.add.text(16, 42, 'Amarelo: aberto · Verde: concluído · 🏅 consolidado · Cinza: trancado · Roxo: Centro de Seleção', { fontFamily: FONT, fontSize: '13px', color: '#9aa0b5' });
   }
 }

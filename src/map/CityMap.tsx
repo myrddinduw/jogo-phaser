@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
 import { allCases, casesOfDistrict } from '../content/index';
-import { isDistrictUnlocked, type Progress } from '../progress/model';
+import { consolidatedDistricts, isDistrictUnlocked, type Progress } from '../progress/model';
 import { CityScene, type MapState } from './CityScene';
 import { DISTRICTS } from './districts';
 
@@ -11,11 +11,12 @@ export default function CityMap({ progress }: { progress: Progress }) {
   const cases = allCases();
   const unlocked = DISTRICTS.filter((d) => isDistrictUnlocked(d.numero, progress, cases)).map((d) => d.numero);
   const done = DISTRICTS.filter((d) => { const cs = casesOfDistrict(d.numero); return cs.length > 0 && cs.every((c) => progress.records[c.id]?.solved); }).map((d) => d.numero);
-  const key = `${unlocked.join(',')}|${done.join(',')}`;
+  const consolidated = [...consolidatedDistricts(progress, cases)];
+  const key = `${unlocked.join(',')}|${done.join(',')}|${consolidated.join(',')}`;
 
   useEffect(() => {
     const state: MapState = {
-      unlocked: new Set(unlocked), done: new Set(done),
+      unlocked: new Set(unlocked), done: new Set(done), consolidated: new Set(consolidated),
       onPick: (n) => document.getElementById(`distrito-${n}`)?.scrollIntoView({ behavior: 'smooth' }),
       onPredio: (href) => { location.hash = href; },
     };
