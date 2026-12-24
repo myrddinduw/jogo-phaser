@@ -4,7 +4,8 @@ titulo: O canal que não paga
 empresa: Banco Aurora
 contexto: |
   O Banco Aurora vende empréstimos por 4 canais: agência, app, internet e correspondentes (lojas parceiras).
-  A área de crédito viu a inadimplência subir no 1º semestre de 2024 e quer saber se algum canal puxa essa alta.
+  A área de crédito está preocupada com os empréstimos feitos no 1º semestre de 2024 e quer saber se algum canal
+  concentra os atrasos. Os dias de atraso são a posição de hoje.
   Aqui, inadimplente é o contrato com mais de 90 dias de atraso.
 base: banco
 etapas:
@@ -43,7 +44,7 @@ etapas:
   - tipo: sql
     pergunta: |
       Para cada canal, mostre quantos contratos foram feitos e quantos estão inadimplentes (dias_atraso maior que 90).
-      Os contratos estão em ban_emprestimos; cliente_id aponta para clientes, do Aurora.
+      Os contratos estão em ban_emprestimos (não é preciso juntar com clientes aqui).
     dicas:
       - Agrupe ban_emprestimos por canal.
       - Para contar só uma parte das linhas dentro do grupo, some 1 quando a condição vale e 0 quando não vale.
@@ -58,8 +59,8 @@ etapas:
     correcao:
       anti_decoreba: true
     explicacao: |
-      SUM(CASE WHEN … THEN 1 ELSE 0 END) conta, dentro de cada grupo, só as linhas que atendem a regra. É a forma
-      mais cobrada em entrevista para ter total e parte na mesma linha e depois calcular a taxa.
+      SUM(CASE WHEN … THEN 1 ELSE 0 END) conta, dentro de cada grupo, só as linhas que atendem a regra. É um padrão
+      muito comum em entrevista para ter total e parte na mesma linha e depois calcular a taxa.
   - tipo: indicadores
     pergunta: Escolha 2 ou 3 indicadores para a área de crédito acompanhar.
     opcoes:

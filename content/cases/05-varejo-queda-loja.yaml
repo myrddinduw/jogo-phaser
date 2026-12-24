@@ -54,14 +54,15 @@ etapas:
       SELECT v.mes, v.categoria, COUNT(*) AS vendas, SUM(v.valor) AS faturamento
       FROM var_vendas v
       JOIN var_lojas l ON l.id = v.loja_id
-      WHERE l.nome = 'Shopping Norte' AND v.mes >= '2024-07'
+      WHERE l.nome = 'Shopping Norte' AND v.mes BETWEEN '2024-07' AND '2024-09'
       GROUP BY v.mes, v.categoria
       ORDER BY v.mes, v.categoria
     correcao:
       anti_decoreba: true
     explicacao: |
       Abrir o total por categoria e mês mostra onde a queda está. Aqui só a perfumaria despencou: o resto da loja
-      vendeu como sempre, o que aponta para estoque, não para a equipe.
+      vendeu parecido. Isso sugere um problema na categoria (estoque, preço, concorrente) e não na equipe inteira;
+      é a hipótese a checar primeiro.
   - tipo: indicadores
     pergunta: Escolha 2 ou 3 indicadores para a gerente acompanhar.
     opcoes:
@@ -81,6 +82,6 @@ etapas:
     pergunta: Escreva em até 3 frases o que você recomenda para a gerente regional.
     exemplo: |
       A queda da Shopping Norte vem da perfumaria, que caiu de 8 vendas em julho para 2 em agosto e 2 em setembro,
-      enquanto as outras categorias seguiram iguais. Recomendo checar o estoque e a reposição de perfumes da loja
+      enquanto as outras categorias seguiram com um número de vendas parecido. Recomendo checar o estoque e a reposição de perfumes da loja
       nesta semana, antes de mexer na equipe. O risco é a causa ser outra, como uma concorrente nova no shopping,
       então confirme com quem trabalha na loja.
