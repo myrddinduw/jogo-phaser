@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { guardarIdioma, lerIdioma, type Idioma } from '../../../selecao/entrevistaUi';
 import { Cartoes } from './Cartoes';
 import { Historias } from './Historias';
 import { Treinar } from './Treinar';
+import { abaPelaTecla } from '../../tabsTeclado';
 import './entrevista.css';
 
 type Aba = 'historias' | 'treinar' | 'cartoes';
@@ -18,6 +19,14 @@ export default function EntrevistaScreen() {
   const [aba, setAba] = useState<Aba>('historias');
   const [idioma, setIdioma] = useState<Idioma>(() => lerIdioma());
   const trocarIdioma = (i: Idioma) => { setIdioma(i); guardarIdioma(i); };
+  // Setas ←/→, Home e End trocam de aba e levam o foco junto (só a aba ativa entra no Tab).
+  const teclaNaAba = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const nova = abaPelaTecla(ABAS.map((a) => a.id), aba, e.key);
+    if (!nova) return;
+    e.preventDefault();
+    setAba(nova);
+    document.getElementById(`aba-${nova}`)?.focus();
+  };
 
   return (
     <div className="entrevista">
@@ -33,9 +42,10 @@ export default function EntrevistaScreen() {
           ))}
         </div>
       </header>
-      <div className="ent-abas" role="tablist">
+      <div className="ent-abas" role="tablist" aria-label="Partes da Sala de Entrevista">
         {ABAS.map((a) => (
           <button key={a.id} type="button" role="tab" id={`aba-${a.id}`} aria-selected={aba === a.id}
+            tabIndex={aba === a.id ? 0 : -1} onKeyDown={teclaNaAba}
             aria-controls={`painel-${a.id}`} className={aba === a.id ? 'on' : ''} onClick={() => setAba(a.id)}>{a.rotulo}</button>
         ))}
       </div>

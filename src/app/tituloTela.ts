@@ -1,0 +1,29 @@
+import { ROTULOS } from '../aptidao/categorias';
+import type { Route } from './router';
+
+export const NOME_DO_JOGO = 'Detetive de Dados';
+
+/** Título da tela (vai no <h1> e na aba). '' para rota que ainda não tem título aqui. */
+export function tituloDaTela(r: Route): string {
+  switch (r.name) {
+    case 'inicio': return 'Início';
+    case 'caso': return `Caso ${r.id}`;
+    case 'revisao': return 'Revisão';
+    case 'nivelamento': return `Nivelamento do Distrito ${r.distrito ?? 1}`;
+    case 'perfil': return 'Perfil';
+    case 'selecao': return 'Centro de Seleção';
+    case 'selecao-entrevista': return 'Sala de Entrevista';
+    case 'selecao-cases': return 'Sala de Cases';
+    case 'selecao-case': return `Case ${r.id}`;
+    case 'selecao-testes': return 'Sala de Testes';
+    case 'selecao-simulado': return `Simulado de ${r.tipo} min`;
+    case 'selecao-treino': return `Treino: ${ROTULOS[r.categoria] ?? r.categoria}`;
+    default: return '';
+  }
+}
+
+/** document.title: "Caso d1-03 · Detetive de Dados". */
+export function tituloDaAba(r: Route): string {
+  const t = tituloDaTela(r);
+  return t ? `${t} · ${NOME_DO_JOGO}` : NOME_DO_JOGO;
+}

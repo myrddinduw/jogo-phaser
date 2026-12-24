@@ -70,6 +70,16 @@ async function openCase(page, id) {
   const firstStars = await desk.locator('.case-list li').first().locator('.stars').innerText();
   check(firstStars === '★★★', `estrelas persistem após recarregar (${firstStars})`);
 
+  // Mapa: um único jogo Phaser reaproveitado (antes, cada visita ao início abria um contexto WebGL novo).
+  const avisosGl = [];
+  desk.on('console', (m) => { if (/Too many active WebGL contexts/i.test(m.text())) avisosGl.push(m.text()); });
+  for (let i = 0; i < 6; i++) {
+    await desk.goto(BASE + '#/perfil'); await desk.waitForSelector('text=Modo de jogo');
+    await desk.goto(BASE + '#/'); await desk.waitForSelector('.map canvas');
+  }
+  check((await desk.locator('canvas').count()) === 1 && avisosGl.length === 0, `mapa reaproveita o mesmo canvas em 6 visitas, sem aviso de contextos WebGL (${avisosGl.length})`);
+  check((await desk.title()) === 'Início · Detetive de Dados' && (await desk.locator('h1').count()) === 1, 'início tem <h1> e título da aba próprio');
+
   // Exportar CSV
   await desk.goto(BASE + '#/perfil');
   await desk.waitForSelector('text=Baixar CSV');
@@ -239,6 +249,10 @@ async function openCase(page, id) {
   await phone.click('.pieces >> text=Conferir');
   const retornoPecas = await phone.locator('.pieces .error').innerText();
   check(/FROM vem antes de WHERE/.test(retornoPecas) && !/lugar certo|\d/.test(retornoPecas), `peças: retorno pela ordem lógica, sem contagem (${retornoPecas})`);
+  // Caso de SQL aberto no celular: o pré-aquecimento do banco (requestIdleCallback) não pode rodar no modo leve.
+  await phone.goto(BASE + '#/caso/d1-01');
+  await phone.waitForSelector('.case');
+  await phone.waitForTimeout(3500);
   await phone.goto(BASE + '#/');
   await phone.waitForSelector('.case-list');
   check(heavy.length === 0, `modo leve não baixa .wasm, DuckDB, Phaser nem editor (${heavy.length} arquivos pesados: ${heavy.join(', ')})`);
