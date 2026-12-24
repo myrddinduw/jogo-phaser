@@ -57,7 +57,7 @@ export function Treinar({ idioma, irParaHistorias }: { idioma: Idioma; irParaHis
 
       {fase === 'falando' && (
         <>
-          <Timer segundos={LIMITE_RESPOSTA} onExpire={() => setEsgotou(true)} />
+          <Timer segundos={LIMITE_RESPOSTA} ajustavel={false} onExpire={() => setEsgotou(true)} />
           {esgotou && <p className="hint" role="status">Tempo esgotado: feche a frase e toque em “Terminei”.</p>}
           <p className="muted">Responda em voz alta, como na entrevista. Nada é gravado.</p>
           <div className="actions"><button type="button" className="primary" onClick={terminei}>Terminei</button></div>
