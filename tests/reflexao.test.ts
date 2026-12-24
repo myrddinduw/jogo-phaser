@@ -41,6 +41,6 @@ describe('reflexão como segundo evento', () => {
   it('no CSV, a linha da reflexão tem modo reflexao e os campos de resposta vazios', () => {
     const p = recordReflection(resolvido(), acerto, 'Porque sim', at(11));
     const linhas = exportEventsCsv(p).split('\r\n');
-    expect(linhas[2]).toBe(`${at(11).toISOString()},n1,prever-saida,x,reflexao,,,,,,Porque sim`);
+    expect(linhas[2]).toBe(`${at(11).toISOString()},n1,prever-saida,x,reflexao,,,,,,Porque sim,,,`);
   });
 });
