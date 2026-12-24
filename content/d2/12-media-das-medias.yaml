@@ -1,0 +1,62 @@
+id: d2-12
+distrito: 2
+ordem: 12
+titulo: Média das médias
+tipo: logica
+conceitos: [media-de-medias, agregacao]
+area: marketing
+dificuldade: 2
+minutos: 3
+tempo_limite: 90
+historia: |
+  Um relatório juntou duas campanhas. A primeira teve 13 ofertas e 7 aceitas (53,8%).
+  A segunda teve 400 ofertas e 20 aceitas (5,0%). O relatório diz: "conversão média de 29,4%".
+pergunta: Qual é a taxa de conversão das duas campanhas juntas?
+dicas:
+  - 29,4% é a média de 53,8% e 5,0%. Ela dá o mesmo peso a 13 e a 400 ofertas.
+  - Some as aceitas das duas e divida pela soma das ofertas.
+  - "(7 + 20) ÷ (13 + 400) = ?"
+explicacao: |
+  Juntas, foram 27 aceitas em 413 ofertas: 6,5%. A média das taxas (29,4%) trata a campanha de 13 ofertas
+  como se pesasse igual à de 400. A taxa geral soma os numeradores e os denominadores antes de dividir.
+  Cuidado ao calcular isso no Postgres ou no SQL Server: lá 27 / 413 entre inteiros dá 0. Use 100.0 * 27 / 413.
+  No DuckDB, / já dá decimal.
+opcoes:
+  - "29,4%"
+  - "6,5%"
+  - "5,0%"
+  - "53,8%"
+resposta: 1
+por_que:
+  0: "Essa é a média das duas taxas, que dá o mesmo peso a 13 e a 400 ofertas."
+  2: "5,0% é só a campanha grande. As 7 aceitas da pequena também entram."
+  3: "53,8% é só a campanha pequena, com 13 ofertas."
+variantes:
+  - pergunta: |
+      A campanha X teve 20 ofertas e 10 aceitas (50%). A campanha Y teve 180 ofertas e 18 aceitas (10%).
+      Qual é a taxa de conversão das duas juntas?
+    opcoes: ["30%", "10%", "50%", "14%"]
+    resposta: 3
+    por_que:
+      0: "30% é a média de 50% e 10%. Junte as contagens: 28 aceitas em 200 ofertas."
+      1: "10% é só a campanha Y. As 10 aceitas da X também contam."
+      2: "50% é só a campanha X, com 20 ofertas."
+  - pergunta: |
+      Na Agência Norte, 2 PIX com valor médio de R$ 1000. Na Sul, 98 PIX com valor médio de R$ 100.
+      Qual é o valor médio dos 100 PIX juntos?
+    opcoes: ["R$ 118", "R$ 550", "R$ 100", "R$ 1100"]
+    resposta: 0
+    por_que:
+      1: "R$ 550 é a média das duas médias. Some os valores: 2000 + 9800 = 11800 em 100 PIX."
+      2: "R$ 100 ignora os 2 PIX grandes da Norte."
+      3: "R$ 1100 é a soma das duas médias, não uma média."
+  - pergunta: |
+      No Postgres, você calcula a taxa geral de 27 aceitas em 413 ofertas com SELECT 27 / 413 * 100.
+      O que volta?
+    opcoes: ["6.54", "6", "0", "100"]
+    resposta: 2
+    por_que:
+      0: "Perto disso é o que o DuckDB devolve. No Postgres, inteiro / inteiro corta a parte decimal: 27 / 413 dá 0."
+      1: "6 sairia de 27 * 100 / 413, multiplicando antes de dividir. Aqui a divisão vem primeiro e já dá 0."
+      3: "27 / 413 dá 0, não 1: a divisão corta para baixo."
+reflexao: Quando a média das taxas e a taxa geral dão quase o mesmo número?

@@ -1,0 +1,37 @@
+id: d2-09
+distrito: 2
+ordem: 9
+titulo: O filtro que não achou ninguém
+tipo: achar-erro
+conceitos: [having, group-by]
+area: marketing
+dificuldade: 2
+minutos: 6
+historia: |
+  Alguns clientes reclamaram que receberam a mesma oferta duas vezes.
+  Um analista procurou os disparos repetidos e não achou nenhum. Na base de treino, são 6 pares repetidos.
+pergunta: Toque na linha com o erro e corrija a consulta para listar campanha, cliente e quantos envios cada par recebeu.
+dicas:
+  - A consulta roda, mas cada grupo fica com uma linha só.
+  - "Toda oferta tem um id diferente, até a cópia. Se o id entra no grupo, nenhum grupo passa de 1."
+  - "GROUP BY campanha_id, cliente_id"
+explicacao: |
+  Cada coluna do GROUP BY parte os grupos. Como o id nunca se repete, agrupar também por id deixa uma linha
+  por grupo, e COUNT(*) > 1 nunca é verdadeiro. Agrupando só por campanha e cliente, as cópias caem no mesmo
+  grupo e aparecem os 6 pares repetidos.
+consulta_errada: |
+  SELECT campanha_id, cliente_id, COUNT(*) AS envios
+  FROM ofertas
+  GROUP BY id, campanha_id, cliente_id
+  HAVING COUNT(*) > 1
+  ORDER BY campanha_id, cliente_id
+linha_do_erro: 3
+consulta_oficial: |
+  SELECT campanha_id, cliente_id, COUNT(*) AS envios
+  FROM ofertas
+  GROUP BY campanha_id, cliente_id
+  HAVING COUNT(*) > 1
+  ORDER BY campanha_id, cliente_id
+correcao:
+  ordem: true
+reflexao: Por que uma coluna a mais no GROUP BY pode esconder as repetições?

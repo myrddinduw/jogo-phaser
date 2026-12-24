@@ -1,0 +1,92 @@
+id: d2-07
+distrito: 2
+ordem: 7
+titulo: Antes ou depois do grupo
+tipo: prever-saida
+conceitos: [having, agregacao]
+area: marketing
+dificuldade: 2
+minutos: 4
+historia: |
+  O marketing quer saber quais canais fizeram pelo menos duas vendas de R$ 100 ou mais.
+  A consulta tem WHERE e HAVING. Preveja o que sai.
+pergunta: Olhe a tabela e a consulta. O que ela retorna?
+dicas:
+  - Faça em duas passadas, na ordem do banco: primeiro o WHERE, depois o HAVING.
+  - O WHERE tira linhas antes de contar. O HAVING tira grupos depois de contar.
+  - "Risque as vendas abaixo de 100, conte o que sobrou em cada canal e só então aplique o >= 2."
+explicacao: |
+  O WHERE age primeiro e tira as vendas de 50 e 60 do e-mail. Sobram app com 2 vendas, email com 1 e sms com 1.
+  Depois o HAVING corta os grupos com menos de 2. Só o app fica: app, 2.
+tabela:
+  nome: vendas_mini
+  colunas: [id INTEGER, canal VARCHAR, valor INTEGER]
+  linhas:
+    - [1, app, 100]
+    - [2, app, 300]
+    - [3, email, 50]
+    - [4, email, 60]
+    - [5, email, 500]
+    - [6, sms, 200]
+consulta: |
+  SELECT canal, COUNT(*) AS n
+  FROM vendas_mini
+  WHERE valor >= 100
+  GROUP BY canal
+  HAVING COUNT(*) >= 2
+  ORDER BY canal
+opcoes:
+  - "app, 2 | email, 3"
+  - "app, 2 | email, 1 | sms, 1"
+  - "app, 2"
+  - "(nenhuma linha)"
+resposta: 2
+por_que:
+  0: "O email só teria 3 se o WHERE viesse depois da contagem. Ele vem antes e tira as vendas de 50 e 60."
+  1: "Essas são as contagens antes do HAVING. Ele ainda corta os grupos com menos de 2."
+  3: "O app tem 2 vendas de 100 ou mais, e >= 2 aceita o 2."
+variantes:
+  - consulta: |
+      SELECT canal, SUM(valor) AS total
+      FROM vendas_mini
+      GROUP BY canal
+      HAVING SUM(valor) > 400
+      ORDER BY canal
+    opcoes:
+      - "app, 400 | email, 610"
+      - "email, 610"
+      - "email, 500"
+      - "app, 400 | email, 610 | sms, 200"
+    resposta: 1
+    por_que:
+      0: "O app soma exatamente 400, e > 400 não aceita o 400."
+      2: "O HAVING não tira linhas: o total do email soma as três (50 + 60 + 500)."
+      3: "Esses são os totais antes do HAVING, que corta os grupos de até 400."
+  - tabela:
+      nome: atendimentos_mini
+      colunas: [id INTEGER, agencia VARCHAR, minutos INTEGER]
+      linhas:
+        - [1, Centro, 5]
+        - [2, Centro, 25]
+        - [3, Centro, 30]
+        - [4, Norte, 40]
+        - [5, Norte, 10]
+        - [6, Sul, 35]
+    consulta: |
+      SELECT agencia, COUNT(*) AS n
+      FROM atendimentos_mini
+      WHERE minutos > 20
+      GROUP BY agencia
+      HAVING COUNT(*) > 1
+      ORDER BY agencia
+    opcoes:
+      - "Centro, 3 | Norte, 2"
+      - "Centro, 2 | Norte, 1 | Sul, 1"
+      - "Centro, 3"
+      - "Centro, 2"
+    resposta: 3
+    por_que:
+      0: "Assim seria sem o WHERE. Ele tira os atendimentos de 5 e de 10 minutos antes de contar."
+      1: "Essas são as contagens antes do HAVING, que corta os grupos com 1 só."
+      2: "O WHERE vem antes da contagem: o atendimento de 5 minutos do Centro não conta."
+reflexao: Por que a condição sobre valor fica no WHERE e a condição sobre COUNT fica no HAVING?
