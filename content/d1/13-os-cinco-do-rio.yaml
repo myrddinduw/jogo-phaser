@@ -17,7 +17,7 @@ dicas:
   - "SELECT nome, renda_mensal FROM clientes WHERE uf = 'RJ' ORDER BY … LIMIT 5"
 explicacao: |
   As cláusulas têm ordem fixa: SELECT → FROM → WHERE → ORDER BY → LIMIT. "==" não existe em SQL (é de Python),
-  e HAVING filtra grupos, que só aparecem com GROUP BY no próximo distrito. O ", id" desempata a ordem, e assim
+  e HAVING filtra grupos (normalmente os do GROUP BY, assunto do próximo distrito), não linhas. O ", id" desempata a ordem, e assim
   o corte do LIMIT 5 é sempre o mesmo.
 pecas:
   - "SELECT"

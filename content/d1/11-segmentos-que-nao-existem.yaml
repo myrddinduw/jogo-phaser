@@ -9,7 +9,7 @@ dificuldade: 2
 minutos: 8
 historia: |
   O relatório de segmentos da agência fechou com números estranhos. Rita desconfia de digitação:
-  pelas regras do banco, só existem três segmentos, varejo, alta_renda e private, escritos assim.
+  pelas regras do banco só existem três segmentos, escritos exatamente assim: varejo, alta_renda e private.
 pergunta: Liste id, nome e segmento de quem tem segmento fora de varejo, alta_renda e private, ordenado por id.
 pistas:
   - "'Varejo' com V maiúsculo não é igual a 'varejo'."

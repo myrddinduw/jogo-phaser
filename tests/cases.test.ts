@@ -376,6 +376,9 @@ const NUMEROS: Record<string, [trecho: string, c: Conferencia][]> = {
     ['acompanhar 2024 mês a mês', ["SELECT count(DISTINCT mes), min(mes), max(mes) FROM bi_vendas_mensais", ['12', '2024-01', '2024-12']]],
     ['ao longo dos 12 meses', ['SELECT count(DISTINCT mes) FROM bi_vendas_mensais', ['12']]],
     ['nesses 5 meses', ["SELECT count(*), min(mes), max(mes), count(DISTINCT loja) FROM (SELECT mes, loja FROM bi_vendas_mensais GROUP BY mes, loja HAVING sum(receita) < sum(meta)) x", ['5', '2024-04', '2024-08', '1']]],
+    ['nas linhas do app a meta é 0', ["SELECT count(*) FILTER (WHERE canal = 'app' AND meta <> 0), count(*) FILTER (WHERE canal = 'loja' AND meta = 0) FROM bi_vendas_mensais", ['0', '0']]],
+    ['ficou 20% abaixo da meta', ["SELECT round(100 * (1 - sum(receita) / sum(meta))) FROM bi_vendas_mensais WHERE loja = 'Litoral' AND mes BETWEEN '2024-04' AND '2024-08'", ['20']]],
+    ['cerca de 50% de março para abril', ["SELECT round(100 * (sum(meta) FILTER (WHERE mes = '2024-04') / sum(meta) FILTER (WHERE mes = '2024-03') - 1)) BETWEEN 45 AND 55 FROM bi_vendas_mensais WHERE loja = 'Litoral'", ['true']]],
   ],
 };
 /** Afirmações sem número no texto, mas conferidas do mesmo jeito. */
@@ -383,6 +386,7 @@ const AFIRMACOES: Record<string, [trecho: string, sql: string, esperado: string[
   'bi-painel': [
     ['abaixo da meta de abril a agosto', "SELECT count(*), min(mes), max(mes) FROM (SELECT mes FROM bi_vendas_mensais GROUP BY mes HAVING sum(receita) < sum(meta)) x", ['5', '2024-04', '2024-08']],
     ['só a loja Litoral explica isso', "SELECT string_agg(DISTINCT loja, ',') FROM (SELECT mes, loja FROM bi_vendas_mensais GROUP BY mes, loja HAVING sum(receita) < sum(meta)) x", ['Litoral']],
+    ['a receita seguiu no nível do resto do ano', "SELECT abs(avg(r) FILTER (WHERE mes BETWEEN '2024-04' AND '2024-08') / avg(r) FILTER (WHERE mes NOT BETWEEN '2024-04' AND '2024-08') - 1) < 0.05 FROM (SELECT mes, sum(receita) AS r FROM bi_vendas_mensais WHERE loja = 'Litoral' GROUP BY mes) x", ['true']],
     ['mais que dobrou de janeiro a dezembro', "SELECT sum(CASE WHEN mes = '2024-12' THEN receita ELSE 0 END) > 2 * sum(CASE WHEN mes = '2024-01' THEN receita ELSE 0 END) FROM bi_vendas_mensais WHERE canal = 'app'", ['true']],
   ],
   'telecom-churn': [

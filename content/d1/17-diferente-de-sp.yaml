@@ -39,12 +39,12 @@ variantes:
       2: "Os dois cadastros sem UF se comportam igual; não há como só um deles passar."
       3: "O de SP dá NOT TRUE = FALSE, e os sem UF dão NULL."
   - pergunta: |
-      Saques registrados num caixa eletrônico de teste, hora a hora: 1, 2, 4, 7, 11, 16, …
-      Mantido o padrão, qual é o próximo número?
-    opcoes: ["21", "22", "32", "20"]
-    resposta: 1
+      E com WHERE uf <> 'SP' OR uf IS NULL? Mesmos cinco cadastros: SP, RJ, MG e dois com UF NULL.
+      Quantos voltam?
+    opcoes: ["2", "5", "4", "3"]
+    resposta: 2
     por_que:
-      0: "21 repetiria a última diferença (+5); as diferenças crescem: +1, +2, +3, +4, +5, +6."
-      2: "Não é dobrar: olhe a diferença entre um número e o seguinte."
-      3: "As diferenças sobem de 1 em 1; depois de +5 vem +6, não +4."
+      0: "O OR uf IS NULL traz de volta os dois sem UF."
+      1: "O de SP continua de fora: 'SP' <> 'SP' é FALSE e uf IS NULL também é FALSE."
+      3: "Os dois sem UF passam juntos pelo IS NULL."
 reflexao: Como mudar o filtro para incluir também quem não informou a UF?

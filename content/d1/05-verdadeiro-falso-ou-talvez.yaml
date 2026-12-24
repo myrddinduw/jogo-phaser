@@ -11,15 +11,16 @@ tempo_limite: 90
 historia: |
   Rita treina a equipe para os testes de seleção do banco: perguntas rápidas, com cronômetro.
   No SQL uma condição pode ser verdadeira, falsa ou desconhecida (NULL). Você tem 90 segundos.
-pergunta: Quanto valem, nesta ordem, NULL AND FALSE, NULL OR TRUE e NOT NULL?
+pergunta: Quanto valem, nesta ordem, NULL AND FALSE, NULL OR TRUE e NOT (NULL)?
 dicas:
   - Pense em NULL como "não sei".
   - Num AND, um FALSE já decide tudo; num OR, um TRUE já decide tudo. NOT de "não sei" continua "não sei".
   - "\"não sei\" E falso = ?; \"não sei\" OU verdadeiro = ?; NÃO \"não sei\" = ?"
 explicacao: |
   "Não sei" E falso é falso, seja qual for o valor que falta. "Não sei" OU verdadeiro é verdadeiro pelo mesmo motivo.
-  Mas NOT NULL continua NULL: negar algo desconhecido não o torna conhecido. É a lógica de três valores do SQL,
+  Mas NOT (NULL) continua NULL: negar algo desconhecido não o torna conhecido. É a lógica de três valores do SQL,
   e o que explica por que linhas com NULL somem de filtros sem você perceber.
+  Atenção: NOT (NULL) não é o mesmo que IS NOT NULL. IS NOT NULL pergunta "tem valor?" e sempre responde TRUE ou FALSE.
 opcoes:
   - "FALSE, TRUE, NULL"
   - "NULL, NULL, NULL"
@@ -28,8 +29,8 @@ opcoes:
 resposta: 0
 por_que:
   1: "Quando a outra parte já decide (FALSE no AND, TRUE no OR), o valor que falta não importa."
-  2: "NOT NULL não vira TRUE: negar o desconhecido continua desconhecido."
-  3: "Num AND basta uma parte falsa para tudo ser falso, mesmo com a outra desconhecida."
+  2: "NOT (NULL) não vira TRUE: negar o desconhecido continua desconhecido."
+  3: "Num AND basta uma parte falsa para tudo ser falso, mesmo com a outra desconhecida; e NOT (NULL) continua NULL, não vira FALSE."
 variantes:
   - pergunta: Quanto valem, nesta ordem, NULL AND TRUE, NULL OR FALSE e NULL = NULL?
     opcoes:
@@ -42,26 +43,26 @@ variantes:
       1: "Com TRUE no AND ou FALSE no OR, o resultado depende do valor que falta, e ele é desconhecido."
       2: "NULL = NULL não é TRUE: dois valores desconhecidos não são \"iguais\", são desconhecidos."
       3: "NULL AND TRUE depende só do NULL, então continua NULL."
-  - pergunta: |
-      Quantidade de PIX da Agência Central nos primeiros dias do mês: 3, 6, 11, 18, 27, …
-      Mantido o padrão, qual é o próximo número?
-    opcoes: ["38", "36", "39", "54"]
-    resposta: 0
-    por_que:
-      1: "36 seria somar 9 de novo; as diferenças crescem: +3, +5, +7, +9, +11."
-      2: "As diferenças são números ímpares crescentes (+3, +5, +7, +9); a próxima é +11."
-      3: "Não é dobrar: olhe a diferença entre um número e o seguinte."
-  - pergunta: |
-      A taxa de clientes sem e-mail no cadastro subiu de 8% para 10%.
-      Quanto isso é em pontos percentuais e em porcentagem?
+  - pergunta: Quanto valem, nesta ordem, NULL IS NULL, NULL = NULL e NOT (NULL IS NULL)?
     opcoes:
-      - "2 p.p. e 25%"
-      - "2 p.p. e 2%"
-      - "25 p.p. e 2%"
-      - "2 p.p. e 20%"
-    resposta: 0
+      - "TRUE, TRUE, FALSE"
+      - "NULL, NULL, NULL"
+      - "TRUE, NULL, FALSE"
+      - "TRUE, NULL, NULL"
+    resposta: 2
     por_que:
-      1: "2% confunde pontos percentuais com variação relativa: (10 − 8) ÷ 8 = 25%."
-      2: "Inverteu: a diferença simples (10 − 8) é que se mede em p.p."
-      3: "20% seria dividir por 10 (o valor novo); a variação usa o valor de partida, 8."
-reflexao: Por que NOT NULL não vira TRUE?
+      0: "= NULL dá desconhecido, mesmo entre dois NULL; só IS NULL responde TRUE."
+      1: "IS NULL sempre responde TRUE ou FALSE, nunca NULL."
+      3: "NULL IS NULL é TRUE, e NOT TRUE é FALSE."
+  - pergunta: Quanto valem, nesta ordem, NOT (NULL AND FALSE), NOT (NULL OR FALSE) e NULL OR NOT (NULL)?
+    opcoes:
+      - "NULL, NULL, TRUE"
+      - "TRUE, FALSE, TRUE"
+      - "FALSE, NULL, NULL"
+      - "TRUE, NULL, NULL"
+    resposta: 3
+    por_que:
+      0: "NULL AND FALSE já é FALSE (o FALSE decide), e NOT FALSE é TRUE. E \"não sei\" OU \"não sei\" continua \"não sei\"."
+      1: "NULL OR FALSE depende só do NULL, então dá NULL, e NOT (NULL) também. Pelo mesmo motivo, NULL OR NOT (NULL) não vira TRUE."
+      2: "NULL AND FALSE é FALSE, não NULL: o FALSE decide sozinho. NOT FALSE é TRUE."
+reflexao: Por que NOT (NULL) não vira TRUE?

@@ -17,7 +17,7 @@ etapas:
       - Quantas reclamações chegaram no ano?
     resposta: 0
     por_que:
-      1: As cidades têm o mesmo número de clientes; isso não explica o atraso.
+      1: Saber o tamanho de cada cidade não explica onde nem por que o atraso subiu.
       2: É outra decisão, de investimento, sem relação com o atraso.
       3: Contar reclamações não diz onde nem por que as contas atrasaram.
   - tipo: estrutura
@@ -39,7 +39,7 @@ etapas:
     unidade: kWh
     faixa: [280, 320]
     referencia: 300
-    raciocinio: 200 + 50% de 200 = 300 kWh. A conta sobe na mesma proporção, e uma conta 50% maior pesa no orçamento.
+    raciocinio: 200 + 50% de 200 = 300 kWh. A conta sobe mais ou menos na mesma proporção, e uma conta 50% maior pesa no orçamento.
   - tipo: sql
     pergunta: |
       Para agosto e setembro de 2024 (meses '2024-08' e '2024-09'), mostre por cidade: quantas faturas, o consumo

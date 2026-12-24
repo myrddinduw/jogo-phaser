@@ -22,7 +22,7 @@ cartoes:
       HAVING SUM(valor) > 30
       ORDER BY loja
     resultado: "A, 60 | C, 70"
-    armadilha: Colocar SUM(valor) > 30 no WHERE dá erro; e filtrar no HAVING o que podia ir no WHERE deixa a consulta mais lenta.
+    armadilha: Colocar SUM(valor) > 30 no WHERE dá erro; e filtrar no HAVING o que podia ir no WHERE pode deixar a consulta mais lenta e confusa.
     fonte:
       nome: "PostgreSQL: Aggregate Functions (tutorial, WHERE × HAVING)"
       url: https://www.postgresql.org/docs/current/tutorial-agg.html
@@ -57,8 +57,8 @@ cartoes:
       pt: Por que um filtro no WHERE pode transformar um LEFT JOIN em INNER JOIN?
       en: Why can a filter in the WHERE clause turn a LEFT JOIN into an INNER JOIN?
     resposta:
-      pt: Nas linhas sem par, as colunas da tabela da direita vêm como NULL. Uma condição no WHERE sobre essas colunas descarta essas linhas, porque NULL não passa no teste. Para manter todos da esquerda, coloque a condição no ON.
-      en: In rows without a match, the right table's columns come back as NULL. A WHERE condition on those columns drops those rows, because NULL does not pass the test. To keep every row from the left table, put the condition in the ON clause.
+      pt: Nas linhas sem par, as colunas da tabela da direita vêm como NULL. Uma condição no WHERE sobre essas colunas descarta essas linhas, porque NULL não passa no teste (a não ser que o teste seja IS NULL). Para manter todos da esquerda, coloque a condição no ON.
+      en: In rows without a match, the right table's columns come back as NULL. A WHERE condition on those columns drops those rows, because NULL does not pass the test (unless the test is IS NULL). To keep every row from the left table, put the condition in the ON clause.
     exemplo: |
       WITH clientes(id, nome) AS (VALUES (1, 'Ana'), (2, 'Bia')),
       pedidos(cliente_id, status) AS (VALUES (1, 'pago'), (2, 'cancelado'))
@@ -124,7 +124,7 @@ cartoes:
       SELECT SUM(bonus) AS soma, AVG(bonus) AS media, AVG(COALESCE(bonus, 0)) AS media_com_zero
       FROM t
     resultado: "100, 100.0, 50.0"
-    armadilha: Trocar NULL por zero sem pensar muda a média; às vezes o vazio quer dizer "não se aplica", e não zero.
+    armadilha: Trocar NULL por zero sem pensar muda a média; às vezes o vazio quer dizer "não se aplica", e não zero. E SUM de uma coluna só com NULL dá NULL, não 0.
     fonte:
       nome: "PostgreSQL: Conditional Expressions (COALESCE)"
       url: https://www.postgresql.org/docs/current/functions-conditional.html
@@ -156,8 +156,8 @@ cartoes:
       pt: Como pegar os N maiores valores com ORDER BY e LIMIT sem errar?
       en: How do you get the top N values with ORDER BY and LIMIT correctly?
     resposta:
-      pt: O LIMIT corta o resultado depois do ORDER BY, então ordene de forma decrescente pelo critério e depois limite. Se houver empate, a ordem entre os empatados não é garantida; acrescente uma segunda coluna de desempate. LIMIT não é padrão em todo banco; no SQL Server se usa TOP.
-      en: LIMIT cuts the result after ORDER BY, so sort descending by the criterion and then limit. With ties, the order among tied rows is not guaranteed; add a second tie-breaker column. LIMIT is not standard in every database; SQL Server uses TOP.
+      pt: O LIMIT corta o resultado depois do ORDER BY, então ordene de forma decrescente pelo critério e depois limite. Se houver empate, a ordem entre os empatados não é garantida; acrescente uma segunda coluna de desempate. LIMIT não faz parte do padrão SQL (que usa FETCH FIRST n ROWS ONLY); no SQL Server se usa TOP.
+      en: LIMIT cuts the result after ORDER BY, so sort descending by the criterion and then limit. With ties, the order among tied rows is not guaranteed; add a second tie-breaker column. LIMIT is not part of the SQL standard (which uses FETCH FIRST n ROWS ONLY); SQL Server uses TOP.
     exemplo: |
       WITH t(nome, nota) AS (VALUES ('Ana', 9), ('Bia', 8), ('Caio', 9), ('Davi', 7))
       SELECT nome, nota
@@ -177,8 +177,8 @@ cartoes:
       pt: Que colunas podem aparecer no SELECT de uma consulta com GROUP BY?
       en: Which columns can appear in the SELECT of a query with GROUP BY?
     resposta:
-      pt: Só as colunas que estão no GROUP BY ou as que estão dentro de uma função de agregação. Cada linha do resultado é um grupo, então uma coluna solta teria vários valores para escolher. Por isso o banco dá erro.
-      en: Only columns listed in GROUP BY or wrapped in an aggregate function. Each result row is one group, so a bare column would have several values to choose from. That is why the database raises an error.
+      pt: Só as colunas que estão no GROUP BY ou as que estão dentro de uma função de agregação. Cada linha do resultado é um grupo, então uma coluna solta teria vários valores para escolher. Por isso a maioria dos bancos dá erro (o MySQL antigo aceitava e escolhia um valor qualquer).
+      en: Only columns listed in GROUP BY or wrapped in an aggregate function. Each result row is one group, so a bare column would have several values to choose from. That is why most databases raise an error (older MySQL accepted it and picked an arbitrary value).
     exemplo: |
       WITH t(uf, valor) AS (VALUES ('SP', 10), ('SP', 20), ('RJ', 5))
       SELECT uf, COUNT(*) AS n, SUM(valor) AS total
@@ -198,8 +198,8 @@ cartoes:
       pt: Qual é a diferença entre UNION e UNION ALL?
       en: What is the difference between UNION and UNION ALL?
     resposta:
-      pt: As duas empilham os resultados de duas consultas com as mesmas colunas. UNION remove as linhas repetidas, e UNION ALL mantém todas. UNION ALL é mais rápido, porque não precisa procurar duplicatas.
-      en: Both stack the results of two queries with the same columns. UNION removes duplicate rows, while UNION ALL keeps them all. UNION ALL is faster because it does not have to look for duplicates.
+      pt: As duas empilham os resultados de duas consultas com o mesmo número de colunas, de tipos compatíveis. UNION remove as linhas repetidas, e UNION ALL mantém todas. UNION ALL é mais rápido, porque não precisa procurar duplicatas.
+      en: Both stack the results of two queries with the same number of columns of compatible types. UNION removes duplicate rows, while UNION ALL keeps them all. UNION ALL is faster because it does not have to look for duplicates.
     exemplo: |
       WITH a(x) AS (VALUES (1), (2)), b(x) AS (VALUES (2), (3))
       SELECT
@@ -327,13 +327,13 @@ cartoes:
       pt: Qual é a diferença entre PROCV, PROCX e ÍNDICE+CORRESP?
       en: What is the difference between VLOOKUP, XLOOKUP and INDEX+MATCH?
     resposta:
-      pt: PROCV procura na primeira coluna do intervalo e devolve uma coluna à direita, indicada por número, e por padrão faz correspondência aproximada. PROCX procura em qualquer coluna, devolve de qualquer lado, faz correspondência exata por padrão e aceita um valor para quando não encontra. ÍNDICE+CORRESP faz o mesmo que o PROCX e funciona em versões antigas do Excel.
-      en: VLOOKUP searches the first column of a range and returns a column to its right, given by number, and uses approximate match by default. XLOOKUP searches any column, returns from either side, uses exact match by default and accepts a value for when nothing is found. INDEX+MATCH does the same as XLOOKUP and works in older Excel versions.
+      pt: PROCV procura na primeira coluna do intervalo e devolve uma coluna à direita, indicada por número, e por padrão faz correspondência aproximada. PROCX procura em qualquer coluna, devolve de qualquer lado, faz correspondência exata por padrão e aceita um valor para quando não encontra. ÍNDICE+CORRESP também busca para qualquer lado e funciona em versões antigas do Excel, mas sem o valor para quando não encontra.
+      en: VLOOKUP searches the first column of a range and returns a column to its right, given by number, and uses approximate match by default. XLOOKUP searches any column, returns from either side, uses exact match by default and accepts a value for when nothing is found. INDEX+MATCH also looks up in any direction and works in older Excel versions, but has no built-in value for when nothing is found.
     exemplo: |
       =PROCV(A2; Clientes!A:D; 3; FALSO)
       =PROCX(A2; Clientes!A:A; Clientes!C:C; "não achou")
       =ÍNDICE(Clientes!C:C; CORRESP(A2; Clientes!A:A; 0))
-    armadilha: Esquecer o FALSO no PROCV faz correspondência aproximada e devolve um valor errado sem erro nenhum.
+    armadilha: Esquecer o FALSO no PROCV faz correspondência aproximada; com a coluna fora de ordem, pode devolver um valor errado sem erro nenhum.
     fonte:
       nome: "Microsoft Support: função PROCX (XLOOKUP)"
       url: https://support.microsoft.com/en-us/office/xlookup-function-b7fd680e-6d10-43e6-84f9-88eae8bf5929
@@ -378,8 +378,8 @@ cartoes:
       pt: Qual é a diferença entre referência relativa, absoluta e mista?
       en: What is the difference between relative, absolute and mixed references?
     resposta:
-      pt: A referência relativa (A1) muda quando você copia a fórmula. A absoluta ($A$1) fica fixa, e a mista ($A1 ou A$1) fixa só a coluna ou só a linha. A tecla F4 alterna entre elas.
-      en: A relative reference (A1) changes when you copy the formula. An absolute reference ($A$1) stays fixed, and a mixed one ($A1 or A$1) fixes only the column or only the row. The F4 key cycles through them.
+      pt: A referência relativa (A1) muda quando você copia a fórmula. A absoluta ($A$1) fica fixa, e a mista ($A1 ou A$1) fixa só a coluna ou só a linha. No Windows, a tecla F4 alterna entre elas (no Mac, Cmd+T).
+      en: A relative reference (A1) changes when you copy the formula. An absolute reference ($A$1) stays fixed, and a mixed one ($A1 or A$1) fixes only the column or only the row. On Windows, F4 cycles through them (Cmd+T on Mac).
     exemplo: |
       =B2*$E$1   (copiada para baixo: B3*$E$1, B4*$E$1; a taxa em E1 fica fixa)
     armadilha: Copiar =B2*E1 para baixo vira B3*E2, que aponta para uma célula vazia e dá zero.
@@ -399,7 +399,7 @@ cartoes:
     exemplo: |
       =SE(C2>=1000; "alto"; "baixo")
       =SEERRO(PROCV(A2; Clientes!A:D; 3; FALSO); "não encontrado")
-    armadilha: SEERRO esconde qualquer erro, inclusive os de fórmula mal escrita; use com cuidado.
+    armadilha: SEERRO esconde qualquer erro, inclusive de fórmula mal escrita. Para tratar só o "não encontrado", prefira SENÃODISP (IFNA).
     fonte:
       nome: "Microsoft Support: função SEERRO (IFERROR)"
       url: https://support.microsoft.com/en-us/office/iferror-function-c526fd07-caeb-47b8-8bb6-63f3e417f611
@@ -462,10 +462,10 @@ cartoes:
       en: What does the CALCULATE function do?
     resposta:
       pt: CALCULATE avalia uma expressão num contexto de filtro modificado. Os filtros que você passa substituem ou acrescentam filtros aos que já vêm do visual. É a função mais usada para medidas como "vendas de SP" ou "vendas do ano anterior".
-      en: CALCULATE evaluates an expression in a modified filter context. The filters you pass replace or add to the filters coming from the visual. It is the most used function for measures like "sales in SP" or "prior-year sales".
+      en: CALCULATE evaluates an expression in a modified filter context. The filters you pass replace or add to the filters coming from the visual. It is the most commonly used function for measures like "sales in SP" or "prior-year sales".
     exemplo: |
       Vendas SP = CALCULATE(SUM(Vendas[Valor]), Lojas[UF] = "SP")
-    armadilha: Achar que o filtro do CALCULATE soma com o do visual; um filtro na mesma coluna substitui o do visual.
+    armadilha: Achar que o filtro do CALCULATE sempre se junta ao do visual; um filtro na mesma coluna substitui o do visual (use KEEPFILTERS para manter os dois).
     fonte:
       nome: "Microsoft Learn: CALCULATE (DAX)"
       url: https://learn.microsoft.com/en-us/dax/calculate-function-dax
@@ -481,7 +481,7 @@ cartoes:
       en: It links a dimension table, with one row per key, to a fact table, with many rows per key. By default the filter flows from the one side to the many side, so filtering the dimension filters the facts. It is the foundation of a star schema.
     exemplo: |
       Clientes[ClienteID] (1) ──< Vendas[ClienteID] (N)
-    armadilha: Chave repetida na dimensão vira relacionamento N:N e totais estranhos.
+    armadilha: Chave repetida na dimensão impede o 1:N; a atualização dá erro, ou o modelo acaba em muitos-para-muitos, com totais estranhos.
     fonte:
       nome: "Microsoft Learn: criar e gerenciar relacionamentos no Power BI Desktop"
       url: https://learn.microsoft.com/en-us/power-bi/transform-model/desktop-create-and-manage-relationships
@@ -526,10 +526,10 @@ cartoes:
       pt: Por que usar DIVIDE em vez do operador / no DAX?
       en: Why use DIVIDE instead of the / operator in DAX?
     resposta:
-      pt: DIVIDE trata a divisão por zero sozinha e devolve vazio ou um valor alternativo que você informa. Com o operador /, a divisão por zero dá erro ou infinito no visual. Em medidas de taxa e porcentagem, DIVIDE deixa o painel mais limpo.
-      en: DIVIDE handles division by zero on its own and returns blank or an alternative value you provide. With the / operator, dividing by zero produces an error or infinity in the visual. For rate and percentage measures, DIVIDE keeps the report cleaner.
+      pt: DIVIDE trata a divisão por zero sozinha e devolve vazio ou um valor alternativo que você informa. Com o operador /, dividir por zero dá infinito (e 0 ÷ 0 dá NaN), que aparece estranho no visual. Em medidas de taxa e porcentagem, DIVIDE deixa o painel mais limpo.
+      en: DIVIDE handles division by zero on its own and returns blank or an alternative value you provide. With the / operator, dividing by zero gives infinity (and 0 ÷ 0 gives NaN), which looks odd in a visual. For rate and percentage measures, DIVIDE keeps the report cleaner.
     exemplo: |
-      Taxa Conversao = DIVIDE([Compras], [Visitas], 0)
+      Taxa Conversao = DIVIDE([Compras], [Visitas])   -- sem visitas, fica vazio
     armadilha: Trocar vazio por 0 pode puxar médias para baixo; escolha o valor alternativo de propósito.
     fonte:
       nome: "Microsoft Learn: DIVIDE (DAX)"
@@ -585,7 +585,7 @@ cartoes:
       SELECT ROUND(CAST(STDDEV_POP(x) AS NUMERIC), 2) AS populacional, ROUND(CAST(STDDEV_SAMP(x) AS NUMERIC), 2) AS amostral
       FROM t
     resultado: "2.00, 2.14"
-    armadilha: No Excel, DESVPAD.P é o populacional e DESVPAD.A o amostral; no pandas, std() é amostral por padrão.
+    armadilha: No Excel, DESVPAD.P é o populacional e DESVPAD.A o amostral; no pandas, std() é amostral por padrão; já no NumPy, np.std() é populacional por padrão.
     fonte:
       nome: "Python docs: statistics (pstdev, stdev)"
       url: https://docs.python.org/3/library/statistics.html
@@ -641,7 +641,7 @@ cartoes:
       en: The p-value is the probability of observing a result at least as extreme as the one obtained, assuming the null hypothesis is true. A small p-value (for instance, below 0.05) means the data would be unlikely if there were no effect. It is not the probability that the null hypothesis is true, nor does it measure effect size.
     exemplo: |
       Teste A/B: conversão de 10,0% (A) e 11,5% (B), valor-p = 0,03.
-      Leitura: se não houvesse diferença real, uma diferença desse tamanho apareceria em cerca de 3% dos testes.
+      Leitura: se não houvesse diferença real, uma diferença desse tamanho ou maior apareceria em cerca de 3% dos testes.
     armadilha: "Dizer que valor-p = 0,03 significa 97% de chance de B ser melhor."
     fonte:
       nome: "NIST/SEMATECH e-Handbook of Statistical Methods: hypothesis tests"
@@ -677,6 +677,7 @@ cartoes:
       SELECT PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY x) AS q1,
              PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY x) AS q3
       FROM t
+      -- IQR = 3,75; limite de cima = 16,5 + 1,5 × 3,75 = 22,125 → o 60 é candidato a outlier
     resultado: "12.75, 16.5"
     armadilha: Apagar outliers só para o gráfico ficar bonito, sem entender de onde vieram.
     fonte:
@@ -691,8 +692,8 @@ cartoes:
       pt: Qual é a diferença entre lista e dicionário em Python?
       en: What is the difference between a list and a dictionary in Python?
     resposta:
-      pt: A lista guarda itens em ordem e você acessa pela posição, começando em 0. O dicionário guarda pares chave e valor, e você acessa pela chave. Procurar uma chave num dicionário é rápido, enquanto procurar um valor numa lista precisa percorrer os itens.
-      en: A list stores items in order and you access them by position, starting at 0. A dictionary stores key-value pairs and you access values by key. Looking up a key in a dictionary is fast, while finding a value in a list requires scanning the items.
+      pt: A lista guarda itens em ordem e você acessa pela posição, começando em 0. O dicionário guarda pares chave e valor, na ordem em que foram inseridos, e você acessa pela chave. Procurar uma chave num dicionário é rápido, enquanto procurar um valor numa lista precisa percorrer os itens.
+      en: A list stores items in order and you access them by position, starting at 0. A dictionary stores key-value pairs, in insertion order, and you access values by key. Looking up a key in a dictionary is fast, while finding a value in a list requires scanning the items.
     exemplo: |
       notas = [7, 9, 8]                      # notas[0] == 7
       saldo = {"ana": 120.0, "bia": 75.5}    # saldo["bia"] == 75.5
@@ -740,14 +741,14 @@ cartoes:
       pt: Qual é a diferença entre copiar e referenciar um objeto em Python?
       en: What is the difference between copying and referencing an object in Python?
     resposta:
-      pt: Atribuir b = a não copia nada; as duas variáveis apontam para o mesmo objeto, e mudar b muda a. Para ter um objeto independente, use a.copy() ou copy.deepcopy(a) quando houver objetos dentro de objetos. No pandas, use df.copy() antes de alterar um pedaço de outro DataFrame.
-      en: Assigning b = a copies nothing; both names point to the same object, and changing b changes a. To get an independent object, use a.copy(), or copy.deepcopy(a) when there are nested objects. In pandas, use df.copy() before modifying a slice of another DataFrame.
+      pt: Atribuir b = a não copia nada; as duas variáveis apontam para o mesmo objeto, e mudar b muda a. Para ter um objeto independente, use a.copy() ou copy.deepcopy(a) quando houver objetos dentro de objetos. No pandas, use df.copy() quando quiser deixar claro que o recorte é um objeto novo.
+      en: Assigning b = a copies nothing; both names point to the same object, and changing b changes a. To get an independent object, use a.copy(), or copy.deepcopy(a) when there are nested objects. In pandas, use df.copy() to make it explicit that a slice is a new object.
     exemplo: |
       a = [1, 2]
       b = a
       b.append(3)      # a também vira [1, 2, 3]
       c = a.copy()     # c é independente
-    armadilha: Alterar um recorte de DataFrame e receber o SettingWithCopyWarning, sem saber se o original mudou.
+    armadilha: No pandas 2 ou anterior, alterar um recorte de DataFrame dava o SettingWithCopyWarning, e não ficava claro se o original mudava. No pandas 3 o recorte nunca muda o original; use df.loc[condição, "coluna"] = valor para alterar o original.
     fonte:
       nome: "Python docs: copy (shallow and deep copy)"
       url: https://docs.python.org/3/library/copy.html
@@ -781,7 +782,7 @@ cartoes:
     exemplo: |
       df["renda"].isna().sum()        # quantos faltam
       df["renda"].fillna(df["renda"].median())
-    armadilha: Comparar com == np.nan sempre dá False; use isna().
+    armadilha: Comparar com == np.nan sempre dá False; use isna(). E, diferente do SQL, a soma de uma coluna só com ausentes dá 0, não vazio.
     fonte:
       nome: "pandas: Working with missing data"
       url: https://pandas.pydata.org/docs/user_guide/missing_data.html

@@ -6,6 +6,7 @@ contexto: |
   A rede Mercados Tucanú tem 3 lojas e vende também por app.
   O diretor quer um painel de uma página para acompanhar 2024 mês a mês.
   Você recebeu a tabela de resumo mensal e vai decidir o que entra no painel e com qual gráfico.
+  A meta de cada loja é do total (loja física + app) e fica registrada na linha do canal "loja"; nas linhas do app a meta é 0.
 base: bi
 etapas:
   - tipo: pedido
@@ -86,7 +87,7 @@ etapas:
   - tipo: indicadores
     pergunta: Escolha 2 ou 3 indicadores para o topo do painel.
     opcoes:
-      - Receita do mês × meta (% atingido)
+      - Receita do mês × meta (% atingido, somando loja física e app)
       - Participação do app na receita
       - Crescimento sobre o mês anterior
       - Número de linhas da tabela
@@ -101,7 +102,8 @@ etapas:
   - tipo: recomendacao
     pergunta: Escreva em até 3 frases o que o painel mostrou e o que você recomenda.
     exemplo: |
-      O painel mostra a rede abaixo da meta de abril a agosto, e só a loja Litoral explica isso: ela ficou abaixo da
-      meta nesses 5 meses. Recomendo rever a meta da Litoral para a baixa temporada e dar destaque ao app, que mais
-      que dobrou de janeiro a dezembro. O risco é baixar a meta e acomodar a equipe, então use a média dos últimos
+      O painel mostra a rede abaixo da meta de abril a agosto, e só a loja Litoral explica isso: somando loja física
+      e app, ela ficou 20% abaixo da meta nesses 5 meses, porque a meta subiu cerca de 50% de março para abril e a
+      receita seguiu no nível do resto do ano. Recomendo rever como a meta da Litoral foi definida para esse período
+      e dar destaque ao app, que mais que dobrou de janeiro a dezembro. O risco é baixar a meta e acomodar a equipe, então use a média dos últimos
       anos como referência.

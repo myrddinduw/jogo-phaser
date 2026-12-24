@@ -12,7 +12,7 @@ historia: |
   Era para ir a 37 pessoas, mas o disparo saiu para 205, do Brasil todo. Rita quer saber onde a consulta errou.
 pergunta: Toque na linha com o erro e corrija a consulta.
 pistas:
-  - Rode a consulta como está e veja a coluna uf de quem é do varejo.
+  - Rode a consulta acrescentando uf e segmento no SELECT e veja de onde é quem está no varejo.
 dicas:
   - Nenhum nome de coluna está errado; o problema é a ordem em que o banco junta as condições.
   - AND é avaliado antes de OR. Parênteses mudam essa ordem.

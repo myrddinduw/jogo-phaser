@@ -14,7 +14,7 @@ pergunta: Olhe a tabela e a consulta. O que ela retorna?
 dicas:
   - Bruno não tem telefone cadastrado (NULL).
   - Qualquer comparação com NULL, inclusive <>, dá desconhecido.
-  - "Só passa quem tem telefone e ele é diferente do da Ana."
+  - "Teste linha a linha: Ana dá FALSE, Bruno dá ?, Carla dá TRUE. O WHERE só deixa passar TRUE."
 explicacao: |
   Ana fica de fora porque o telefone é igual. Bruno também some: NULL <> '(11) 91111-1111' não é verdadeiro
   nem falso, é desconhecido, e o WHERE só deixa passar o verdadeiro. Para incluir quem não tem telefone, seria

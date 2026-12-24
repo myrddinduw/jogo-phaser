@@ -10,8 +10,8 @@ minutos: 3
 tempo_limite: 90
 pedir_confianca: true
 historia: |
-  O marketing do Banco Aurora quer convidar para um evento os clientes alta_renda e os private com renda acima de
-  R$ 20.000. Alguém escreveu o filtro assim:
+  O marketing do Banco Aurora quer convidar para um evento todos os clientes alta_renda e private, mas só os que
+  têm renda acima de R$ 20.000. Alguém escreveu o filtro assim:
   WHERE segmento = 'alta_renda' OR segmento = 'private' AND renda_mensal > 20000
   Rita separa quatro fichas de teste: Ana (alta_renda, R$ 9.000), Beto (private, R$ 15.000),
   Caio (private, R$ 40.000) e Dora (varejo, R$ 30.000). Você tem 90 segundos.
@@ -21,13 +21,11 @@ dicas:
   - O AND vem antes do OR. Ponha os parênteses que o banco põe sozinho.
   - "segmento = 'alta_renda' OR (segmento = 'private' AND renda_mensal > 20000): teste cada ficha."
 explicacao: |
-  O AND é calculado antes do OR, então o banco lê o filtro como
+  O AND é calculado antes do OR, então o banco lê
   segmento = 'alta_renda' OR (segmento = 'private' AND renda_mensal > 20000).
-  Ana passa por ser alta_renda (a renda não importa para ela), Caio passa por ser private com mais de R$ 20.000,
-  Beto fica de fora pela renda e Dora pelo segmento. Por acaso aqui o resultado é o que o marketing queria, mas
-  só porque a regra pedia renda só para os private. Para "alta_renda ou private, ambos com renda alta" seriam
-  necessários parênteses: (segmento = 'alta_renda' OR segmento = 'private') AND renda_mensal > 20000.
-  Na dúvida, escreva os parênteses: deixam a intenção clara para quem lê.
+  Ana passa só por ser alta_renda, mesmo com R$ 9.000; Caio passa por ser private com mais de R$ 20.000.
+  Beto fica de fora pela renda e Dora pelo segmento. O certo era
+  (segmento = 'alta_renda' OR segmento = 'private') AND renda_mensal > 20000, que deixaria só Caio.
 opcoes:
   - "Só Caio"
   - "Ana e Caio"

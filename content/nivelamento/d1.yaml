@@ -8,16 +8,17 @@ itens:
   - id: n1-01
     tipo: logica
     conceitos: [null-logica]
-    pergunta: Quanto valem, nesta ordem, NULL AND FALSE, NULL OR TRUE e NOT NULL?
+    pergunta: Quanto valem, nesta ordem, FALSE AND NULL, TRUE AND NULL e NULL IS NOT NULL?
     opcoes:
-      - "FALSE, TRUE, NULL"
+      - "FALSE, NULL, FALSE"
       - "NULL, NULL, NULL"
-      - "FALSE, TRUE, TRUE"
+      - "FALSE, TRUE, NULL"
       - "NULL, TRUE, FALSE"
     resposta: 0
     explicacao: >
-      NULL é "desconhecido". FALSE AND qualquer coisa é FALSE, e TRUE OR qualquer coisa é TRUE, então nesses dois
-      o desconhecido não importa. Já NOT NULL continua desconhecido: NULL.
+      NULL é "desconhecido". FALSE AND qualquer coisa é FALSE, então ali o desconhecido não importa. Já TRUE AND NULL
+      depende só do NULL e continua NULL. E IS NOT NULL pergunta "tem valor?": sempre responde TRUE ou FALSE, e
+      aqui é FALSE.
 
   - id: n1-02
     tipo: prever-saida
@@ -148,60 +149,66 @@ itens:
     tipo: logica
     conceitos: [operadores-logicos]
     pergunta: >
-      Regra do banco: "toda transação acima de R$ 10.000 precisa estar autorizada". Cada cartão é uma transação:
-      de um lado o valor, do outro se foi autorizada. Você vê só um lado de cada: "R$ 15.000", "R$ 200",
-      "autorizada" e "não autorizada". Quais você precisa virar para conferir a regra?
+      Regra do banco: "todo cliente private precisa ter gerente". Cada cartão é um cliente: de um lado o segmento,
+      do outro se tem gerente. Você vê só um lado de cada: "private", "varejo", "tem gerente" e "sem gerente".
+      Quais você precisa virar para conferir a regra?
     opcoes:
-      - "R$ 15.000 e não autorizada"
-      - "R$ 15.000 e autorizada"
-      - "Só R$ 15.000"
+      - "private e tem gerente"
+      - "Só private"
+      - "private e sem gerente"
       - "Os quatro"
-    resposta: 0
+    resposta: 2
     explicacao: >
-      A regra só é quebrada por valor alto E não autorizada. Vire o de R$ 15.000 (pode não estar autorizado) e o
-      "não autorizada" (pode ser de valor alto). Os outros dois não quebram a regra, seja qual for o verso.
+      A regra só é quebrada por um cliente private E sem gerente. Vire o "private" (pode estar sem gerente) e o
+      "sem gerente" (pode ser private). Os outros dois não quebram a regra, seja qual for o verso.
 
   - id: n1-09
     tipo: prever-saida
-    conceitos: [where-filtros]
-    pergunta: O que esta consulta devolve?
+    conceitos: [where-filtros, qualidade-dados]
+    pergunta: A base foi extraída em 01/01/2025. Quais cadastros esta consulta marca como "nascido no futuro"?
     tabela:
-      nome: nomes_mini
-      colunas: [id INTEGER, nome VARCHAR]
+      nome: nascimentos_mini
+      colunas: [id INTEGER, nome VARCHAR, nascimento DATE]
       linhas:
-        - [1, Ana Souza]
-        - [2, ana maria]
-        - [3, Mariana]
-    consulta: SELECT nome FROM nomes_mini WHERE nome LIKE 'Ana%' ORDER BY id
+        - [1, Ana, "1990-05-10"]
+        - [2, Bruno, "2025-01-01"]
+        - [3, Carla, "2031-07-15"]
+        - [4, Davi, null]
+    consulta: SELECT nome FROM nascimentos_mini WHERE nascimento > DATE '2025-01-01' ORDER BY id
     opcoes:
-      - "Ana Souza"
-      - "Ana Souza | ana maria"
-      - "Ana Souza | ana maria | Mariana"
-      - "(nenhuma linha)"
+      - "Carla"
+      - "Bruno | Carla"
+      - "Carla | Davi"
+      - "Bruno | Carla | Davi"
     resposta: 0
     explicacao: >
-      No SQL padrão (e no DuckDB), LIKE diferencia maiúsculas de minúsculas: 'Ana%' não pega 'ana maria'. E o %
-      só no fim exige que o texto comece com Ana, então Mariana também fica de fora.
+      > é "maior que", sem igual: Bruno, nascido exatamente em 01/01/2025, não passa (com >= passaria). Davi não tem
+      data, e NULL > DATE '2025-01-01' dá desconhecido, então o WHERE o descarta. Só Carla tem uma data impossível.
 
   - id: n1-10
     tipo: prever-saida
     conceitos: [select-colunas, qualidade-dados]
-    pergunta: Você quer uma linha por cidade. O que esta consulta devolve?
+    pergunta: >
+      Pelas regras do banco só existem três segmentos, escritos exatamente assim: varejo, alta_renda e private.
+      O que esta consulta devolve?
     tabela:
-      nome: cidades_mini
-      colunas: [id INTEGER, cidade VARCHAR, uf VARCHAR]
+      nome: cadastros_mini
+      colunas: [id INTEGER, nome VARCHAR, segmento VARCHAR]
       linhas:
-        - [1, Campinas, SP]
-        - [2, Campinas, SP]
-        - [3, campinas, SP]
-        - [4, Campinas, MG]
-    consulta: SELECT DISTINCT cidade, uf FROM cidades_mini ORDER BY cidade, uf
+        - [1, Ana, varejo]
+        - [2, Bruno, Varejo]
+        - [3, Carla, private]
+        - [4, Davi, privado]
+    consulta: |
+      SELECT segmento, nome FROM cadastros_mini
+      WHERE segmento NOT IN ('varejo', 'alta_renda', 'private') ORDER BY id
     opcoes:
-      - "Campinas, MG | Campinas, SP | campinas, SP"
-      - "Campinas, SP"
-      - "Campinas, SP | campinas, SP"
-      - "Campinas, MG | Campinas, SP"
+      - "Varejo, Bruno | privado, Davi"
+      - "Bruno, Varejo | Davi, privado"
+      - "privado, Davi"
+      - "varejo, Ana | Varejo, Bruno | privado, Davi"
     resposta: 0
     explicacao: >
-      DISTINCT tira só linhas idênticas. "campinas" em minúsculas e a UF errada (MG) viram linhas separadas: antes
-      de contar cidades, é preciso limpar o cadastro.
+      As colunas saem na ordem do SELECT: primeiro segmento, depois nome. E a comparação de texto diferencia
+      maiúsculas de minúsculas: "Varejo" não é "varejo", então Bruno aparece junto com Davi ("privado").
+      São dois cadastros para corrigir antes de qualquer relatório por segmento.

@@ -83,7 +83,7 @@ modelos:
     exemplo:
       situacao: Num trabalho em grupo, entreguei uma análise com a média de gastos por cliente, mas a junção das tabelas duplicava clientes com mais de um cartão.
       tarefa: Precisava corrigir o número antes da apresentação, dois dias depois.
-      acao: Avisei o grupo assim que percebi, refiz a consulta contando clientes distintos e passei a comparar o total de linhas antes e depois de cada junção.
+      acao: Avisei o grupo assim que percebi, refiz a consulta somando os gastos por cliente antes da junção e passei a comparar o total de linhas antes e depois de cada junção.
       resultado: A média correta era 18% menor; corrigimos a tempo, e a conferência de linhas virou um passo fixo do meu checklist.
 
   - id: aprender-rapido

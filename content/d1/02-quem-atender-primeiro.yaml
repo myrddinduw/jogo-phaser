@@ -20,11 +20,10 @@ dicas:
   - ORDER BY aceita mais de uma coluna (a segunda desempata a primeira); LIMIT corta o resultado.
   - "SELECT id, nome, renda_mensal FROM clientes WHERE segmento = '…' ORDER BY renda_mensal DESC, … LIMIT …"
 explicacao: |
-  ORDER BY renda_mensal DESC põe a maior renda no topo e LIMIT 10 corta a lista. O desempate não é detalhe:
-  na base de treino, Bruno Almeida aparece duas vezes (ids 32 e 296, mesmo CPF, um cadastro duplicado) com a
-  mesma renda, 38850.17, bem no 8º e 9º lugares. Sem o ", id" no ORDER BY, o banco pode devolver os dois em
-  qualquer ordem, e se o empate caísse na 10ª posição, cada execução poderia mostrar uma pessoa diferente.
-  Ordenação com LIMIT sempre precisa de desempate.
+  ORDER BY renda_mensal DESC põe a maior renda no topo e LIMIT 10 corta. Na base de treino, Bruno Almeida aparece
+  duas vezes (ids 32 e 296, cadastro duplicado) com a mesma renda, em 8º e 9º. Sem o ", id", os dois podem vir em
+  qualquer ordem; se o empate caísse no 10º lugar, cada execução mostraria uma pessoa diferente. Ordenação com
+  LIMIT sempre precisa de desempate.
 consulta_oficial: |
   SELECT id, nome, renda_mensal
   FROM clientes
