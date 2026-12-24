@@ -3,7 +3,7 @@
  * equivalente em outros bancos. Só informa; nunca bloqueia a consulta.
  */
 
-export type PortabilityId = 'qualify' | 'groupByAll' | 'ilike' | 'cast' | 'columns' | 'limit';
+export type PortabilityId = 'qualify' | 'groupByAll' | 'ilike' | 'cast' | 'columns' | 'limit' | 'filter' | 'countIf' | 'divInteira';
 
 export const PORTABILITY_NOTES: Record<PortabilityId, string> = {
   qualify: 'QUALIFY é do DuckDB. Em outros bancos, use uma subconsulta ou CTE com ROW_NUMBER().',
@@ -12,6 +12,9 @@ export const PORTABILITY_NOTES: Record<PortabilityId, string> = {
   cast: 'O :: para converter tipos não é padrão. Em outros bancos, você usa CAST(x AS tipo).',
   columns: 'COLUMNS(...) é do DuckDB. Em outros bancos, você precisa listar as colunas.',
   limit: 'LIMIT não vale em todo banco: em SQL Server é TOP; no padrão, FETCH FIRST n ROWS ONLY.',
+  filter: 'FILTER (WHERE …) depois de uma agregação não existe em todo banco (SQL Server e MySQL não têm). Para contar com condição em qualquer lugar, use SUM(CASE WHEN … THEN 1 ELSE 0 END).',
+  countIf: 'count_if é do DuckDB. Em outros bancos, use SUM(CASE WHEN … THEN 1 ELSE 0 END).',
+  divInteira: 'O // (divisão inteira) é do DuckDB. Cuidado: em outros bancos, divisão de inteiros já trunca; aqui / dá decimal.',
 };
 
 const PATTERNS: Array<[PortabilityId, RegExp]> = [
@@ -21,6 +24,9 @@ const PATTERNS: Array<[PortabilityId, RegExp]> = [
   ['cast', /::/g],
   ['columns', /\bcolumns\s*\(/gi],
   ['limit', /\blimit\b/gi],
+  ['filter', /\bfilter\s*\(\s*where\b/gi],
+  ['countIf', /\bcount_if\s*\(/gi],
+  ['divInteira', /\/\//g],
 ];
 
 /** Troca o conteúdo de strings, identificadores entre aspas e comentários por espaços. */

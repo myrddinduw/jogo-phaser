@@ -128,3 +128,22 @@ describe('rota do Centro de Seleção', () => {
     expect(parseRoute('#/selecao/xyz')).toEqual({ name: 'inicio' });
   });
 });
+
+describe('rota do nivelamento por distrito', () => {
+  it('#/nivelamento/2 vira { name: nivelamento, distrito: 2 } e volta igual', () => {
+    expect(parseRoute('#/nivelamento/2')).toEqual({ name: 'nivelamento', distrito: 2 });
+    expect(routeToHash({ name: 'nivelamento', distrito: 2 })).toBe('#/nivelamento/2');
+    expect(routeToHash(parseRoute('#/nivelamento/2'))).toBe('#/nivelamento/2');
+  });
+  it('#/nivelamento sem número é o D1', () => {
+    expect(parseRoute('#/nivelamento')).toEqual({ name: 'nivelamento' });
+    expect(routeToHash({ name: 'nivelamento' })).toBe('#/nivelamento');
+    expect(routeToHash({ name: 'nivelamento', distrito: 1 })).toBe('#/nivelamento');
+    expect(parseRoute('#/nivelamento/1')).toEqual({ name: 'nivelamento', distrito: 1 });
+  });
+  it('número inválido ou extra vai para o início', () => {
+    for (const h of ['#/nivelamento/0', '#/nivelamento/x', '#/nivelamento/2a', '#/nivelamento/-1', '#/nivelamento/2/x']) {
+      expect(parseRoute(h), h).toEqual({ name: 'inicio' });
+    }
+  });
+});

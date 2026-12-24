@@ -46,7 +46,7 @@ function Shell() {
         {route.name === 'inicio' && <Home light={light} />}
         {route.name === 'caso' && <CaseScreen key={route.id} id={route.id} light={light} />}
         {route.name === 'revisao' && <ReviewScreen key={route.item ?? ''} light={light} item={route.item} />}
-        {route.name === 'nivelamento' && <PlacementScreen />}
+        {route.name === 'nivelamento' && <PlacementScreen key={route.distrito ?? 1} distrito={route.distrito ?? 1} />}
         {route.name === 'perfil' && <ProfileScreen />}
         {route.name === 'selecao-entrevista' && (
           <Suspense fallback={<p className="muted">Carregando a Sala de Entrevista…</p>}><EntrevistaScreen /></Suspense>

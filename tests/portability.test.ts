@@ -59,4 +59,28 @@ describe('portabilityNotes', () => {
   it('as notas falam com "você"', () => {
     expect(PORTABILITY_NOTES.qualify).toBe('QUALIFY é do DuckDB. Em outros bancos, use uma subconsulta ou CTE com ROW_NUMBER().');
   });
+  it('marca FILTER, count_if e //, ignorando strings e comentários', () => {
+    expect(portabilityNotes('SELECT COUNT(*) FILTER (WHERE aceita) FROM ofertas')).toEqual([PORTABILITY_NOTES.filter]);
+    expect(portabilityNotes('SELECT count(*) filter(where aceita) FROM ofertas')).toEqual([PORTABILITY_NOTES.filter]);
+    expect(portabilityNotes('SELECT COUNT_IF(aceita) FROM ofertas')).toEqual([PORTABILITY_NOTES.countIf]);
+    expect(portabilityNotes('SELECT count_if (aceita) FROM ofertas')).toEqual([PORTABILITY_NOTES.countIf]);
+    expect(portabilityNotes('SELECT 7 // 2')).toEqual([PORTABILITY_NOTES.divInteira]);
+    expect(portabilityNotes('SELECT a//b, count_if(x), SUM(y) FILTER (WHERE z) FROM t')).toEqual([
+      PORTABILITY_NOTES.divInteira,
+      PORTABILITY_NOTES.countIf,
+      PORTABILITY_NOTES.filter,
+    ]);
+    expect(portabilityNotes("SELECT 'https://x', 'count_if(a)', 'FILTER (WHERE b)', \"a//b\" FROM t")).toEqual([]);
+    expect(portabilityNotes('-- 7 // 2 e count_if(x)\nSELECT 1 /* FILTER (WHERE y) */')).toEqual([]);
+  });
+  it('não marca / comum nem COUNT(*)', () => {
+    expect(portabilityNotes('SELECT 7 / 2, COUNT(*), COUNT(DISTINCT x), SUM(CASE WHEN a THEN 1 ELSE 0 END) / COUNT(*) FROM t')).toEqual([]);
+    expect(portabilityNotes('SELECT a / /* meio */ b FROM t')).toEqual([]);
+    expect(portabilityNotes('SELECT filtro, filter_x, count_ifx(a), my_count_if(b) FROM t WHERE filter = 1')).toEqual([]);
+  });
+  it('as notas novas sugerem a forma portátil', () => {
+    expect(PORTABILITY_NOTES.filter).toContain('SUM(CASE WHEN … THEN 1 ELSE 0 END)');
+    expect(PORTABILITY_NOTES.countIf).toContain('SUM(CASE WHEN … THEN 1 ELSE 0 END)');
+    expect(PORTABILITY_NOTES.divInteira).toContain('em outros bancos, divisão de inteiros já trunca; aqui / dá decimal');
+  });
 });

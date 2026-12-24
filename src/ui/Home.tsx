@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { allCases, caseById, casesOfDistrict, conceptCard } from '../content/index';
+import { allCases, caseById, casesOfDistrict, conceptCard, placementOf } from '../content/index';
 import { isMobileFriendly, type Case } from '../content/schema';
 import { isDistrictUnlocked, localDay, masteredConcepts, stars, type Progress } from '../progress/model';
 import { QUESTOES_TREINO_TRILHA, sessionSummary, todaySession, type SessionItem, type TodaySession } from '../progress/session';
@@ -125,6 +125,7 @@ export function Home({ light }: { light: boolean }) {
             <h2>Distrito {d.numero}: {d.nome}</h2>
             <p className="muted">Área do banco: {d.area} · 🎯 Caso-chefe: {d.chefe}</p>
             <p className="muted">{d.tema} · Conceitos dominados: {conceitos.filter((k) => mastered.has(k)).length} de {conceitos.length}</p>
+            {placementOf(d.numero) && <p><a href={routeToHash({ name: 'nivelamento', distrito: d.numero })}>Nivelamento do distrito</a></p>}
             <ol className="case-list">
               {cs.map((c) => {
                 const desk = light && !isMobileFriendly(c);

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { placementOf } from '../content/index';
 import type { PlacementItem } from '../content/schema';
 import { ROTULOS_CONFIANCA, placementMastery, recordPlacementAnswer, withPlacement, type Confianca, type PlacementAnswer } from '../progress/model';
+import { conceitosDoNivelamento, juntarNivelamento } from '../progress/placementDistrito';
 import { useProgress } from '../progress/useProgress';
 
 interface Resposta extends PlacementAnswer { escolha: number }
@@ -21,9 +22,17 @@ export function PlacementScreen({ distrito = 1 }: { distrito?: number }) {
   const inicio = useRef(Date.now());
 
   if (!nivelamento || itens.length === 0) {
-    return <section className="today"><h2>Nivelamento</h2><p>O Distrito {distrito} ainda não tem nivelamento.</p></section>;
+    return (
+      <section className="today">
+        <h2>Nivelamento</h2>
+        <p>O nivelamento do Distrito {distrito} ainda não está pronto. Enquanto isso, você pode jogar os casos do distrito.</p>
+        <a className="button primary" href="#/">Voltar ao início</a>
+      </section>
+    );
   }
 
+  const doDistrito = new Set(conceitosDoNivelamento(itens));
+  const jaValidados = (progress.placement?.concepts ?? []).filter((c) => doDistrito.has(c)).length;
   const comecar = () => { setRespostas([]); setEscolha(null); setConfianca(null); inicio.current = Date.now(); setI(0); };
 
   if (i === -1) {
@@ -36,7 +45,7 @@ export function PlacementScreen({ distrito = 1 }: { distrito?: number }) {
           diga quanta certeza você tem. Um conceito só conta como dominado se você acertar todas as perguntas dele sem
           marcar "Chute". Os casos continuam disponíveis para treinar.
         </p>
-        {progress.placement && <p className="muted">Você já fez o nivelamento ({progress.placement.concepts.length} conceitos validados). Refazer substitui o resultado.</p>}
+        {jaValidados > 0 && <p className="muted">Você já fez o nivelamento ({jaValidados} {jaValidados === 1 ? 'conceito validado' : 'conceitos validados'} neste distrito). Refazer substitui o resultado deste distrito.</p>}
         <button className="primary" onClick={comecar}>Começar</button>
       </section>
     );
@@ -58,7 +67,7 @@ export function PlacementScreen({ distrito = 1 }: { distrito?: number }) {
             <ul>{erradas.map((it) => <li key={it.id}><strong>{it.pergunta}</strong> {it.explicacao}</li>)}</ul>
           </>
         )}
-        <button className="primary" onClick={() => { update((p) => withPlacement(p, ok, new Date())); location.hash = '#/'; }}>Salvar e ir para os casos</button>
+        <button className="primary" onClick={() => { update((p) => withPlacement(p, juntarNivelamento(p.placement?.concepts ?? [], itens, ok), new Date())); location.hash = '#/'; }}>Salvar e ir para os casos</button>
       </section>
     );
   }
