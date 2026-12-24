@@ -116,7 +116,7 @@ export function itemTrilhaDoDia(p: Progress, today: string): SessionItem {
   const done = deHoje.length >= QUESTOES_TREINO_TRILHA;
   return {
     kind: 'trilha', caseId: `treino:${categoria}`, done, correct: done ? acertos * 2 > deHoje.length : null,
-    trilha: { tipo: 'treino', categoria, href: `#/selecao/treino/${categoria}` },
+    trilha: { tipo: 'treino', categoria, href: `#/selecao/treino/${categoria}/sessao` }, // /sessao: o treino termina na 5ª e volta à Sessão
   };
 }
 

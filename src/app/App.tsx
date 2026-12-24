@@ -56,8 +56,8 @@ function Shell() {
           {route.name === 'selecao-cases' && <CasesScreen light={light} />}
           {route.name === 'selecao-case' && <SelecaoCaseScreen key={route.id} id={route.id} light={light} />}
           {route.name === 'selecao-testes' && <TestesScreen />}
-          {route.name === 'selecao-treino' && <TestesScreen key={route.categoria} categoria={route.categoria} />}
-          {route.name === 'selecao-simulado' && <SimuladoScreen key={route.tipo} tipo={route.tipo} />}
+          {route.name === 'selecao-treino' && <TestesScreen key={`${route.categoria}${route.sessao ? '/sessao' : ''}`} categoria={route.categoria} sessao={route.sessao} />}
+          {route.name === 'selecao-simulado' && <SimuladoScreen key={route.tipo} tipo={route.tipo} light={light} />}
         </Suspense>
       </main>
     </div>
