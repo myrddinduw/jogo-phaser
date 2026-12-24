@@ -13,6 +13,7 @@ import { Reflection } from './Reflection';
 import { Stars } from './Stars';
 import { applyVariant, calibrationMessage, conceptToShow, correctedLines, reviewPlan } from './logic';
 import { loadSeenConcepts, markConceptSeen } from './seenConcepts';
+import { usePreaquecerBanco } from './usePreaquecerBanco';
 
 const InvestigationChallenge = lazy(() => import('./InvestigationChallenge'));
 
@@ -37,6 +38,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const [plano] = useState(() => (review ? reviewPlan(original, progress.reviews[original.id], light) : null));
   const c = useMemo(() => (plano ? applyVariant(original, plano.variante) : original), [original, plano]);
   const cartoes = useMemo(() => c.conceitos.map((k) => conceptCard(k)).filter((x) => !!x), [c.conceitos]);
+  usePreaquecerBanco(c, light, plano?.semente ?? 1);
   // PRIMM: na primeira vez que um conceito aparece, o cartão abre antes do caso (fora da revisão).
   const [primm, setPrimm] = useState<string | null>(() => review ? null
     : conceptToShow(c, cartoes.map((k) => k.id), loadSeenConcepts(), allCases(), progress.records));
