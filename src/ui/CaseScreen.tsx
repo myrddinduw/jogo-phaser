@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { allCases, caseById, conceptCard } from '../content/index';
 import { isMobileFriendly, type Case } from '../content/schema';
-import { recordAnswer, recordReflection, recordReview, stars, type Confianca, type ProgressEvent } from '../progress/model';
+import { recordAnswer, recordReflection, recordReview, stars, type CaseRecord, type Confianca, type ProgressEvent } from '../progress/model';
 import { useProgress } from '../progress/useProgress';
 import { routeToHash } from '../app/router';
 import { HintPanel } from './HintPanel';
@@ -11,7 +11,7 @@ import { BugLineChallenge } from './BugLineChallenge';
 import { ConceptCard } from './ConceptCard';
 import { Reflection } from './Reflection';
 import { Stars } from './Stars';
-import { applyVariant, calibrationMessage, conceptToShow, correctedLines, reviewPlan } from './logic';
+import { applyVariant, calibrationMessage, conceptToShow, correctedLines, errosToleradosDoDesafio, reviewPlan } from './logic';
 import { loadSeenConcepts, markConceptSeen } from './seenConcepts';
 
 const InvestigationChallenge = lazy(() => import('./InvestigationChallenge'));
@@ -44,6 +44,12 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const [hints, setHints] = useState(0);
   const [solvedNow, setSolvedNow] = useState(false);
   const [tempoEsgotado, setTempoEsgotado] = useState(false);
+  const [revelado, setRevelado] = useState(false);
+  // Tentativas desta vez (para as estrelas de quem rejoga um caso já resolvido) e o chute no acerto.
+  const [erradas, setErradas] = useState(0);
+  const [chute, setChute] = useState(false);
+  const jaResolvido = useRef(!!progress.records[original.id]?.solved);
+  const errosTolerados = errosToleradosDoDesafio(original, light);
   const [tentativa, setTentativa] = useState(0);
   const [calib, setCalib] = useState<string | null>(null);
   const [notas, setNotas] = useState<string[]>([]);
@@ -71,14 +77,17 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     const comReflexao = correct && !review && !!c.reflexao;
     const jaRespondeu = reviewRecorded.current;
     update((p) => recordAnswer(p, {
-      caseId: c.id, correct, hintsUsed: hints, evento,
+      caseId: c.id, correct, hintsUsed: hints, evento, revelado: extra.revelado, errosTolerados,
       review: review ? { variante: plano?.variante ?? 0, jaRespondeu } : undefined,
     }, new Date()));
     // Na revisão, só a primeira resposta conta.
     if (review) reviewRecorded.current = true;
     if (comReflexao) { acerto.current = evento; setPedeReflexao(true); }
+    if (!correct) setErradas((n) => n + 1);
     if (extra.tempoEsgotado) { setTempoEsgotado(true); return; }
+    if (extra.revelado) { setRevelado(true); return; }
     if (correct) {
+      setChute(extra.confianca === 0);
       setCalib(calibrationMessage(extra.confianca, true));
       setNotas(extra.notas ?? []);
       setSolvedNow(true);
@@ -114,7 +123,11 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
 
   const aberto = conceitoAberto ? conceptCard(conceitoAberto) : undefined;
   const porQue = Object.entries(c.porQue);
-  const fim = solvedNow || tempoEsgotado;
+  const fim = solvedNow || tempoEsgotado || revelado;
+  // Estrelas desta resolução: o registro gravado; quem rejoga um caso já resolvido vê as estrelas desta vez.
+  const estrelasAgora = jaResolvido.current
+    ? stars({ caseId: c.id, solved: true, hintsUsed: hints, wrongAttempts: erradas, errosTolerados, chute, updatedAt: '' } satisfies CaseRecord)
+    : stars(rec);
 
   return (
     <article className="case">
@@ -141,7 +154,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
         <section className="play">
           {solvedNow ? (
             <div className="verdict right" role="status">
-              <h3>Caso resolvido! {!review && <Stars n={stars({ ...(rec ?? { caseId: c.id, wrongAttempts: 0, updatedAt: '' }), solved: true, hintsUsed: Math.max(hints, rec?.hintsUsed ?? 0) })} />}</h3>
+              <h3>Caso resolvido! {!review && <Stars n={estrelasAgora} />}</h3>
               {calib && <p className="calib">{calib}</p>}
               <p>{c.explicacao}</p>
               {c.tipo === 'achar-erro' && c.consultaErrada && c.consultaOficial && c.linhaDoErro && <LinhaCorrigida c={c} />}
@@ -156,6 +169,22 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
               {notas.length > 0 && <aside className="portability">{notas.map((n) => <p key={n}>ℹ️ {n}</p>)}</aside>}
               {pedeReflexao && c.reflexao && <Reflection pergunta={c.reflexao} onDone={gravarReflexao} />}
               {review ? <button className="primary" onClick={() => review.onDone(true)}>Próxima revisão</button>
+                : next ? <a className="button primary" href={routeToHash({ name: 'caso', id: next.id })}>Próximo caso →</a>
+                : <a className="button" href="#/">Voltar ao início</a>}
+            </div>
+          ) : revelado ? (
+            <div className="verdict wrong" role="alert">
+              <h3>Resposta: <code>{c.opcoes![c.resposta!]}</code></h3>
+              <p>Foram {erradas} tentativas sem acertar. Conta como erro, e este caso volta na revisão amanhã para você
+                lembrar sozinho. O importante agora é entender:</p>
+              <p>{c.explicacao}</p>
+              {porQue.length > 0 && (
+                <>
+                  <h4>Por que as outras opções não servem</h4>
+                  <ul>{porQue.map(([i, t]) => <li key={i}><code>{c.opcoes![Number(i)]}</code>: {t}</li>)}</ul>
+                </>
+              )}
+              {review ? <button className="primary" onClick={() => review.onDone(false)}>Próxima revisão</button>
                 : next ? <a className="button primary" href={routeToHash({ name: 'caso', id: next.id })}>Próximo caso →</a>
                 : <a className="button" href="#/">Voltar ao início</a>}
             </div>

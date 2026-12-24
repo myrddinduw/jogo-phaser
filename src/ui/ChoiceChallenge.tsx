@@ -2,16 +2,18 @@ import { useState } from 'react';
 import type { Case } from '../content/schema';
 import type { Confianca } from '../progress/model';
 import { Confidence } from './Confidence';
-import { calibrationMessage } from './logic';
+import { calibrationMessage, MAX_TENTATIVAS_ESCOLHA } from './logic';
 import { MiniTable } from './MiniTable';
 import { Timer } from './Timer';
 
-export interface ChoiceExtra { confianca?: Confianca; tempoEsgotado?: boolean }
+export interface ChoiceExtra { confianca?: Confianca; tempoEsgotado?: boolean; revelado?: boolean }
 interface Props { c: Case; onResult: (correct: boolean, extra: ChoiceExtra) => void }
 
 /**
- * "Prever a saída" e "lógica pura": escolher uma opção (sem banco). Com pedir_confianca, você diz quão
- * certa está a resposta antes de confirmar; com tempo_limite, há um cronômetro e estourar conta como erro.
+ * "Prever a saída" e "lógica pura": escolher uma opção (sem banco). Com pedir_confianca, você diz quanta certeza
+ * tem antes de confirmar; com tempo_limite, há um cronômetro e estourar conta como erro.
+ * No máximo MAX_TENTATIVAS_ESCOLHA tentativas: depois disso a tela de caso mostra a resposta com a explicação
+ * (onResult com revelado), conta como erro e o caso volta na revisão. Assim não dá para acertar eliminando opções.
  */
 export function ChoiceChallenge({ c, onResult }: Props) {
   const [sel, setSel] = useState<number | null>(null);
@@ -25,13 +27,14 @@ export function ChoiceChallenge({ c, onResult }: Props) {
     if (!pronto || sel === null) return;
     const certo = sel === c.resposta;
     const confianca = c.pedirConfianca ? conf : undefined;
-    if (certo) setFim(true);
+    const esgotou = !certo && wrong.length + 1 >= MAX_TENTATIVAS_ESCOLHA;
+    if (certo || esgotou) setFim(true);
     else {
       setWrong((w) => [...w, sel]);
       setRetorno({ porQue: c.porQue[sel], calib: calibrationMessage(confianca, false) });
       setSel(null); setConf(undefined);
     }
-    onResult(certo, { confianca });
+    onResult(certo, esgotou ? { confianca, revelado: true } : { confianca });
   };
 
   return (
@@ -55,6 +58,7 @@ export function ChoiceChallenge({ c, onResult }: Props) {
         <div className="verdict wrong" role="alert">
           <p><strong>Não é essa.</strong> {retorno.porQue ?? 'Releia com calma e tente de novo.'}</p>
           {retorno.calib && <p className="calib">{retorno.calib}</p>}
+          <p className="muted">Você tem mais uma tentativa. Se errar de novo, eu mostro a resposta e o caso volta na revisão.</p>
         </div>
       )}
     </section>

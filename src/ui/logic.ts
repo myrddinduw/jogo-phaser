@@ -1,6 +1,6 @@
 /** Regras puras das telas de caso (testadas em tests/uiLogic.test.ts). Sem React e sem imports pesados. */
 import type { Case } from '../content/schema';
-import { pickReviewVariant, ROTULOS_CONFIANCA, type Confianca, type ReviewItem, type ReviewVariant } from '../progress/model';
+import { ENTREGAS_ERRADAS_TOLERADAS, pickReviewVariant, ROTULOS_CONFIANCA, type Confianca, type ReviewItem, type ReviewVariant } from '../progress/model';
 
 /** Hash de texto (FNV-1a) para semente determinística. */
 function hash(s: string): number {
@@ -39,9 +39,57 @@ export function piecesInPlace(escolhidas: number[], resposta: number[], pecas: s
   return escolhidas.filter((p, i) => i < resposta.length && pecas[p] === pecas[resposta[i]]).length;
 }
 
-export function piecesFeedback(n: number): string {
-  if (n === 0) return 'Nenhuma peça está no lugar certo.';
-  return n === 1 ? '1 peça está no lugar certo.' : `${n} peças estão no lugar certo.`;
+/** Ordem lógica de escrita das cláusulas. JOIN e ON fazem parte do FROM e podem se repetir. */
+const CLAUSULAS = ['SELECT', 'FROM', 'WHERE', 'GROUP BY', 'HAVING', 'ORDER BY', 'LIMIT'] as const;
+const DO_FROM = /^(?:(?:LEFT|RIGHT|INNER|FULL|CROSS)(?:\s+OUTER)?\s+)?JOIN\b|^ON\b/i;
+
+/** A cláusula que a peça abre (pela palavra-chave do começo), ou null (colunas, condições, AND…). */
+function clausulaDaPeca(texto: string): { nome: string; ordem: number; repete: boolean } | null {
+  const t = texto.trim().replace(/\s+/g, ' ');
+  if (DO_FROM.test(t)) return { nome: 'FROM', ordem: 1, repete: true };
+  const i = CLAUSULAS.findIndex((k) => new RegExp(`^${k}\\b`, 'i').test(t));
+  return i < 0 ? null : { nome: CLAUSULAS[i], ordem: i, repete: false };
+}
+
+/**
+ * Retorno das peças sem contagem: nunca diz quantas peças nem quais posições estão certas (isso deixaria acertar
+ * testando posições). Aponta, nesta ordem: cláusula fora da ordem lógica, cláusula repetida, cláusula que falta ou
+ * que sobra; senão, manda olhar o conteúdo de cada cláusula.
+ */
+export function piecesFeedback(escolhidas: number[], resposta: number[], pecas: string[]): string {
+  const minhas = escolhidas.map((i) => clausulaDaPeca(pecas[i])).filter((x) => !!x);
+  let maior: { nome: string; ordem: number } | null = null;
+  for (const k of minhas) {
+    if (maior && k.ordem < maior.ordem) {
+      return `Ainda não. Olhe a ordem lógica das cláusulas: ${k.nome} vem antes de ${maior.nome} (${CLAUSULAS.join(' → ')}).`;
+    }
+    if (!maior || k.ordem > maior.ordem) maior = k;
+  }
+  const nomes = (ks: { nome: string; repete: boolean }[]) => new Set(ks.filter((k) => !k.repete).map((k) => k.nome));
+  const vistos = new Set<string>();
+  for (const k of minhas) {
+    if (k.repete) continue;
+    if (vistos.has(k.nome)) return `Ainda não. Há mais de uma peça de ${k.nome}: a consulta usa uma só. Escolha a que está escrita do jeito certo.`;
+    vistos.add(k.nome);
+  }
+  const certas = nomes(resposta.map((i) => clausulaDaPeca(pecas[i])).filter((x) => !!x));
+  if ([...certas].some((n) => !vistos.has(n))) return 'Ainda não. Falta alguma cláusula: releia a pergunta e veja tudo o que ela pede (filtro, ordem, limite…).';
+  if ([...vistos].some((n) => !certas.has(n))) return 'Ainda não. Sobrou uma cláusula que a pergunta não pede. Lembre que pode sobrar peça.';
+  if (escolhidas.length < resposta.length) return 'Ainda não. Falta alguma parte da consulta: confira as colunas e as condições.';
+  return 'Ainda não. A ordem das cláusulas está boa; confira o que vai dentro de cada uma: colunas, operadores e a escrita de cada peça. Lembre que pode sobrar peça.';
+}
+
+/** Múltipla escolha (prever-saida e logica): tentativas antes de mostrar a resposta com a explicação. */
+export const MAX_TENTATIVAS_ESCOLHA = 2;
+
+/**
+ * Entregas erradas que ainda valem a estrela máxima e o domínio: só no editor de SQL (investigação, dados sujos e
+ * achar-erro no computador), onde errar faz parte. Escolhas, peças e achar-erro tocando na linha: 0.
+ */
+export function errosToleradosDoDesafio(c: Pick<Case, 'tipo'>, light: boolean): number {
+  if (c.tipo === 'investigacao' || c.tipo === 'dados-sujos') return ENTREGAS_ERRADAS_TOLERADAS;
+  if (c.tipo === 'achar-erro' && !light) return ENTREGAS_ERRADAS_TOLERADAS;
+  return 0;
 }
 
 /** O caso com a variante escolhida (0 = original) no lugar da pergunta, consulta, tabela, opções e por_que. */
@@ -83,11 +131,12 @@ export function conceptToShow(
 export function calibrationMessage(confianca: Confianca | undefined, correto: boolean): string | null {
   if (confianca === undefined) return null;
   const disse = `Você disse '${ROTULOS_CONFIANCA[confianca]}'`;
-  if (confianca === 2 && !correto) return `${disse} e errou: vale rever este ponto.`;
-  if (confianca === 0 && correto) return `${disse} e acertou: leia a explicação para que da próxima vez não seja chute.`;
+  if (confianca === 2 && !correto) return `${disse} e errou: vale rever este ponto. Ele volta na revisão amanhã e de novo em 3 dias.`;
+  if (confianca === 0 && correto) return `${disse} e acertou: leia a explicação para que da próxima vez não seja chute. Este caso volta na revisão amanhã.`;
   if (confianca === 1 && !correto) return `${disse} e errou: releia a pergunta com calma antes de tentar de novo.`;
-  if (confianca === 2 && correto) return `${disse} e acertou: boa calibração.`;
-  return null;
+  if (confianca === 0 && !correto) return `${disse} e errou: tudo bem. Leia o porquê e pense na regra antes de responder de novo.`;
+  if (confianca === 1 && correto) return `${disse} e acertou: confira na explicação se o seu motivo era esse, para responder com certeza da próxima vez.`;
+  return `${disse} e acertou: boa calibração.`;
 }
 
 const milhar = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
