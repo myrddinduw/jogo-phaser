@@ -36,8 +36,8 @@
 .apt-opcoes.grade { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .apt-opcao.com-figura { flex-direction: column; align-items: center; padding: 6px; }
 .apt-opcao .fig { width: 100%; max-width: 110px; }
-.apt-opcao.certa { border-color: var(--ok); outline: 2px solid var(--ok); outline-offset: -3px; opacity: 1; }
-.apt-opcao.errada { border-color: var(--bad); outline: 2px solid var(--bad); outline-offset: -3px; opacity: 1; }
+.apt-opcao.certa { border-color: var(--ok); box-shadow: inset 0 0 0 2px var(--ok); opacity: 1; }
+.apt-opcao.errada { border-color: var(--bad); box-shadow: inset 0 0 0 2px var(--bad); opacity: 1; }
 .apt-opcao:disabled { opacity: 0.75; }
 .apt-opcao.certa:disabled, .apt-opcao.errada:disabled { opacity: 1; }
 
@@ -49,7 +49,7 @@
 .sim-num { min-width: 44px; min-height: 44px; padding: 0; margin: 0; text-align: center; font-variant-numeric: tabular-nums; }
 .sim-num.respondida { background: #24402f; border-color: var(--ok); }
 .sim-num.pulada { background: #3d3520; border-color: var(--accent); border-style: dashed; }
-.sim-num.atual { outline: 3px solid var(--text); outline-offset: -3px; font-weight: 700; }
+.sim-num.atual { box-shadow: inset 0 0 0 3px var(--text); font-weight: 700; }
 .sim-aviso { background: #3a2420; border: 1px solid var(--bad); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .sim-acoes { justify-content: space-between; }
 .sim-confirmar { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
