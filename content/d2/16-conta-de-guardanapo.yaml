@@ -1,0 +1,60 @@
+id: d2-16
+distrito: 2
+ordem: 16
+titulo: Conta de guardanapo
+tipo: logica
+conceitos: [agregacao]
+area: transacoes
+dificuldade: 1
+minutos: 3
+tempo_limite: 90
+historia: |
+  Um painel diz que uma agência média do Aurora faz 480.000 PIX por dia. Antes de acreditar, faça a conta de
+  guardanapo: a agência tem 4.000 clientes ativos, uns 60% usam PIX e quem usa faz uns 2 por dia.
+  Você tem 90 segundos.
+pergunta: Qual ordem de grandeza é plausível para os PIX por dia dessa agência?
+dicas:
+  - Multiplique as três partes, arredondando sem medo.
+  - "Clientes ativos × fração que usa PIX × PIX por pessoa por dia."
+  - "4.000 × 0,6 × 2 = ?"
+explicacao: |
+  4.000 × 0,6 × 2 dá 4.800: milhares de PIX por dia. O painel, com 480.000, está 100 vezes acima. Quando um
+  SUM ou COUNT sai muito longe da conta de guardanapo, desconfie da consulta: talvez ela some o valor em vez de
+  contar linhas, ou tenha esquecido um WHERE de data e somado o ano todo.
+opcoes:
+  - "Dezenas (cerca de 50)"
+  - "Centenas (cerca de 500)"
+  - "Milhares (cerca de 5.000)"
+  - "Centenas de milhares (cerca de 500.000)"
+resposta: 2
+por_que:
+  0: "Só os clientes que usam PIX já são 2.400; cada um faz uns 2 por dia."
+  1: "Faltou um fator: 2.400 pessoas × 2 PIX dá milhares, não centenas."
+  3: "É o número do painel, 100 vezes maior que a conta: um sinal de erro na consulta."
+variantes:
+  - pergunta: |
+      Um caixa eletrônico de shopping fica aberto 12 horas por dia e, no movimento médio, faz um saque a cada
+      3 minutos. Quantos saques por dia ele faz, em ordem de grandeza?
+    opcoes:
+      - "Dezenas (cerca de 25)"
+      - "Centenas (cerca de 250)"
+      - "Milhares (cerca de 2.500)"
+      - "Dezenas de milhares (cerca de 25.000)"
+    resposta: 1
+    por_que:
+      0: "São 20 saques por hora durante 12 horas."
+      2: "Isso daria um saque a cada 17 segundos, rápido demais para um caixa."
+      3: "Um caixa não faz um saque a cada 2 segundos; confira a conta 12 × 20."
+  - pergunta: |
+      Uma campanha mandou 240 ofertas em 60 dias. Quantas ofertas por dia, em média, em ordem de grandeza?
+    opcoes:
+      - "Menos de 1 por dia"
+      - "Unidades (cerca de 4)"
+      - "Dezenas (cerca de 40)"
+      - "Centenas (cerca de 400)"
+    resposta: 1
+    por_que:
+      0: "240 ofertas em 60 dias dá mais de uma por dia."
+      2: "Isso seria dividir 240 por 6, não por 60."
+      3: "Seria mais que o total da campanha num dia só."
+reflexao: Que conta de guardanapo você faria antes de confiar num SUM(valor) que dá o total de PIX do mês?

@@ -1,0 +1,44 @@
+id: d2-18
+distrito: 2
+ordem: 18
+titulo: Dois saques no mesmo dia em cidades diferentes
+tipo: investigacao
+chefe: true
+conceitos: [group-by, having, contagem-distinta, agregacao]
+area: fraude
+dificuldade: 3
+minutos: 15
+historia: |
+  🎯 Caso-chefe da Tesouraria.
+  A equipe de fraude recebeu um alerta: cartões clonados sacam na mesma data em cidades diferentes. Ela quer uma
+  regra que rode todo dia, com qualquer base. Dois saques na mesma cidade no mesmo dia são comuns e não
+  interessam.
+pergunta: |
+  Liste conta_id, data_transacao, o número de saques e o número de cidades diferentes dos dias em que uma conta
+  sacou em mais de uma cidade, por conta e data.
+pistas:
+  - Não escreva ids na consulta; ela será conferida numa outra base, com outras contas.
+  - A tabela transacoes tem as colunas conta_id, data_transacao, tipo e cidade.
+dicas:
+  - Cada linha do resultado é uma conta num dia; só entram os saques.
+  - "Contar saques não basta: dois saques na mesma cidade também dão 2. Conte as cidades diferentes."
+  - "SELECT conta_id, data_transacao, COUNT(*), COUNT(DISTINCT cidade) FROM transacoes WHERE tipo = 'saque' GROUP BY conta_id, data_transacao HAVING … ORDER BY conta_id, data_transacao"
+explicacao: |
+  Você juntou o distrito: WHERE escolhe os saques, GROUP BY faz um grupo por conta e dia, e HAVING com
+  COUNT(DISTINCT cidade) > 1 deixa só os dias com duas cidades. Na base de treino são 6 dias. Compare com
+  HAVING COUNT(*) > 1, que sai com 14 dias, e 8 deles são saques legítimos na mesma cidade:
+  - COUNT(*) > 1: conta 6 em 2024-12-23, 2 saques, 1 cidade (legítimo, mas entra).
+  - COUNT(DISTINCT cidade) > 1: conta 8 em 2024-05-14, 2 saques, 2 cidades (suspeito).
+  Outras armadilhas: sem o WHERE tipo = 'saque' saem 25 dias (PIX e compras em outra cidade entram); agrupando
+  só por conta_id, saem 38 contas que sacaram em duas cidades em dias quaisquer.
+consulta_oficial: |
+  SELECT conta_id, data_transacao, COUNT(*) AS saques, COUNT(DISTINCT cidade) AS cidades
+  FROM transacoes
+  WHERE tipo = 'saque'
+  GROUP BY conta_id, data_transacao
+  HAVING COUNT(DISTINCT cidade) > 1
+  ORDER BY conta_id, data_transacao
+correcao:
+  ordem: true
+  anti_decoreba: true
+reflexao: Por que COUNT(DISTINCT cidade) > 1, e não COUNT(*) > 1, separa o cartão clonado do saque legítimo?

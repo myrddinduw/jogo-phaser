@@ -1,0 +1,64 @@
+id: d2-15
+distrito: 2
+ordem: 15
+titulo: Duas agências, uma conta
+tipo: logica
+conceitos: [media-de-medias]
+area: marketing
+dificuldade: 2
+minutos: 3
+tempo_limite: 90
+historia: |
+  Pedidos de crédito aprovados no mês, 200 por agência:
+  - Centro: alta renda 18 de 20 (90%); varejo 36 de 180 (20%).
+  - Norte: alta renda 120 de 150 (80%); varejo 5 de 50 (10%).
+  A Centro aprova mais em cada segmento, mas no total aprova menos. Você tem 90 segundos.
+pergunta: O que explica a Centro perder no total?
+dicas:
+  - Compare quantos pedidos de cada segmento cada agência recebeu.
+  - O total é uma média ponderada pelo tamanho de cada grupo, não a média das taxas.
+  - "Taxa total = (aprovados de todos os segmentos) / (pedidos de todos os segmentos)."
+explicacao: |
+  A Centro aprova 54 de 200 (27%) e a Norte 125 de 200 (62,5%). A Norte recebeu quase só alta renda, que é
+  aprovada muito mais vezes; a Centro, quase só varejo. O total mede essa mistura de clientes, não o critério da
+  agência. É o paradoxo de Simpson, o mesmo do caso anterior: compare dentro de cada segmento.
+opcoes:
+  - "É erro de conta: quem vence em cada segmento vence no total"
+  - "A Centro recebeu menos pedidos no total"
+  - "A Norte recebeu muito mais pedidos de alta renda, o segmento mais aprovado"
+  - "O total é a média das duas taxas de cada agência"
+resposta: 2
+por_que:
+  0: "Não é erro: com misturas diferentes de segmentos, o total pode inverter o que cada segmento mostra."
+  1: "As duas receberam 200 pedidos; a diferença está em quais segmentos chegaram a cada uma."
+  3: "A média das taxas daria 55% para a Centro e 45% para a Norte. O total pesa cada segmento pelo número de pedidos."
+variantes:
+  - pergunta: |
+      Ofertas de cartão por canal:
+      - App: alta renda 30 de 100 aceitas; varejo 10 de 200.
+      - E-mail: alta renda 75 de 300; varejo 4 de 100.
+      Qual é a taxa total de conversão de cada canal?
+    opcoes:
+      - "App 17,5% e e-mail 14,5%"
+      - "App 30% e e-mail 25%"
+      - "App 13,3% e e-mail 14,5%"
+      - "App 13,3% e e-mail 19,8%"
+    resposta: 3
+    por_que:
+      0: "Isso é a média das taxas dos segmentos. O total é 40 de 300 no app e 79 de 400 no e-mail."
+      1: "Essas são só as taxas da alta renda; falta somar o varejo."
+      2: "O app está certo (40 de 300), mas o e-mail é 79 de 400, não a média de 25% e 4%."
+  - pergunta: |
+      A agência Sul aprova mais seguro de vida que a Leste no total, mas menos em cada faixa de idade.
+      Para comparar o atendimento das duas, o que você olha primeiro?
+    opcoes:
+      - "A taxa dentro de cada faixa de idade, porque as agências recebem misturas diferentes de clientes"
+      - "Só a taxa total, que resume tudo"
+      - "A média das taxas das faixas, sem olhar quantos pedidos há em cada uma"
+      - "A agência com mais pedidos, que tem a taxa mais confiável"
+    resposta: 0
+    por_que:
+      1: "O total mistura o critério da agência com o perfil dos clientes que chegaram a ela."
+      2: "A média das taxas trata uma faixa de 5 pedidos igual a uma de 500."
+      3: "O volume não diz se o critério de aprovação é melhor; compare dentro de cada faixa."
+reflexao: Que pergunta você faria a quem mostrasse só a taxa total de cada agência?
