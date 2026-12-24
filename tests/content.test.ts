@@ -150,12 +150,31 @@ describe('Distrito 1', () => {
       expect(c.variantes.length, c.id).toBeGreaterThanOrEqual(2);
     }
   });
-  it('d1-05: a resposta (e a da 1ª variante) é o que o DuckDB devolve de verdade', async () => {
+  it('d1-05: a resposta e a de cada variante são o que o DuckDB devolve de verdade', async () => {
     const txt = (r: (string | null)[]) => r.map((v) => (v === null ? 'NULL' : v.toUpperCase())).join(', ');
+    // As perguntas têm a forma "Quanto valem, nesta ordem, X, Y e Z?": a conta roda cada expressão como está escrita.
+    const exprs = (p: string) => p.match(/nesta ordem, (.*)\?/)![1].split(/, | e /);
     const c = casesOfDistrict(1).find((x) => x.id === 'd1-05')!;
-    expect(txt((await A.run('SELECT NULL AND FALSE, NULL OR TRUE, NOT NULL')).rows[0])).toBe(c.opcoes![c.resposta!]);
-    const v = c.variantes[0];
-    expect(txt((await A.run('SELECT NULL AND TRUE, NULL OR FALSE, NULL = NULL')).rows[0])).toBe(v.opcoes[v.resposta]);
+    const perguntas = [{ pergunta: c.pergunta, opcoes: c.opcoes!, resposta: c.resposta! }, ...c.variantes];
+    expect(c.variantes.length).toBeGreaterThanOrEqual(2);
+    for (const v of perguntas) {
+      const e = exprs(v.pergunta);
+      expect(e, v.pergunta).toHaveLength(3);
+      expect(txt((await A.run(`SELECT ${e.join(', ')}`)).rows[0]), v.pergunta).toBe(v.opcoes[v.resposta]);
+    }
+  });
+  it('d1-10: as variantes cobram operadores lógicos (contraexemplo e NOT sobre OR), conferidas no DuckDB', async () => {
+    const c = casesOfDistrict(1).find((x) => x.id === 'd1-10')!;
+    const [fichas, morgan] = c.variantes;
+    // Fichas: a regra "toda transação internacional precisa de aviso de viagem" só cai com internacional E sem aviso.
+    expect(fichas.pergunta).toContain('internacional');
+    expect(fichas.opcoes[fichas.resposta]).toBe("'internacional' e 'sem aviso'");
+    // NOT (a OR b): a opção certa devolve as mesmas linhas, com e sem NULL; as erradas, não.
+    const base = "(VALUES ('private', 'SP'), ('private', 'RJ'), ('varejo', 'SP'), ('varejo', 'RJ'), (NULL, 'RJ'), ('varejo', NULL), (NULL, NULL)) AS t(segmento, uf)";
+    const linhas = async (where: string) => JSON.stringify((await A.run(`SELECT segmento, uf FROM ${base} WHERE ${where} ORDER BY 1, 2`)).rows);
+    expect(morgan.pergunta).toContain("WHERE NOT (segmento = 'private' OR uf = 'SP')");
+    const alvo = await linhas("NOT (segmento = 'private' OR uf = 'SP')");
+    for (const [i, op] of morgan.opcoes.entries()) expect(await linhas(op) === alvo, op).toBe(i === morgan.resposta);
   });
   it('d1-16: sem parênteses o AND vem antes do OR (resposta e 1ª variante conferidas no DuckDB)', async () => {
     const fichas = "(VALUES ('Ana', 'alta_renda', 9000), ('Beto', 'private', 15000), ('Caio', 'private', 40000), ('Dora', 'varejo', 30000)) AS t(nome, segmento, renda_mensal)";
@@ -170,7 +189,7 @@ describe('Distrito 1', () => {
     expect(v.pergunta).toContain("(segmento = 'alta_renda' OR segmento = 'private') AND renda_mensal > 20000");
     expect(await nomes("(segmento = 'alta_renda' OR segmento = 'private') AND renda_mensal > 20000")).toBe(v.opcoes[v.resposta]);
   });
-  it('d1-17: <> não deixa passar NULL (resposta e 1ª variante conferidas no DuckDB)', async () => {
+  it('d1-17: <> não deixa passar NULL (resposta e variantes conferidas no DuckDB)', async () => {
     const fichas = "(VALUES ('SP'), ('RJ'), (NULL), ('MG'), (NULL)) AS t(uf)";
     const conta = async (where: string) => (await A.run(`SELECT count(*) FROM ${fichas} WHERE ${where}`)).rows[0][0];
     const c = casesOfDistrict(1).find((x) => x.id === 'd1-17')!;
@@ -179,6 +198,9 @@ describe('Distrito 1', () => {
     const v = c.variantes[0];
     expect(v.pergunta).toContain("WHERE NOT (uf = 'SP')");
     expect(await conta("NOT (uf = 'SP')")).toBe(v.opcoes[v.resposta]);
+    const v2 = c.variantes[1];
+    expect(v2.pergunta).toContain("WHERE uf <> 'SP' OR uf IS NULL");
+    expect(await conta("uf <> 'SP' OR uf IS NULL")).toBe(v2.opcoes[v2.resposta]);
   });
 });
 
@@ -212,6 +234,9 @@ describe('Distrito 1: números citados nas histórias e explicações (base de t
     expect(await um("SELECT count(*) FROM clientes WHERE data_nascimento > DATE '2025-01-01'")).toBe('3');
     expect(await um("SELECT count(*) FROM clientes WHERE data_nascimento > DATE '2030-12-31'")).toBe('3');
     expect(await um("SELECT count(*) FROM clientes WHERE renda_mensal < 0 AND data_nascimento > DATE '2025-01-01'")).toBe('0');
+    // "A base foi extraída em 01/01/2025": fora os nascimentos impossíveis, nenhuma data passa disso.
+    expect(await um("SELECT count(*) FROM transacoes WHERE data_transacao >= DATE '2025-01-01'")).toBe('0');
+    expect(await um("SELECT count(*) FROM contas WHERE data_abertura >= DATE '2025-01-01'")).toBe('0');
   });
   it('d1-08: a maior é a conta 358, com 78998.53', async () => {
     const r = await oficial('d1-08');

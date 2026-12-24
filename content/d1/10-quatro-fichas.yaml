@@ -34,21 +34,28 @@ por_que:
   3: "R$ 2.000 e 'autorizada: sim' não podem esconder um contraexemplo."
 variantes:
   - pergunta: |
-      Limites de cartão liberados em sequência por um sistema de teste: 2, 6, 12, 20, 30, …
-      Mantido o padrão, qual é o próximo?
-    opcoes: ["42", "40", "60", "36"]
-    resposta: 0
+      Nova regra: "toda compra internacional no cartão precisa de aviso de viagem". Quatro fichas mostram só um lado
+      de uma compra: "internacional", "nacional", "com aviso" e "sem aviso". Quais você precisa virar?
+    opcoes:
+      - "'internacional' e 'com aviso'"
+      - "'internacional' e 'sem aviso'"
+      - "Só a 'internacional'"
+      - "'nacional' e 'sem aviso'"
+    resposta: 1
     por_que:
-      1: "As diferenças crescem de 2 em 2: +4, +6, +8, +10, então a próxima é +12."
-      2: "Não é dobrar o último: olhe a diferença entre vizinhos."
-      3: "+6 repetiria uma diferença antiga; a próxima é +12."
+      0: "'com aviso' nunca quebra a regra, seja a compra nacional ou internacional."
+      2: "A ficha 'sem aviso' também pode esconder uma compra internacional."
+      3: "Compra nacional não está sob a regra, com ou sem aviso."
   - pergunta: |
-      Uma conta de poupança tinha R$ 2.000. Em janeiro o saldo subiu 10% e em fevereiro caiu 10%.
-      Com quanto ela terminou fevereiro?
-    opcoes: ["R$ 1.980", "R$ 2.000", "R$ 2.020", "R$ 1.800"]
-    resposta: 0
+      Qual filtro devolve exatamente as mesmas linhas que WHERE NOT (segmento = 'private' OR uf = 'SP')?
+    opcoes:
+      - "segmento <> 'private' OR uf <> 'SP'"
+      - "segmento <> 'private' AND uf = 'SP'"
+      - "segmento = 'private' OR uf <> 'SP'"
+      - "segmento <> 'private' AND uf <> 'SP'"
+    resposta: 3
     por_que:
-      1: "Os 10% de queda são calculados sobre R$ 2.200, não sobre R$ 2.000."
-      2: "A queda é maior que a alta: 10% de 2.200 (220) é mais que 10% de 2.000 (200)."
-      3: "Isso seria cair 10% a partir de 2.000 sem a alta de janeiro."
+      0: "Com OR, um cliente private de fora de SP passaria pelo uf <> 'SP'; o original o descarta. Negar um OR vira AND."
+      1: "O original não quer ninguém de SP: negar uf = 'SP' dá uf <> 'SP'."
+      2: "O original não quer nenhum private: negar segmento = 'private' dá segmento <> 'private'."
 reflexao: "Por que virar a ficha \"autorizada: sim\" não ajuda a checar a regra?"
