@@ -1,6 +1,17 @@
 import { isMobileFriendly, type Case, type PlacementItem, type Tipo } from '../content/schema';
 
-export interface CaseRecord { caseId: string; solved: boolean; hintsUsed: number; wrongAttempts: number; solvedAt?: string; updatedAt: string }
+/**
+ * Registro de um caso. Regra nova (24/12/2026): estrelas e domínio premiam lembrar, não tentativa e erro.
+ * - errosTolerados: quantas tentativas erradas ainda valem a estrela máxima e o domínio (0 nas escolhas e peças,
+ *   ENTREGAS_ERRADAS_TOLERADAS na investigação com SQL). Ausente = registro resolvido antes da regra nova:
+ *   fica congelado com a regra antiga (estrelas e domínio só pelas dicas), para ninguém perder o que já conquistou.
+ * - revelado: a resposta foi mostrada depois de errar o limite de tentativas (conta como erro; 1 estrela).
+ * - chute: acertou dizendo "Chute" (não conta para o domínio).
+ */
+export interface CaseRecord {
+  caseId: string; solved: boolean; hintsUsed: number; wrongAttempts: number; solvedAt?: string; updatedAt: string;
+  errosTolerados?: number; revelado?: boolean; chute?: boolean;
+}
 /**
  * done=true é uma "lápide": a revisão acabou, mas fica registrada para a sincronização não ressuscitá-la.
  * ultimaVariante: qual versão do item foi usada na última revisão (0 = original), para não repetir.
@@ -9,6 +20,8 @@ export interface CaseRecord { caseId: string; solved: boolean; hintsUsed: number
  */
 export interface ReviewItem {
   caseId: string; step: number; due: string; done?: boolean; ultimaVariante?: number; revisadoEm?: string; updatedAt: string;
+  /** Armadilha pessoal: errou dizendo "Tenho certeza". Volta em 1 e em 3 dias; a marca sai depois disso. */
+  armadilha?: boolean;
 }
 
 /** Instante da última revisão feita do item; itens antigos (sem revisadoEm) usam updatedAt se já foram revisados. */
@@ -48,6 +61,10 @@ export type HistoriaNova = Omit<Historia, 'updatedAt' | 'apagada'>;
 
 export const INTERVALOS = [1, 3, 7, 14, 30];
 export const ACERTOS_PARA_DOMINAR = 3;
+/** Investigação com SQL: entregas erradas que ainda valem a estrela máxima e o domínio (errar faz parte do SQL). */
+export const ENTREGAS_ERRADAS_TOLERADAS = 2;
+/** Dias entre o primeiro domínio de um conceito e a revisão certa que o consolida. */
+export const DIAS_PARA_CONSOLIDAR = 3;
 
 /**
  * Teto de eventos guardados, por grupo: os eventos dos casos (caso, revisão, nivelamento, reflexão), que alimentam
@@ -68,38 +85,85 @@ export function addDays(day: string, n: number): string {
   return localDay(new Date(y, m - 1, dd + n, 12));
 }
 
-export function recordResult(p: Progress, caseId: string, r: { correct: boolean; hintsUsed: number }, now: Date): Progress {
+/** Resultado de uma tentativa num caso novo. */
+export interface CaseAttempt {
+  correct: boolean; hintsUsed: number;
+  /** Confiança declarada (escolhas). Erro com 2 vira armadilha; acerto com 0 é chute. */
+  confianca?: Confianca;
+  /** A resposta foi mostrada depois do limite de tentativas: conta como erro e encerra o caso. */
+  revelado?: boolean;
+  /** Tentativas erradas que ainda valem a estrela máxima (padrão 0). */
+  errosTolerados?: number;
+}
+
+const itemNovo = (caseId: string, step: number, now: Date, armadilha?: boolean): ReviewItem => ({
+  caseId, step, due: addDays(localDay(now), INTERVALOS[step]), updatedAt: now.toISOString(), ...(armadilha ? { armadilha: true } : {}),
+});
+
+/** Registro resolvido de forma "limpa": sem dica, sem passar dos erros tolerados, sem resposta revelada e sem chute. */
+export function resolvidoLimpo(r: CaseRecord | undefined): boolean {
+  if (!r?.solved || r.hintsUsed > 0) return false;
+  if (r.errosTolerados === undefined) return true; // registro antigo: regra antiga congelada
+  return !r.revelado && !r.chute && r.wrongAttempts <= r.errosTolerados;
+}
+
+/**
+ * Grava uma tentativa num caso novo. Todo caso resolvido entra na revisão espaçada: limpo (resolvidoLimpo) começa no
+ * passo 1 (3 dias); com erro, dica, chute ou resposta revelada, no passo 0 (amanhã). Erro com "Tenho certeza" cria
+ * logo a revisão de amanhã marcada como armadilha, e a marca continua quando o caso for resolvido.
+ */
+export function recordResult(p: Progress, caseId: string, r: CaseAttempt, now: Date): Progress {
   const old = p.records[caseId];
   if (old?.solved) return p;
   const ts = now.toISOString();
+  const resolvido = r.correct || !!r.revelado;
   const rec: CaseRecord = {
-    caseId, solved: r.correct, hintsUsed: Math.max(old?.hintsUsed ?? 0, r.hintsUsed),
+    caseId, solved: resolvido, hintsUsed: Math.max(old?.hintsUsed ?? 0, r.hintsUsed),
     wrongAttempts: (old?.wrongAttempts ?? 0) + (r.correct ? 0 : 1), updatedAt: ts,
+    errosTolerados: r.errosTolerados ?? 0,
   };
-  if (r.correct) rec.solvedAt = ts;
+  if (resolvido) rec.solvedAt = ts;
+  if (r.revelado && !r.correct) rec.revelado = true;
+  if (r.correct && r.confianca === 0) rec.chute = true;
   const next: Progress = { ...p, records: { ...p.records, [caseId]: rec } };
-  if (r.correct && (rec.wrongAttempts > 0 || rec.hintsUsed > 0)) {
-    next.reviews = { ...p.reviews, [caseId]: { caseId, step: 0, due: addDays(localDay(now), INTERVALOS[0]), updatedAt: ts } };
+  const armadilha = !!p.reviews[caseId]?.armadilha || (!r.correct && r.confianca === 2);
+  if (resolvido) {
+    const step = resolvidoLimpo(rec) && !armadilha ? 1 : 0;
+    next.reviews = { ...p.reviews, [caseId]: itemNovo(caseId, step, now, armadilha) };
+  } else if (armadilha && !p.reviews[caseId]?.armadilha) {
+    next.reviews = { ...p.reviews, [caseId]: itemNovo(caseId, 0, now, true) };
   }
   return next;
 }
 
-/** `variante`: qual versão do item foi usada nesta revisão (de pickReviewVariant); 0 = original. */
-export function recordReview(p: Progress, caseId: string, correct: boolean, now: Date, variante = 0): Progress {
+/**
+ * `variante`: qual versão do item foi usada nesta revisão (de pickReviewVariant); 0 = original.
+ * `confianca`: erro com "Tenho certeza" (2) marca armadilha; acerto com "Chute" (0) não avança e volta amanhã.
+ * A marca de armadilha sai quando o item passa do passo 1 (já voltou em 1 e em 3 dias).
+ */
+export function recordReview(p: Progress, caseId: string, correct: boolean, now: Date, variante = 0, confianca?: Confianca): Progress {
   const item = p.reviews[caseId];
   if (!item || item.done) return p;
   const today = localDay(now), ts = now.toISOString();
   const base = { caseId, ultimaVariante: variante, revisadoEm: ts, updatedAt: ts };
+  const armadilha = (!correct && confianca === 2) || !!item.armadilha;
   let next: ReviewItem;
   if (!correct) next = { ...base, step: 0, due: addDays(today, INTERVALOS[0]) };
+  else if (confianca === 0) next = { ...base, step: item.step, due: addDays(today, 1) };
   else if (item.step + 1 >= INTERVALOS.length) next = { ...item, ...base, step: item.step + 1, done: true };
   else next = { ...base, step: item.step + 1, due: addDays(today, INTERVALOS[item.step + 1]) };
+  if (armadilha && next.step <= 1 && !next.done) next.armadilha = true;
+  else delete next.armadilha;
   return { ...p, reviews: { ...p.reviews, [caseId]: next } };
 }
 
 /** Uma resposta dada na tela de caso. */
 export interface Answer {
   caseId: string; correct: boolean; hintsUsed: number;
+  /** A resposta foi mostrada depois do limite de tentativas (múltipla escolha). */
+  revelado?: boolean;
+  /** Tentativas erradas que ainda valem a estrela máxima (ENTREGAS_ERRADAS_TOLERADAS na investigação). */
+  errosTolerados?: number;
   /** Só na revisão: a variante usada e se já houve resposta nesta tela. */
   review?: { variante: number; jaRespondeu: boolean };
   /** Evento desta resposta (null: sem evento). */
@@ -113,9 +177,10 @@ export interface Answer {
  */
 export function recordAnswer(p: Progress, a: Answer, now: Date): Progress {
   if (a.review?.jaRespondeu) return p;
+  const confianca = a.evento?.confianca;
   let n = a.review
-    ? recordReview(p, a.caseId, a.correct, now, a.review.variante)
-    : recordResult(p, a.caseId, { correct: a.correct, hintsUsed: a.hintsUsed }, now);
+    ? recordReview(p, a.caseId, a.correct, now, a.review.variante, confianca)
+    : recordResult(p, a.caseId, { correct: a.correct, hintsUsed: a.hintsUsed, confianca, revelado: a.revelado, errosTolerados: a.errosTolerados }, now);
   if (a.evento) n = recordEvent(n, a.evento);
   return n;
 }
@@ -200,9 +265,18 @@ export function reviewQueue(
   return { fila: ordenada, paraComputador: due.length - fila.length };
 }
 
+/**
+ * Estrelas. Regra nova: 3 − dicas (até 2) − erros além dos tolerados (1 até 2 a mais, 2 depois disso), no mínimo 1;
+ * resposta revelada vale 1. Registro antigo (sem errosTolerados): só as dicas contam, como antes.
+ */
 export function stars(r?: CaseRecord): 0 | 1 | 2 | 3 {
   if (!r?.solved) return 0;
-  return (3 - Math.min(r.hintsUsed, 2)) as 1 | 2 | 3;
+  const dicas = Math.min(r.hintsUsed, 2);
+  if (r.errosTolerados === undefined) return (3 - dicas) as 1 | 2 | 3;
+  if (r.revelado) return 1;
+  const alem = r.wrongAttempts - r.errosTolerados;
+  const erros = alem <= 0 ? 0 : alem <= 2 ? 1 : 2;
+  return Math.max(1, 3 - dicas - erros) as 1 | 2 | 3;
 }
 
 export interface PlacementAnswer { correto: boolean; confianca: Confianca }
@@ -236,14 +310,47 @@ export function withPlacement(p: Progress, concepts: string[], now: Date): Progr
   return { ...p, placement: { concepts: [...concepts], updatedAt: now.toISOString() } };
 }
 
-export function masteredConcepts(p: Progress, cases: Case[]): Set<string> {
-  const count = new Map<string, number>();
+/** Dia em que cada conceito ficou dominado pela primeira vez (o ACERTOS_PARA_DOMINAR-ésimo caso limpo, ou o nivelamento). */
+function diaDoDominio(p: Progress, cases: Case[]): Map<string, string> {
+  const dias = new Map<string, string[]>();
   for (const c of cases) {
     const r = p.records[c.id];
-    if (r?.solved && r.hintsUsed === 0) for (const k of c.conceitos) count.set(k, (count.get(k) ?? 0) + 1);
+    if (!resolvidoLimpo(r)) continue;
+    const dia = localDay(new Date(r!.solvedAt ?? r!.updatedAt));
+    for (const k of c.conceitos) dias.set(k, [...(dias.get(k) ?? []), dia]);
   }
-  const out = new Set([...count].filter(([, n]) => n >= ACERTOS_PARA_DOMINAR).map(([k]) => k));
-  for (const k of p.placement?.concepts ?? []) out.add(k);
+  const out = new Map<string, string>();
+  for (const [k, ds] of dias) if (ds.length >= ACERTOS_PARA_DOMINAR) out.set(k, ds.sort()[ACERTOS_PARA_DOMINAR - 1]);
+  if (p.placement) {
+    const dia = localDay(new Date(p.placement.updatedAt));
+    for (const k of p.placement.concepts) if (!out.has(k) || dia < out.get(k)!) out.set(k, dia);
+  }
+  return out;
+}
+
+/**
+ * Conceitos dominados: ACERTOS_PARA_DOMINAR casos resolvidos de forma limpa (resolvidoLimpo), ou o nivelamento.
+ * É o que abre o distrito seguinte (isDistrictUnlocked), para o jogo não travar esperando o tempo passar.
+ */
+export function masteredConcepts(p: Progress, cases: Case[]): Set<string> {
+  return new Set(diaDoDominio(p, cases).keys());
+}
+
+/**
+ * Conceitos consolidados: dominados e com pelo menos uma revisão certa (sem "Chute") de um caso do conceito feita
+ * DIAS_PARA_CONSOLIDAR ou mais dias depois do primeiro domínio. Mostra que o aprendizado ficou, não só que aconteceu.
+ */
+export function consolidatedConcepts(p: Progress, cases: Case[]): Set<string> {
+  const dominio = diaDoDominio(p, cases);
+  const out = new Set<string>();
+  for (const e of p.events) {
+    if (e.modo !== 'revisao' || !e.correto || e.confianca === 0) continue;
+    const dia = localDay(new Date(e.at));
+    for (const k of e.conceitos) {
+      const desde = dominio.get(k);
+      if (desde && dia >= addDays(desde, DIAS_PARA_CONSOLIDAR)) out.add(k);
+    }
+  }
   return out;
 }
 
@@ -361,6 +468,5 @@ export const tecId = (cartaoId: string): string => `tec:${cartaoId}`;
 export function registrarCartaoTecnico(p: Progress, cartaoId: string, sabia: boolean, now: Date): Progress {
   const id = tecId(cartaoId);
   if (p.reviews[id]) return recordReview(p, id, sabia, now);
-  const item: ReviewItem = { caseId: id, step: 0, due: addDays(localDay(now), INTERVALOS[0]), updatedAt: now.toISOString() };
-  return { ...p, reviews: { ...p.reviews, [id]: item } };
+  return { ...p, reviews: { ...p.reviews, [id]: itemNovo(id, 0, now) } };
 }

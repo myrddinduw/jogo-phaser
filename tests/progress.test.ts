@@ -18,11 +18,11 @@ describe('datas', () => {
 });
 
 describe('recordResult', () => {
-  it('acerto de primeira, sem dica: 3 estrelas e sem revisão', () => {
+  it('acerto de primeira, sem dica: 3 estrelas e revisão com intervalo maior (passo 1, em 3 dias)', () => {
     const p = recordResult(emptyProgress(), 'c1', { correct: true, hintsUsed: 0 }, d('2026-12-20'));
     expect(p.records.c1.solved).toBe(true);
     expect(stars(p.records.c1)).toBe(3);
-    expect(p.reviews.c1).toBeUndefined();
+    expect(p.reviews.c1).toMatchObject({ step: 1, due: '2026-12-23' });
   });
   it('erro antes de acertar cria revisão para amanhã', () => {
     let p = recordResult(emptyProgress(), 'c1', { correct: false, hintsUsed: 0 }, d('2026-12-20'));
@@ -305,5 +305,182 @@ describe('cartões técnicos na revisão espaçada', () => {
     p = registrarCartaoTecnico(p, 'sql-x', false, d('2026-12-24'));
     expect(p.reviews['tec:sql-x']).toMatchObject({ step: 0, due: '2026-12-25' });
     expect(dueReviews(p, '2026-12-25')).toEqual(['tec:sql-x']);
+  });
+});
+
+import { consolidatedConcepts, ENTREGAS_ERRADAS_TOLERADAS, recordAnswer, type CaseRecord } from '../src/progress/model';
+
+describe('regra nova: lembrar de verdade, não tentativa e erro', () => {
+  const casos = [mk('a', 1, ['x']), mk('b', 1, ['x']), mk('c', 1, ['x'])];
+  it('erro antes de acertar: no máximo 2 estrelas e não conta para domínio', () => {
+    let p = recordResult(emptyProgress(), 'a', { correct: false, hintsUsed: 0 }, d('2026-12-20'));
+    p = recordResult(p, 'a', { correct: true, hintsUsed: 0 }, d('2026-12-20'));
+    expect(stars(p.records.a)).toBe(2);
+    p = recordResult(p, 'b', { correct: true, hintsUsed: 0 }, d('2026-12-20'));
+    p = recordResult(p, 'c', { correct: true, hintsUsed: 0 }, d('2026-12-20'));
+    expect(masteredConcepts(p, casos).has('x')).toBe(false);
+  });
+  it('resolvido com 2 tentativas erradas: menos de 3 estrelas e fora do domínio', () => {
+    let p = emptyProgress();
+    for (let i = 0; i < 2; i++) p = recordResult(p, 'a', { correct: false, hintsUsed: 0 }, d('2026-12-20'));
+    p = recordResult(p, 'a', { correct: true, hintsUsed: 0 }, d('2026-12-20'));
+    expect(p.records.a.wrongAttempts).toBe(2);
+    expect(stars(p.records.a)).toBeLessThan(3);
+  });
+  it('erros e dicas somam: 1 dica e 1 erro dão 1 estrela; muitos erros sem dica dão 1 estrela', () => {
+    let p = recordResult(emptyProgress(), 'a', { correct: false, hintsUsed: 1 }, d('2026-12-20'));
+    p = recordResult(p, 'a', { correct: true, hintsUsed: 1 }, d('2026-12-20'));
+    expect(stars(p.records.a)).toBe(1);
+    let q = emptyProgress();
+    for (let i = 0; i < 5; i++) q = recordResult(q, 'b', { correct: false, hintsUsed: 0 }, d('2026-12-20'));
+    q = recordResult(q, 'b', { correct: true, hintsUsed: 0 }, d('2026-12-20'));
+    expect(stars(q.records.b)).toBe(1);
+  });
+  it(`investigação: até ${2} entregas erradas ainda valem 3 estrelas e domínio; a terceira tira uma estrela`, () => {
+    expect(ENTREGAS_ERRADAS_TOLERADAS).toBe(2);
+    const resolve = (id: string, erros: number) => {
+      let p = emptyProgress();
+      for (let i = 0; i < erros; i++) p = recordResult(p, id, { correct: false, hintsUsed: 0, errosTolerados: 2 }, d('2026-12-20'));
+      return recordResult(p, id, { correct: true, hintsUsed: 0, errosTolerados: 2 }, d('2026-12-20'));
+    };
+    expect(stars(resolve('a', 2).records.a)).toBe(3);
+    expect(resolve('a', 2).reviews.a).toMatchObject({ step: 1, due: '2026-12-23' });
+    expect(stars(resolve('a', 3).records.a)).toBe(2);
+    expect(resolve('a', 3).reviews.a).toMatchObject({ step: 0, due: '2026-12-21' });
+    let p = resolve('a', 2);
+    for (const id of ['b', 'c']) p = { ...p, records: { ...p.records, ...resolve(id, 1).records } };
+    expect(masteredConcepts(p, casos).has('x')).toBe(true);
+    p = { ...p, records: { ...p.records, ...resolve('c', 3).records } };
+    expect(masteredConcepts(p, casos).has('x')).toBe(false);
+  });
+  it('dica continua tirando a estrela máxima mesmo na investigação', () => {
+    const p = recordResult(emptyProgress(), 'a', { correct: true, hintsUsed: 1, errosTolerados: 2 }, d('2026-12-20'));
+    expect(stars(p.records.a)).toBe(2);
+  });
+  it('resposta revelada (2 erros na múltipla escolha): conta como erro, 1 estrela, fora do domínio e revisão amanhã', () => {
+    let p = recordResult(emptyProgress(), 'a', { correct: false, hintsUsed: 0 }, d('2026-12-20'));
+    p = recordResult(p, 'a', { correct: false, hintsUsed: 0, revelado: true }, d('2026-12-20'));
+    expect(p.records.a).toMatchObject({ solved: true, revelado: true, wrongAttempts: 2 });
+    expect(stars(p.records.a)).toBe(1);
+    expect(p.reviews.a).toMatchObject({ step: 0, due: '2026-12-21' });
+    p = recordResult(p, 'b', { correct: true, hintsUsed: 0 }, d('2026-12-20'));
+    p = recordResult(p, 'c', { correct: true, hintsUsed: 0 }, d('2026-12-20'));
+    expect(masteredConcepts(p, casos).has('x')).toBe(false);
+  });
+  it('acerto com "Chute" não conta para domínio e volta na revisão amanhã', () => {
+    let p = recordResult(emptyProgress(), 'a', { correct: true, hintsUsed: 0, confianca: 0 }, d('2026-12-20'));
+    expect(p.records.a.chute).toBe(true);
+    expect(p.reviews.a).toMatchObject({ step: 0, due: '2026-12-21' });
+    p = recordResult(p, 'b', { correct: true, hintsUsed: 0, confianca: 1 }, d('2026-12-20'));
+    p = recordResult(p, 'c', { correct: true, hintsUsed: 0, confianca: 2 }, d('2026-12-20'));
+    expect(masteredConcepts(p, casos).has('x')).toBe(false);
+    expect(p.reviews.b).toMatchObject({ step: 1 });
+  });
+  it('erro com "Tenho certeza": marca armadilha e volta em 1 e depois em 3 dias, mesmo resolvendo depois', () => {
+    let p = recordResult(emptyProgress(), 'a', { correct: false, hintsUsed: 0, confianca: 2 }, d('2026-12-20'));
+    expect(p.reviews.a).toMatchObject({ step: 0, due: '2026-12-21', armadilha: true });
+    p = recordResult(p, 'a', { correct: true, hintsUsed: 0, confianca: 2, errosTolerados: 2 }, d('2026-12-20'));
+    expect(p.reviews.a).toMatchObject({ step: 0, due: '2026-12-21', armadilha: true });
+    p = recordReview(p, 'a', true, d('2026-12-21'));
+    expect(p.reviews.a).toMatchObject({ step: 1, due: '2026-12-24', armadilha: true });
+    p = recordReview(p, 'a', true, d('2026-12-24'));
+    expect(p.reviews.a.step).toBe(2);
+    expect(p.reviews.a.armadilha).toBeUndefined();
+  });
+  it('erro com "Chute" ou "Acho que sim" não marca armadilha', () => {
+    for (const confianca of [0, 1] as const) {
+      const p = recordResult(emptyProgress(), 'a', { correct: false, hintsUsed: 0, confianca }, d('2026-12-20'));
+      expect(p.reviews.a).toBeUndefined();
+    }
+  });
+  it('na revisão: erro com "Tenho certeza" marca armadilha; acerto com "Chute" não avança e volta amanhã', () => {
+    let p = recordResult(emptyProgress(), 'a', { correct: true, hintsUsed: 0 }, d('2026-12-20'));
+    p = recordReview(p, 'a', true, d('2026-12-23'), 0, 0);
+    expect(p.reviews.a).toMatchObject({ step: 1, due: '2026-12-24' });
+    p = recordReview(p, 'a', false, d('2026-12-24'), 0, 2);
+    expect(p.reviews.a).toMatchObject({ step: 0, due: '2026-12-25', armadilha: true });
+  });
+  it('recordAnswer passa a confiança do evento, o revelado e a tolerância', () => {
+    const evento = { at: '2026-12-20T10:00:00.000Z', caseId: 'a', tipo: 'logica', conceitos: ['x'], modo: 'caso' as const, correto: true, dicas: 0, segundos: 5, confianca: 0 as const };
+    const p = recordAnswer(emptyProgress(), { caseId: 'a', correct: true, hintsUsed: 0, evento }, d('2026-12-20'));
+    expect(p.records.a.chute).toBe(true);
+    const q = recordAnswer(emptyProgress(), { caseId: 'a', correct: false, hintsUsed: 0, revelado: true, evento: null }, d('2026-12-20'));
+    expect(q.records.a.revelado).toBe(true);
+    const r = recordAnswer(emptyProgress(), { caseId: 'a', correct: false, hintsUsed: 0, errosTolerados: 2, evento: null }, d('2026-12-20'));
+    expect(r.records.a.errosTolerados).toBe(2);
+  });
+});
+
+describe('migração: progresso antigo não perde domínio nem estrelas', () => {
+  // Registros gravados antes da regra nova: sem errosTolerados (e sem revelado/chute).
+  const antigo = (caseId: string, over: Partial<CaseRecord> = {}): CaseRecord => ({
+    caseId, solved: true, hintsUsed: 0, wrongAttempts: 3, solvedAt: '2026-12-10T10:00:00.000Z', updatedAt: '2026-12-10T10:00:00.000Z', ...over,
+  });
+  const casos = [mk('a', 1, ['x']), mk('b', 1, ['x']), mk('c', 1, ['x']), mk('boss', 1, ['x'], true), mk('z', 2, ['w'])];
+  const json = JSON.stringify({
+    records: { a: antigo('a'), b: antigo('b', { wrongAttempts: 7 }), c: antigo('c'), boss: antigo('boss', { hintsUsed: 1, wrongAttempts: 4 }) },
+    reviews: {}, placement: null, events: [], historias: {},
+  });
+  it('estrelas de registros antigos seguem a regra antiga (só dicas)', () => {
+    const p = JSON.parse(json);
+    expect(stars(p.records.a)).toBe(3);
+    expect(stars(p.records.b)).toBe(3);
+    expect(stars(p.records.boss)).toBe(2);
+  });
+  it('domínio e desbloqueio de distrito conquistados antes continuam', () => {
+    const p = JSON.parse(json);
+    expect(masteredConcepts(p, casos).has('x')).toBe(true);
+    expect(isDistrictUnlocked(2, p, casos)).toBe(true);
+  });
+  it('rejogar um caso antigo já resolvido não muda o registro congelado', () => {
+    const p = JSON.parse(json);
+    expect(recordResult(p, 'a', { correct: false, hintsUsed: 3 }, d('2026-12-21'))).toBe(p);
+  });
+  it('registro antigo ainda não resolvido passa para a regra nova quando é resolvido agora', () => {
+    const p0 = JSON.parse(json);
+    p0.records.n = { caseId: 'n', solved: false, hintsUsed: 0, wrongAttempts: 2, updatedAt: '2026-12-10T10:00:00.000Z' };
+    const p = recordResult(p0, 'n', { correct: true, hintsUsed: 0 }, d('2026-12-21'));
+    expect(p.records.n.errosTolerados).toBe(0);
+    expect(stars(p.records.n)).toBe(2);
+  });
+});
+
+describe('consolidado: domínio que resistiu ao tempo', () => {
+  const casos = [mk('a', 1, ['x']), mk('b', 1, ['x']), mk('c', 1, ['x', 'y'])];
+  const ev = (caseId: string, dia: string, correto: boolean, over: Record<string, unknown> = {}) => ({
+    at: new Date(`${dia}T15:00:00`).toISOString(), caseId, tipo: 'investigacao', conceitos: casos.find((c) => c.id === caseId)!.conceitos,
+    modo: 'revisao' as const, correto, dicas: 0, segundos: 30, ...over,
+  });
+  const dominado = () => ['a', 'b', 'c'].reduce((p, id, i) => recordResult(p, id, { correct: true, hintsUsed: 0 }, d(`2026-12-1${i}`)), emptyProgress());
+  // domínio de x no dia 12 (terceiro acerto limpo)
+  it('sem revisão certa, o domínio ainda não está consolidado', () => {
+    expect(masteredConcepts(dominado(), casos).has('x')).toBe(true);
+    expect(consolidatedConcepts(dominado(), casos).size).toBe(0);
+  });
+  it('revisão certa feita menos de 3 dias depois do domínio não consolida', () => {
+    const p = recordEvent(dominado(), ev('a', '2026-12-14', true));
+    expect(consolidatedConcepts(p, casos).has('x')).toBe(false);
+  });
+  it('revisão certa feita 3 ou mais dias depois do primeiro domínio consolida', () => {
+    const p = recordEvent(dominado(), ev('a', '2026-12-15', true));
+    expect([...consolidatedConcepts(p, casos)]).toEqual(['x']);
+  });
+  it('revisão errada, com "Chute", ou de conceito ainda não dominado não consolida', () => {
+    let p = recordEvent(dominado(), ev('a', '2026-12-20', false));
+    p = recordEvent(p, ev('b', '2026-12-20', true, { confianca: 0 }));
+    expect(consolidatedConcepts(p, casos).has('x')).toBe(false);
+    p = recordEvent(p, ev('c', '2026-12-21', true));
+    expect([...consolidatedConcepts(p, casos)]).toEqual(['x']); // y só tem 1 caso: não está dominado
+  });
+  it('conceito do nivelamento consolida com revisão certa 3 dias depois do nivelamento', () => {
+    let p = withPlacement(emptyProgress(), ['y'], d('2026-12-10'));
+    p = recordEvent(p, ev('c', '2026-12-13', true));
+    expect(consolidatedConcepts(p, casos).has('y')).toBe(true);
+  });
+  it('o desbloqueio de distrito continua pelo domínio simples', () => {
+    const cs = [mk('a', 1, ['x']), mk('b', 1, ['x']), mk('boss', 1, ['x'], true), mk('z', 2, ['w'])];
+    const p = ['a', 'b', 'boss'].reduce((q, id) => recordResult(q, id, { correct: true, hintsUsed: 0 }, d('2026-12-20')), emptyProgress());
+    expect(consolidatedConcepts(p, cs).size).toBe(0);
+    expect(isDistrictUnlocked(2, p, cs)).toBe(true);
   });
 });
