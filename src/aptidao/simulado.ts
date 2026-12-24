@@ -29,7 +29,7 @@ const assinatura = (q: Questao) => [q.enunciado, q.opcoes.join('|'), q.figuraSvg
 export const questaoDoItem = (it: ItemSimulado): Questao => gerarQuestao(it.categoria, it.seed, it.dificuldade);
 
 /**
- * Ordem das categorias: todas as 7 uma vez e o resto sorteado sem repetir além do necessário; depois arrumadas
+ * Ordem das categorias: todas (8) uma vez e o resto sorteado sem repetir além do necessário; depois arrumadas
  * para não haver duas iguais seguidas (escolha aleatória entre as que ainda deixam o resto arrumável).
  */
 function ordemCategorias(n: number, r: () => number): CategoriaAptidao[] {

@@ -34,7 +34,8 @@ function Sala() {
     <section className="apt-sala">
       <h2>Sala de Testes</h2>
       <p className="muted">Raciocínio cronometrado, como nos testes das seleções de estágio: sequências, matrizes,
-        porcentagem, tabelas e gráficos, lógica, dedução e velocidade.</p>
+        porcentagem, tabelas e gráficos, lógica, dedução, velocidade e métricas de modelo
+        (matriz de confusão, precisão, recall).</p>
 
       {andamento && (
         <p className="apt-andamento">
