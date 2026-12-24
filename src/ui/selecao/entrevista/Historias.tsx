@@ -3,7 +3,7 @@ import { apagarHistoria, historiasAtivas, type Historia } from '../../../progres
 import { useProgress } from '../../../progress/useProgress';
 import { LETRAS, modeloStar, modelosStar, type Letra } from '../../../selecao/entrevista';
 import {
-  guardarRascunho, lerRascunho, limparRascunho, rascunhoDeHistoria,
+  guardarRascunho, lerRascunho, limparRascunho, partesFaltando, rascunhoDeHistoria,
   rascunhoPronto, rascunhoVazio, salvarRascunho, temNumero, type Rascunho,
 } from '../../../selecao/entrevistaUi';
 
@@ -102,7 +102,8 @@ function ItemHistoria({ h }: { h: Historia }) {
     <details>
       <summary>
         <strong>{h.titulo}</strong> <span className="tag">{nomeTema(h.tema)}</span>
-        {!temNumero(h.resultado) && <span className="tag ent-falta">resultado sem número</span>}
+        {partesFaltando(h).length > 0 && <span className="tag ent-falta">faltam: {partesFaltando(h).join(', ')}</span>}
+        {h.resultado.trim() && !temNumero(h.resultado) && <span className="tag ent-falta">resultado sem número</span>}
       </summary>
       <ResumoHistoria h={h} />
     </details>
@@ -130,7 +131,7 @@ function Editor({ rascunho: r, onChange, onSalvar, onCancelar }: EditorProps) {
   return (
     <form className="ent-editor" onSubmit={(e) => { e.preventDefault(); if (pronto) onSalvar(); }}>
       <h3>{r.id ? 'Editar história' : 'Nova história'}</h3>
-      <p className="muted">Modelo: {modelo?.tema ?? r.tema}. O rascunho fica guardado nesta aba enquanto você escreve.</p>
+      <p className="muted">Modelo: {modelo?.tema ?? r.tema}. O rascunho fica guardado enquanto esta página estiver aberta.</p>
       <label className="ent-campo">
         <span>Título (para você reconhecer a história)</span>
         <input type="text" value={r.titulo} onChange={(e) => set('titulo', e.target.value)} maxLength={120}

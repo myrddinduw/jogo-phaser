@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { localDay, tecId } from '../../../progress/model';
 import { useProgress } from '../../../progress/useProgress';
 import { AREAS_TECNICAS, ROTULOS_AREA, cartoesTecnicos, type AreaTecnica, type CartaoTecnico } from '../../../selecao/entrevista';
-import { filaCartoes, marcarCartao, type Idioma } from '../../../selecao/entrevistaUi';
+import {
+  ROTULOS_CARTAO, armadilhaNoIdioma, avisoVolta, diasAteVoltar, filaCartoes, marcarCartao, type Idioma,
+} from '../../../selecao/entrevistaUi';
 
 type Area = AreaTecnica | 'todas';
 type Modo = 'estudo' | 'revisao';
@@ -17,11 +19,13 @@ export function Cartoes({ idioma }: { idioma: Idioma }) {
   // A fila da revisão é fixada ao começar: marcar um cartão não reordena os seguintes.
   const [fila, setFila] = useState<CartaoTecnico[]>(() => filaCartoes(cartoesTecnicos(), progress.reviews, localDay(new Date())));
   const [i, setI] = useState(0);
+  // Depois de "Eu sabia"/"Não sabia": quando o cartão marcado volta na revisão.
+  const [volta, setVolta] = useState<string | null>(null);
 
   const hoje = localDay(new Date());
   const lista = modo === 'revisao' ? fila : daArea(area);
   const reiniciar = (m: Modo, a: Area) => {
-    setModo(m); setArea(a); setI(0);
+    setModo(m); setArea(a); setI(0); setVolta(null);
     if (m === 'revisao') setFila(filaCartoes(cartoesTecnicos(), progress.reviews, hoje, a === 'todas' ? undefined : a));
   };
   const vencidos = filaCartoes(cartoesTecnicos(), progress.reviews, hoje, area === 'todas' ? undefined : area)
@@ -44,6 +48,7 @@ export function Cartoes({ idioma }: { idioma: Idioma }) {
           onClick={() => reiniciar('estudo', area)}>Estudo</button>
       </div>
 
+      {volta && <p className="ok ent-volta" role="status">✓ {volta}</p>}
       {lista.length === 0 ? (
         <p className="muted">{modo === 'revisao' ? 'Nenhum cartão para revisar nesta área hoje. 🎉 Use o modo Estudo para folhear.' : 'Nenhum cartão nesta área.'}</p>
       ) : i >= lista.length ? (
@@ -55,9 +60,16 @@ export function Cartoes({ idioma }: { idioma: Idioma }) {
       ) : (
         <Cartao key={`${modo}-${area}-${lista[i].id}-${i}`} c={lista[i]} idioma={idioma} n={i + 1} total={lista.length}
           novo={!progress.reviews[tecId(lista[i].id)]}
-          onMarcar={(sabia, segundos) => { update((p) => marcarCartao(p, lista[i].id, sabia, segundos, new Date())); setI(i + 1); }}
-          onAnterior={modo === 'estudo' && i > 0 ? () => setI(i - 1) : undefined}
-          onProximo={modo === 'estudo' ? () => setI(i + 1) : undefined} />
+          onMarcar={(sabia, segundos) => {
+            const id = lista[i].id;
+            const agora = new Date();
+            const depois = marcarCartao(progress, id, sabia, segundos, agora);
+            update((p) => marcarCartao(p, id, sabia, segundos, agora));
+            setVolta(avisoVolta(diasAteVoltar(depois.reviews, id, localDay(agora)), idioma));
+            setI(i + 1);
+          }}
+          onAnterior={modo === 'estudo' && i > 0 ? () => { setVolta(null); setI(i - 1); } : undefined}
+          onProximo={modo === 'estudo' ? () => { setVolta(null); setI(i + 1); } : undefined} />
       )}
     </div>
   );
@@ -72,30 +84,33 @@ export function Cartao({ c, idioma, n, total, novo, onMarcar, onAnterior, onProx
   const [mostrar, setMostrar] = useState(false);
   const [inicio] = useState(() => Date.now());
   const lang = idioma === 'en' ? 'en' : 'pt-BR';
+  const t = ROTULOS_CARTAO[idioma];
+  const arm = armadilhaNoIdioma(c.armadilha, idioma);
   return (
     <article className="ent-cartao">
       <p className="muted">
-        Cartão {n} de {total} · <span className="tag">{ROTULOS_AREA[c.area]}</span>{novo && <span className="tag">novo</span>}
+        {t.cartao} {n} {t.de} {total} · <span className="tag">{ROTULOS_AREA[c.area]}</span>{novo && <span className="tag">{t.novo}</span>}
       </p>
       <p className="question" lang={lang}>{c.pergunta[idioma]}</p>
       {!mostrar ? (
         <div className="actions">
-          <button type="button" className="primary" onClick={() => setMostrar(true)}>Mostrar resposta</button>
-          {onAnterior && <button type="button" className="ghost" onClick={onAnterior}>← Anterior</button>}
-          {onProximo && <button type="button" className="ghost" onClick={onProximo}>Pular →</button>}
+          <button type="button" className="primary" onClick={() => setMostrar(true)}>{t.mostrar}</button>
+          {onAnterior && <button type="button" className="ghost" onClick={onAnterior}>{t.anterior}</button>}
+          {onProximo && <button type="button" className="ghost" onClick={onProximo}>{t.pular}</button>}
         </div>
       ) : (
         <>
           <div className="ent-resposta" lang={lang}><p>{c.resposta[idioma]}</p></div>
-          {!c.conferido && <p className="hint" role="note">⚠️ Resposta ainda não conferida na documentação oficial. Confira pelo link da fonte.</p>}
-          <h3>Exemplo</h3>
+          {!c.conferido && <p className="hint" role="note" lang={lang}>{t.naoConferido}</p>}
+          <h3 lang={lang}>{t.exemplo}</h3>
           <pre className="code">{c.exemplo}</pre>
-          {c.resultado && <p className="muted">Resultado: <code>{c.resultado}</code></p>}
-          <p className="ent-armadilha"><strong>Armadilha:</strong> {c.armadilha}</p>
-          <p className="muted">Fonte: <a href={c.fonte.url} target="_blank" rel="noopener noreferrer">{c.fonte.nome}</a></p>
+          {c.resultado && <p className="muted">{t.resultado}: <code>{c.resultado}</code></p>}
+          <p className="ent-armadilha"><strong lang={lang}>{t.armadilha}:</strong> <span lang={arm.soEmPt ? 'pt-BR' : lang}>{arm.texto}</span>
+            {arm.soEmPt && <span className="muted ent-so-pt" lang="en"> {t.soEmPt}</span>}</p>
+          <p className="muted" lang={lang}>{t.fonte}: <a href={c.fonte.url} target="_blank" rel="noopener noreferrer">{c.fonte.nome}</a></p>
           <div className="actions">
-            <button type="button" className="primary" onClick={() => onMarcar(true, Math.round((Date.now() - inicio) / 1000))}>Eu sabia</button>
-            <button type="button" onClick={() => onMarcar(false, Math.round((Date.now() - inicio) / 1000))}>Não sabia</button>
+            <button type="button" className="primary" onClick={() => onMarcar(true, Math.round((Date.now() - inicio) / 1000))}>{t.sabia}</button>
+            <button type="button" onClick={() => onMarcar(false, Math.round((Date.now() - inicio) / 1000))}>{t.naoSabia}</button>
           </div>
         </>
       )}
