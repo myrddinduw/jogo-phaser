@@ -49,7 +49,15 @@ export type HistoriaNova = Omit<Historia, 'updatedAt' | 'apagada'>;
 export const INTERVALOS = [1, 3, 7, 14, 30];
 export const ACERTOS_PARA_DOMINAR = 3;
 
+/**
+ * Teto de eventos guardados, por grupo: os eventos dos casos (caso, revisão, nivelamento, reflexão), que alimentam
+ * calibração e acerto por conceito, e os da Trilha de Seleção (aptidao, case, entrevista). Cada simulado grava até
+ * 25 eventos; com um teto só, eles empurrariam para fora os eventos de caso. 2000 eventos da Trilha = 80 simulados.
+ */
 export const MAX_EVENTS = 5000;
+export const MAX_EVENTS_TRILHA = 2000;
+export const MODOS_TRILHA = ['aptidao', 'case', 'entrevista'] as const satisfies readonly ModoEvento[];
+export const ehEventoTrilha = (e: Pick<ProgressEvent, 'modo'>): boolean => (MODOS_TRILHA as readonly string[]).includes(e.modo);
 
 export const emptyProgress = (): Progress => ({ records: {}, reviews: {}, placement: null, events: [], historias: {} });
 
@@ -248,12 +256,19 @@ export function isDistrictUnlocked(n: number, p: Progress, cases: Case[]): boole
 
 export const eventId = (e: Pick<ProgressEvent, 'at' | 'caseId'>): string => `${e.at}|${e.caseId}`;
 
-/** União de listas de eventos: sem duplicar (id = instante + caso), em ordem de data, só os MAX_EVENTS mais recentes. */
+/**
+ * União de listas de eventos: sem duplicar (id = instante + caso), em ordem de data, só os mais recentes de cada
+ * grupo (MAX_EVENTS dos casos e MAX_EVENTS_TRILHA da Trilha). O corte depende só do conjunto, então a mescla
+ * continua comutativa.
+ */
 export function mergeEvents(...listas: ProgressEvent[][]): ProgressEvent[] {
   const porId = new Map<string, ProgressEvent>();
   for (const lista of listas) for (const e of lista) if (!porId.has(eventId(e))) porId.set(eventId(e), e);
   const todos = [...porId.values()].sort((a, b) => a.at.localeCompare(b.at) || a.caseId.localeCompare(b.caseId));
-  return todos.length > MAX_EVENTS ? todos.slice(todos.length - MAX_EVENTS) : todos;
+  let sobraTrilha = todos.filter(ehEventoTrilha).length - MAX_EVENTS_TRILHA;
+  let sobraCasos = todos.length - (sobraTrilha + MAX_EVENTS_TRILHA) - MAX_EVENTS;
+  if (sobraTrilha <= 0 && sobraCasos <= 0) return todos;
+  return todos.filter((e) => (ehEventoTrilha(e) ? sobraTrilha-- <= 0 : sobraCasos-- <= 0));
 }
 
 export function recordEvent(p: Progress, e: ProgressEvent): Progress {

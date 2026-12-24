@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { emptyProgress, eventId, mergeEvents, type CaseRecord, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
+import { emptyProgress, eventId, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, type CaseRecord, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
 
 export { eventId };
@@ -141,14 +141,23 @@ export async function currentUserId(): Promise<string | null> {
 
 const PAGINA = 1000; // limite padrão de linhas por resposta da API do Supabase
 
-/** Os MAX_EVENTS eventos mais recentes da nuvem (em páginas). */
-async function pullEvents(sb: SupabaseClient): Promise<ProgressEvent[]> {
+/**
+ * Os eventos mais recentes da nuvem, por grupo (em páginas): MAX_EVENTS dos casos e MAX_EVENTS_TRILHA da Trilha,
+ * em consultas separadas, para os simulados não ocuparem as páginas dos eventos de caso.
+ */
+export async function pullEvents(sb: SupabaseClient): Promise<ProgressEvent[]> {
   const out: ProgressEvent[] = [];
-  for (let de = 0; de < 5000; de += PAGINA) {
-    const { data, error } = await sb.from('eventos').select('data').order('at', { ascending: false }).range(de, de + PAGINA - 1);
-    if (error) throw error;
-    out.push(...(data ?? []).map((r) => r.data as ProgressEvent));
-    if ((data ?? []).length < PAGINA) break;
+  const trilha = `(${MODOS_TRILHA.join(',')})`;
+  for (const [ehTrilha, teto] of [[false, MAX_EVENTS], [true, MAX_EVENTS_TRILHA]] as const) {
+    for (let de = 0; de < teto; de += PAGINA) {
+      const ate = Math.min(de + PAGINA, teto) - 1;
+      const q = sb.from('eventos').select('data');
+      const filtrada = ehTrilha ? q.in('data->>modo', [...MODOS_TRILHA]) : q.not('data->>modo', 'in', trilha);
+      const { data, error } = await filtrada.order('at', { ascending: false }).range(de, ate);
+      if (error) throw error;
+      out.push(...(data ?? []).map((r) => r.data as ProgressEvent));
+      if ((data ?? []).length < ate - de + 1) break;
+    }
   }
   return out;
 }
