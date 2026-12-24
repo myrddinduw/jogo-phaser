@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Case } from '../src/content/schema';
 import {
-  applyVariant, calibrationMessage, conceptToShow, correctedLines, formatClock, piecesFeedback, piecesInPlace,
+  applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, deferredConcepts, correctedLines, formatClock, piecesFeedback, piecesInPlace,
   remainingSeconds, resultSummary, reviewPlan, shuffleOrder,
 } from '../src/ui/logic';
 
@@ -100,6 +100,35 @@ describe('conceptToShow (PRIMM: cartão antes do primeiro caso do conceito)', ()
   });
   it('ignora conceitos sem cartão', () => {
     expect(conceptToShow(base({ conceitos: ['outro'] }), cards, new Set(), cases, {})).toBeNull();
+  });
+});
+
+describe('tentar primeiro (cartão opcional para quem já sabe)', () => {
+  const c1 = base({ id: 'c1', conceitos: ['select-colunas'] });
+  const c2 = base({ id: 'c2', conceitos: ['select-colunas', 'where-filtros'] });
+  const cases = [c1, c2];
+  const cards = ['select-colunas', 'where-filtros'];
+  it('conceito dominado no nivelamento (ou escolhido "tentar sem o cartão") não abre antes do caso', () => {
+    expect(conceptToShow(c1, cards, new Set(), cases, {}, new Set(['select-colunas']))).toBeNull();
+    expect(conceptToShow(c2, cards, new Set(), cases, {}, new Set(['select-colunas']))).toBe('where-filtros');
+  });
+  it('os adiados são os conceitos novos do caso que ficaram para depois, na ordem do caso', () => {
+    expect(deferredConcepts(c2, cards, new Set(), cases, {}, new Set(['where-filtros', 'select-colunas'])))
+      .toEqual(['select-colunas', 'where-filtros']);
+    expect(deferredConcepts(c2, cards, new Set(), cases, {}, new Set(['where-filtros']))).toEqual(['where-filtros']);
+  });
+  it('conceito já visto, já jogado ou sem cartão não fica adiado', () => {
+    const adiar = new Set(['select-colunas', 'where-filtros', 'outro']);
+    expect(deferredConcepts(c2, cards, new Set(['select-colunas']), cases, {}, adiar)).toEqual(['where-filtros']);
+    expect(deferredConcepts(c2, cards, new Set(), cases, { c2: {} }, adiar)).toEqual([]);
+    expect(deferredConcepts(base({ conceitos: ['outro'] }), cards, new Set(), cases, {}, adiar)).toEqual([]);
+  });
+  it('o cartão adiado abre sozinho no primeiro erro ou na dica 2', () => {
+    expect(cardOnStruggle(['where-filtros'], { erros: 0, dicas: 0 })).toBeNull();
+    expect(cardOnStruggle(['where-filtros'], { erros: 0, dicas: 1 })).toBeNull();
+    expect(cardOnStruggle(['where-filtros'], { erros: 1, dicas: 0 })).toBe('where-filtros');
+    expect(cardOnStruggle(['where-filtros', 'x'], { erros: 0, dicas: 2 })).toBe('where-filtros');
+    expect(cardOnStruggle([], { erros: 3, dicas: 3 })).toBeNull();
   });
 });
 

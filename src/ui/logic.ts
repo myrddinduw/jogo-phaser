@@ -64,19 +64,39 @@ export function reviewPlan(c: Case, item: Pick<ReviewItem, 'step' | 'ultimaVaria
 }
 
 /**
- * Qual cartão de conceito abrir antes do caso (PRIMM): o primeiro conceito do caso que tem cartão, que você
- * ainda não viu e de que você não jogou nenhum caso (o registro pode ter vindo de outro aparelho).
+ * Conceitos novos do caso: os que têm cartão, que você ainda não viu e de que você não jogou nenhum caso (o registro
+ * pode ter vindo de outro aparelho). Na ordem do caso.
+ */
+function newConcepts(
+  c: Pick<Case, 'conceitos'>, cardIds: string[], vistos: Set<string>,
+  cases: Pick<Case, 'id' | 'conceitos'>[], records: Record<string, unknown>,
+): string[] {
+  return c.conceitos.filter((k) => cardIds.includes(k) && !vistos.has(k)
+    && !cases.some((x) => x.conceitos.includes(k) && records[x.id]));
+}
+
+/**
+ * Qual cartão de conceito abrir antes do caso (PRIMM): o primeiro conceito novo do caso. Os de `adiar` (dominados no
+ * nivelamento ou em que você escolheu "Tentar sem o cartão") não abrem antes: ficam para cardOnStruggle.
  */
 export function conceptToShow(
   c: Pick<Case, 'conceitos'>, cardIds: string[], vistos: Set<string>,
-  cases: Pick<Case, 'id' | 'conceitos'>[], records: Record<string, unknown>,
+  cases: Pick<Case, 'id' | 'conceitos'>[], records: Record<string, unknown>, adiar: Set<string> = new Set(),
 ): string | null {
-  for (const k of c.conceitos) {
-    if (!cardIds.includes(k) || vistos.has(k)) continue;
-    if (cases.some((x) => x.conceitos.includes(k) && records[x.id])) continue;
-    return k;
-  }
-  return null;
+  return newConcepts(c, cardIds, vistos, cases, records).find((k) => !adiar.has(k)) ?? null;
+}
+
+/** Conceitos novos do caso que ficaram para depois (tentar primeiro). */
+export function deferredConcepts(
+  c: Pick<Case, 'conceitos'>, cardIds: string[], vistos: Set<string>,
+  cases: Pick<Case, 'id' | 'conceitos'>[], records: Record<string, unknown>, adiar: Set<string>,
+): string[] {
+  return newConcepts(c, cardIds, vistos, cases, records).filter((k) => adiar.has(k));
+}
+
+/** O cartão adiado que abre sozinho quando você tropeça: no primeiro erro ou ao pedir a dica 2. */
+export function cardOnStruggle(adiados: string[], s: { erros: number; dicas: number }): string | null {
+  return adiados.length > 0 && (s.erros >= 1 || s.dicas >= 2) ? adiados[0] : null;
 }
 
 /** Retorno de calibração depois de responder com confiança declarada. */

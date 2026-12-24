@@ -141,6 +141,31 @@ async function openCase(page, id) {
   await desk.waitForSelector('.case-head h2');
   check((await desk.locator('.case-head h2').innerText()).includes('O telefone que não existe'), "rota '?code=abc#/caso/d1-03' abre o caso d1-03");
 
+  // Tentar primeiro: "Tentar sem o cartão" pula os cartões; no primeiro erro o cartão abre sozinho.
+  await desk.goto(BASE + '#/caso/d1-07');
+  await desk.waitForSelector('.concept');
+  while (await desk.locator('text=Tentar sem o cartão').count()) { await desk.click('text=Tentar sem o cartão'); await desk.waitForTimeout(50); }
+  await desk.waitForSelector('.tentar-aviso');
+  check(await desk.locator('.concept').count() === 0, '"Tentar sem o cartão" vai direto ao caso');
+  await typeSql(desk, 'SELECT 1 AS x');
+  await desk.click('text=Entregar resposta');
+  await desk.waitForSelector('.verdict.wrong', { timeout: 60000 });
+  await desk.waitForSelector('.concept');
+  check(await desk.locator('text=O cartão abriu para ajudar').count() === 1, 'no primeiro erro, o cartão adiado abre sozinho');
+
+  // Com o conceito dominado no nivelamento, o caso abre direto no editor.
+  const nivCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await nivCtx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, JSON.stringify({
+    records: {}, reviews: {}, events: [], historias: {},
+    placement: { concepts: ['select-colunas', 'where-filtros'], updatedAt: '2026-12-24T10:00:00.000Z' },
+  })]);
+  const niv = await nivCtx.newPage();
+  watch(niv);
+  await niv.goto(BASE + '#/caso/d1-01');
+  await niv.waitForSelector('.tentar-aviso');
+  check(await niv.locator('.concept').count() === 0, 'conceito dominado no nivelamento: o caso abre sem o cartão');
+  await nivCtx.close();
+
   // ---------- Celular (modo leve) ----------
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const phone = await ctx.newPage();

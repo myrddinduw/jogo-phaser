@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { allCases, caseById, conceptCard } from '../content/index';
 import { isMobileFriendly, type Case } from '../content/schema';
 import { recordAnswer, recordReflection, recordReview, stars, type Confianca, type ProgressEvent } from '../progress/model';
@@ -11,7 +11,7 @@ import { BugLineChallenge } from './BugLineChallenge';
 import { ConceptCard } from './ConceptCard';
 import { Reflection } from './Reflection';
 import { Stars } from './Stars';
-import { applyVariant, calibrationMessage, conceptToShow, correctedLines, reviewPlan } from './logic';
+import { applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, correctedLines, deferredConcepts, reviewPlan } from './logic';
 import { loadSeenConcepts, markConceptSeen } from './seenConcepts';
 import { comparacaoPrevisao } from './previsao';
 
@@ -39,9 +39,30 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const c = useMemo(() => (plano ? applyVariant(original, plano.variante) : original), [original, plano]);
   const cartoes = useMemo(() => c.conceitos.map((k) => conceptCard(k)).filter((x) => !!x), [c.conceitos]);
   // PRIMM: na primeira vez que um conceito aparece, o cartão abre antes do caso (fora da revisão).
+  // Tentar primeiro: conceito dominado no nivelamento, ou em que você tocou "Tentar sem o cartão", não abre antes; fica
+  // adiado e abre sozinho no primeiro erro ou na dica 2 (cardOnStruggle).
+  const cardIds = cartoes.map((k) => k.id);
+  const dominados = progress.placement?.concepts ?? [];
+  const [tentar, setTentar] = useState<string[]>([]);
   const [primm, setPrimm] = useState<string | null>(() => review ? null
-    : conceptToShow(c, cartoes.map((k) => k.id), loadSeenConcepts(), allCases(), progress.records));
+    : conceptToShow(c, cardIds, loadSeenConcepts(), allCases(), progress.records, new Set(dominados)));
+  const [adiados, setAdiados] = useState<string[]>(() => review ? []
+    : deferredConcepts(c, cardIds, loadSeenConcepts(), allCases(), progress.records, new Set(dominados)));
   const [conceitoAberto, setConceitoAberto] = useState<string | null>(null);
+  const [abertoSozinho, setAbertoSozinho] = useState(false);
+  const erros = useRef(0);
+  const cartaoRef = useRef<HTMLDivElement>(null);
+  const abrirSeTropecar = (dicas: number) => {
+    const k = cardOnStruggle(adiados, { erros: erros.current, dicas });
+    if (!k) return;
+    markConceptSeen(k);
+    setAdiados((a) => a.filter((x) => x !== k));
+    setConceitoAberto(k);
+    setAbertoSozinho(true);
+  };
+  useEffect(() => {
+    if (abertoSozinho) cartaoRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [abertoSozinho, conceitoAberto]);
   const [hints, setHints] = useState(0);
   const [solvedNow, setSolvedNow] = useState(false);
   const [tempoEsgotado, setTempoEsgotado] = useState(false);
@@ -80,6 +101,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     // Na revisão, só a primeira resposta conta.
     if (review) reviewRecorded.current = true;
     if (comReflexao) { acerto.current = evento; setPedeReflexao(true); }
+    if (!correct && !review) { erros.current += 1; abrirSeTropecar(hints); }
     if (extra.tempoEsgotado) { setTempoEsgotado(true); return; }
     if (correct) {
       setCalib(calibrationMessage(extra.confianca, true));
@@ -92,9 +114,20 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const needsDesktop = light && !isMobileFriendly(c);
   const next = nextCase(c);
   // Fecha o cartão; se o caso traz outro conceito novo, abre o dele em seguida.
+  const proximoPrimm = (adiar: string[]) =>
+    setPrimm(conceptToShow(c, cardIds, loadSeenConcepts(), allCases(), progress.records, new Set([...dominados, ...adiar])));
   const fecharPrimm = () => {
     if (primm) markConceptSeen(primm);
-    setPrimm(conceptToShow(c, cartoes.map((k) => k.id), loadSeenConcepts(), allCases(), progress.records));
+    proximoPrimm(tentar);
+    inicio.current = Date.now();
+  };
+  // "Tentar sem o cartão": o cartão fica adiado (não conta como visto: se você sair sem jogar, ele volta).
+  const tentarPrimeiro = () => {
+    if (!primm) return;
+    const t = [...tentar, primm];
+    setTentar(t);
+    setAdiados((a) => (a.includes(primm) ? a : [...a, primm]));
+    proximoPrimm(t);
     inicio.current = Date.now();
   };
   const primmCard = primm ? conceptCard(primm) : undefined;
@@ -111,7 +144,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     return (
       <article className="case">
         {head}
-        <ConceptCard card={primmCard} fechar="Entendi, ir para o caso →" onClose={fecharPrimm} />
+        <ConceptCard card={primmCard} fechar="Entendi, ir para o caso →" onClose={fecharPrimm} onTentar={tentarPrimeiro} />
       </article>
     );
   }
@@ -135,12 +168,24 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
             <p className="concept-buttons">
               {cartoes.map((k) => (
                 <button key={k.id} className="ghost" aria-expanded={conceitoAberto === k.id}
-                  onClick={() => setConceitoAberto((x) => (x === k.id ? null : k.id))}>📘 Conceito{cartoes.length > 1 ? `: ${k.titulo}` : ''}</button>
+                  onClick={() => { setAbertoSozinho(false); setConceitoAberto((x) => (x === k.id ? null : k.id)); }}>📘 Conceito{cartoes.length > 1 ? `: ${k.titulo}` : ''}</button>
               ))}
             </p>
           )}
-          {aberto && <ConceptCard key={aberto.id} card={aberto} fechar="Fechar conceito" onClose={() => setConceitoAberto(null)} />}
-          {!fim && <HintPanel dicas={c.dicas} shown={hints} onShow={() => setHints((h) => Math.min(3, h + 1))} />}
+          {adiados.length > 0 && !fim && (
+            <p className="muted tentar-aviso">🧗 Tentando sem o cartão de conceito: ele abre sozinho se você errar ou pedir a dica 2.</p>
+          )}
+          {aberto && (
+            <div ref={cartaoRef}>
+              {abertoSozinho && <p className="muted tentar-aviso">📘 O cartão abriu para ajudar. Ele continua no botão Conceito.</p>}
+              <ConceptCard key={aberto.id} card={aberto} fechar="Fechar conceito" onClose={() => { setConceitoAberto(null); setAbertoSozinho(false); }} />
+            </div>
+          )}
+          {!fim && <HintPanel dicas={c.dicas} shown={hints} onShow={() => {
+            const h = Math.min(3, hints + 1);
+            setHints(h);
+            if (!review) abrirSeTropecar(h);
+          }} />}
         </section>
         <section className="play">
           {solvedNow ? (
