@@ -1,0 +1,321 @@
+{
+ "telecom-churn": {
+  "columns": [
+   "plano",
+   "clientes",
+   "cancelados"
+  ],
+  "types": [
+   "VARCHAR",
+   "BIGINT",
+   "HUGEINT"
+  ],
+  "rows": [
+   [
+    "Controle 15GB",
+    "302",
+    "101"
+   ],
+   [
+    "Controle 8GB",
+    "299",
+    "12"
+   ],
+   [
+    "Família 100GB",
+    "154",
+    "5"
+   ],
+   [
+    "Pré Turbo",
+    "308",
+    "31"
+   ],
+   [
+    "Pós 30GB",
+    "285",
+    "14"
+   ],
+   [
+    "Pós 60GB",
+    "152",
+    "6"
+   ]
+  ]
+ },
+ "banco-inadimplencia": {
+  "columns": [
+   "canal",
+   "contratos",
+   "inadimplentes"
+  ],
+  "types": [
+   "VARCHAR",
+   "BIGINT",
+   "HUGEINT"
+  ],
+  "rows": [
+   [
+    "agencia",
+    "230",
+    "15"
+   ],
+   [
+    "app",
+    "333",
+    "8"
+   ],
+   [
+    "correspondente",
+    "225",
+    "53"
+   ],
+   [
+    "internet",
+    "112",
+    "2"
+   ]
+  ]
+ },
+ "seguros-sinistros": {
+  "columns": [
+   "id",
+   "tipo",
+   "sinistros",
+   "total_pago"
+  ],
+  "types": [
+   "INTEGER",
+   "VARCHAR",
+   "BIGINT",
+   "DECIMAL(38,2)"
+  ],
+  "rows": [
+   [
+    "32",
+    "auto",
+    "3",
+    "31457.48"
+   ],
+   [
+    "225",
+    "auto",
+    "5",
+    "74156.45"
+   ],
+   [
+    "382",
+    "auto",
+    "5",
+    "32678.82"
+   ],
+   [
+    "485",
+    "auto",
+    "4",
+    "86429.15"
+   ],
+   [
+    "537",
+    "auto",
+    "5",
+    "56424.54"
+   ],
+   [
+    "623",
+    "auto",
+    "5",
+    "44742.58"
+   ],
+   [
+    "772",
+    "auto",
+    "5",
+    "45623.20"
+   ]
+  ]
+ },
+ "locacao-ocupacao": {
+  "columns": [
+   "categoria",
+   "locacoes",
+   "diarias"
+  ],
+  "types": [
+   "VARCHAR",
+   "BIGINT",
+   "HUGEINT"
+  ],
+  "rows": [
+   [
+    "economico",
+    "411",
+    "1595"
+   ],
+   [
+    "executivo",
+    "82",
+    "332"
+   ],
+   [
+    "intermediario",
+    "287",
+    "1099"
+   ],
+   [
+    "suv",
+    "75",
+    "291"
+   ]
+  ]
+ },
+ "varejo-queda-loja": {
+  "columns": [
+   "mes",
+   "categoria",
+   "vendas",
+   "faturamento"
+  ],
+  "types": [
+   "VARCHAR",
+   "VARCHAR",
+   "BIGINT",
+   "DECIMAL(38,2)"
+  ],
+  "rows": [
+   [
+    "2024-07",
+    "cabelo",
+    "8",
+    "486.69"
+   ],
+   [
+    "2024-07",
+    "maquiagem",
+    "11",
+    "837.31"
+   ],
+   [
+    "2024-07",
+    "perfumaria",
+    "8",
+    "1770.95"
+   ],
+   [
+    "2024-07",
+    "skincare",
+    "12",
+    "1232.49"
+   ],
+   [
+    "2024-08",
+    "cabelo",
+    "8",
+    "466.02"
+   ],
+   [
+    "2024-08",
+    "maquiagem",
+    "10",
+    "629.63"
+   ],
+   [
+    "2024-08",
+    "perfumaria",
+    "2",
+    "400.28"
+   ],
+   [
+    "2024-08",
+    "skincare",
+    "11",
+    "1121.04"
+   ],
+   [
+    "2024-09",
+    "cabelo",
+    "11",
+    "644.30"
+   ],
+   [
+    "2024-09",
+    "maquiagem",
+    "8",
+    "599.95"
+   ],
+   [
+    "2024-09",
+    "perfumaria",
+    "2",
+    "425.40"
+   ],
+   [
+    "2024-09",
+    "skincare",
+    "11",
+    "882.36"
+   ]
+  ]
+ },
+ "cimento-participacao": {
+  "columns": [
+   "regiao",
+   "mercado",
+   "pedraluz"
+  ],
+  "types": [
+   "VARCHAR",
+   "HUGEINT",
+   "HUGEINT"
+  ],
+  "rows": [
+   [
+    "Centro-Oeste",
+    "1391400",
+    "411920"
+   ],
+   [
+    "Nordeste",
+    "1734240",
+    "218540"
+   ],
+   [
+    "Norte",
+    "1204970",
+    "373530"
+   ],
+   [
+    "Sudeste",
+    "1495880",
+    "431500"
+   ],
+   [
+    "Sul",
+    "1326210",
+    "387260"
+   ]
+  ]
+ },
+ "energia-inadimplencia": {
+  "columns": [
+   "cidade",
+   "faturas",
+   "consumo_kwh",
+   "em_atraso"
+  ],
+  "types": [
+   "VARCHAR",
+   "BIGINT",
+   "HUGEINT",
+   "HUGEINT"
+  ],
+  "rows": [
+   [
+    "Vale do Sino",
+    "120",
+    "60092",
+    "46"
+   ]
+  ]
+ }
+}

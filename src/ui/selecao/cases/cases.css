@@ -41,13 +41,19 @@
 .criterios { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; padding: 6px 12px; }
 .criterios legend { color: var(--muted); padding: 0 4px; }
 .criterio { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
-.criterio input { width: 20px; height: 20px; accent-color: var(--accent); }
+.criterio input { width: 20px; height: 20px; flex: 0 0 20px; accent-color: var(--accent); }
+.criterio.auto { cursor: default; }
+.criterio .auto-nota { font-size: 0.88em; }
 .exemplo { margin: 6px 0; padding: 8px 12px; border-left: 3px solid var(--ok); background: var(--panel); white-space: pre-line; }
 .raciocinio p { margin: 6px 0; }
 .verdict.computador { border: 1px dashed var(--accent); }
 .verdict h4 { margin: 10px 0 4px; }
 .proxima { margin-top: 12px; }
 .dados-painel { margin: 8px 0 12px; }
+.dados-achados { margin: 4px 0 14px; padding: 8px 12px 10px; background: var(--panel2); border-radius: 8px; border-left: 3px solid var(--ok); }
+.dados-achados h4 { margin: 0 0 6px; font-size: 0.95rem; }
+.dados-achados .table-wrap { max-height: 240px; background: var(--bg); }
+.verdict + .dados-achados { margin-top: 12px; }
 
 @media (max-width: 700px) {
   .cases-lista a { grid-template-columns: 1fr; gap: 4px; }
@@ -55,6 +61,8 @@
   .passos li { flex: 0 0 auto; }
   .passos .passo { width: auto; padding: 4px 8px; font-size: 0.88em; }
   .passos button.passo { min-height: 32px; }
+  .dados-achados { padding: 6px 8px 8px; }
+  .dados-achados th, .dados-achados td { padding: 5px 6px; font-size: 0.85em; }
 }
 .selecao-case .verdict > :first-child, .selecao-case .verdict > :first-child > :first-child { margin-top: 0; }
 .selecao-case .verdict > :last-child, .selecao-case .verdict > :last-child > :last-child { margin-bottom: 0; }
