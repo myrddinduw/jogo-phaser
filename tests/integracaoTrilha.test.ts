@@ -39,6 +39,15 @@ describe('classificação dos itens da fila de revisão', () => {
     expect(leve.paraComputador).toBe(1);
     expect(reviewQueue(p, TODAY, false, cases).fila).toHaveLength(4);
   });
+  it('a fila pode abrir num item pedido (link da Sessão de hoje): ele vem primeiro, o resto na ordem de sempre', () => {
+    const cases = [mk('inv', 'investigacao', ['x']), mk('pv', 'prever-saida', ['y'])];
+    const p = comRevisoes(emptyProgress(), item('inv', TODAY), item('pv', TODAY), item('apt:logica', TODAY), item('tec:sql-x', TODAY));
+    const normal = reviewQueue(p, TODAY, false, cases).fila;
+    expect(normal.indexOf('tec:sql-x')).toBeGreaterThan(0);
+    const aberta = reviewQueue(p, TODAY, false, cases, 'tec:sql-x').fila;
+    expect(aberta).toEqual(['tec:sql-x', ...normal.filter((id) => id !== 'tec:sql-x')]);
+    expect(reviewQueue(p, TODAY, false, cases, 'tec:outro').fila).toEqual(normal);
+  });
 });
 
 describe('Sessão de hoje com a Trilha', () => {
@@ -67,10 +76,10 @@ describe('Sessão de hoje com a Trilha', () => {
   it('a revisão apt: ou tec: vencida mais antiga vem antes do treino', () => {
     const p = comRevisoes(base(), item('tec:sql-x', '2026-12-20'), item('apt:matrizes', TODAY));
     const t = todaySession(p, TODAY, true, cases, { trilha: true }).itens.at(-1)!;
-    expect(t).toMatchObject({ kind: 'trilha', caseId: 'tec:sql-x', done: false, trilha: { tipo: 'tec', href: '#/revisao' } });
+    expect(t).toMatchObject({ kind: 'trilha', caseId: 'tec:sql-x', done: false, trilha: { tipo: 'tec', href: '#/revisao/tec%3Asql-x' } });
     const p2 = comRevisoes(base(), item('apt:matrizes', TODAY));
     expect(todaySession(p2, TODAY, true, cases, { trilha: true }).itens.at(-1)).toMatchObject({
-      caseId: 'apt:matrizes', trilha: { tipo: 'apt', categoria: 'matrizes', href: '#/revisao' },
+      caseId: 'apt:matrizes', trilha: { tipo: 'apt', categoria: 'matrizes', href: '#/revisao/apt%3Amatrizes' },
     });
   });
 

@@ -184,17 +184,20 @@ export function tipoDoItemDeRevisao(id: string): TipoItemRevisao {
 
 /**
  * Revisões de hoje. No celular, casos que exigem o editor ficam esperando o computador (sem contar como erro);
- * as revisões `apt:` e `tec:` não usam editor e ficam na fila.
+ * as revisões `apt:` e `tec:` não usam editor e ficam na fila. `primeiro`: se estiver na fila, vem antes dos outros
+ * (o item da Trilha na Sessão de hoje abre a revisão nele).
  */
-export function reviewQueue(p: Progress, today: string, light: boolean, cases: Case[]): { fila: string[]; paraComputador: number } {
+export function reviewQueue(
+  p: Progress, today: string, light: boolean, cases: Case[], primeiro?: string,
+): { fila: string[]; paraComputador: number } {
   const due = dueReviews(p, today, cases);
-  if (!light) return { fila: due, paraComputador: 0 };
   const byId = new Map(cases.map((c) => [c.id, c]));
-  const fila = due.filter((id) => {
+  const fila = light ? due.filter((id) => {
     if (tipoDoItemDeRevisao(id) !== 'caso') return true;
     const c = byId.get(id); return !!c && isMobileFriendly(c);
-  });
-  return { fila, paraComputador: due.length - fila.length };
+  }) : due;
+  const ordenada = primeiro && fila.includes(primeiro) ? [primeiro, ...fila.filter((id) => id !== primeiro)] : fila;
+  return { fila: ordenada, paraComputador: due.length - fila.length };
 }
 
 export function stars(r?: CaseRecord): 0 | 1 | 2 | 3 {

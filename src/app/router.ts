@@ -3,7 +3,8 @@ import type { CategoriaAptidao } from '../aptidao/types';
 export type Route =
   | { name: 'inicio' }
   | { name: 'caso'; id: string }
-  | { name: 'revisao' }
+  /** `item`: abre a fila nesse item (link do item da Trilha na Sessão de hoje), em #/revisao/<item>. */
+  | { name: 'revisao'; item?: string }
   | { name: 'nivelamento' }
   | { name: 'perfil' }
   | { name: 'selecao' }
@@ -29,6 +30,7 @@ export function parseRoute(hash: string): Route {
   const h = i >= 0 ? hash.slice(i) : hash.startsWith('?') ? '' : hash;
   const parts = h.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   if (parts[0] === 'caso' && parts[1]) return { name: 'caso', id: decodeURIComponent(parts[1]) };
+  if (parts[0] === 'revisao' && parts.length === 2) return { name: 'revisao', item: decodeURIComponent(parts[1]) };
   if (parts[0] === 'selecao' && parts[1] === 'entrevista' && parts.length === 2) return { name: 'selecao-entrevista' };
   if (parts[0] === 'selecao' && parts[1] === 'cases' && parts.length === 2) return { name: 'selecao-cases' };
   if (parts[0] === 'selecao' && parts[1] === 'case' && parts[2]) return { name: 'selecao-case', id: decodeURIComponent(parts[2]) };
@@ -47,6 +49,7 @@ export function parseRoute(hash: string): Route {
 export function routeToHash(r: Route): string {
   if (r.name === 'caso') return `#/caso/${encodeURIComponent(r.id)}`;
   if (r.name === 'inicio') return '#/';
+  if (r.name === 'revisao' && r.item) return `#/revisao/${encodeURIComponent(r.item)}`;
   if (r.name === 'selecao') return '#/selecao';
   if (r.name === 'selecao-entrevista') return '#/selecao/entrevista';
   if (r.name === 'selecao-cases') return '#/selecao/cases';

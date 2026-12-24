@@ -45,7 +45,7 @@ function Shell() {
       <main>
         {route.name === 'inicio' && <Home light={light} />}
         {route.name === 'caso' && <CaseScreen key={route.id} id={route.id} light={light} />}
-        {route.name === 'revisao' && <ReviewScreen light={light} />}
+        {route.name === 'revisao' && <ReviewScreen key={route.item ?? ''} light={light} item={route.item} />}
         {route.name === 'nivelamento' && <PlacementScreen />}
         {route.name === 'perfil' && <ProfileScreen />}
         {route.name === 'selecao-entrevista' && (

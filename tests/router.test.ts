@@ -14,6 +14,13 @@ describe('router', () => {
       expect(routeToHash(parseRoute(h))).toBe(h);
     }
   });
+  it('revisão aberta num item: #/revisao/<item>', () => {
+    expect(parseRoute('#/revisao/tec%3Asql-where')).toEqual({ name: 'revisao', item: 'tec:sql-where' });
+    expect(routeToHash({ name: 'revisao', item: 'apt:matrizes' })).toBe('#/revisao/apt%3Amatrizes');
+    expect(routeToHash(parseRoute('#/revisao/apt%3Amatrizes'))).toBe('#/revisao/apt%3Amatrizes');
+    expect(parseRoute('#/revisao/a/b')).toEqual({ name: 'inicio' });
+    expect(parseRoute('#/revisao')).toEqual({ name: 'revisao' });
+  });
   it('rota da Sala de Entrevista', () => {
     expect(parseRoute('#/selecao/entrevista')).toEqual({ name: 'selecao-entrevista' });
     expect(routeToHash({ name: 'selecao-entrevista' })).toBe('#/selecao/entrevista');
@@ -60,6 +67,8 @@ describe('router e login por link (PKCE)', () => {
     const local = new Mem();
     rememberRoute('#/revisao', { session: new Mem(), local }, new Date('2026-12-20T10:00:00Z'));
     expect(takeRememberedRoute({ session: new Mem(), local }, new Date('2026-12-20T10:30:00Z'))).toBe('#/revisao');
+    rememberRoute('#/revisao/tec%3Asql-x', { session: new Mem(), local }, new Date('2026-12-20T10:00:00Z'));
+    expect(takeRememberedRoute({ session: new Mem(), local }, new Date('2026-12-20T10:30:00Z'))).toBe('#/revisao/tec%3Asql-x');
     rememberRoute('#/revisao', { session: new Mem(), local }, new Date('2026-12-20T10:00:00Z'));
     expect(takeRememberedRoute({ session: new Mem(), local }, new Date('2026-12-20T12:00:00Z'))).toBeNull();
   });
