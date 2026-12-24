@@ -11,7 +11,7 @@ import { BugLineChallenge } from './BugLineChallenge';
 import { ConceptCard } from './ConceptCard';
 import { Reflection } from './Reflection';
 import { Stars } from './Stars';
-import { applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, correctedLines, deferredConcepts, reviewPlan } from './logic';
+import { applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, correctedLines, deferredConcepts, nextPlayableCase, reviewPlan } from './logic';
 import { loadSeenConcepts, markConceptSeen } from './seenConcepts';
 import { comparacaoPrevisao } from './previsao';
 
@@ -20,11 +20,6 @@ const InvestigationChallenge = lazy(() => import('./InvestigationChallenge'));
 interface Props { id: string; light: boolean; review?: { onDone: (correct: boolean) => void } }
 
 interface Extra extends ChoiceExtra { notas?: string[]; previsao?: ProgressEvent['previsao'] }
-
-function nextCase(c: Case): Case | undefined {
-  const all = allCases();
-  return all[all.findIndex((x) => x.id === c.id) + 1];
-}
 
 export function CaseScreen(props: Props) {
   const c = caseById(props.id);
@@ -42,11 +37,13 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   // Tentar primeiro: conceito dominado no nivelamento, ou em que você tocou "Tentar sem o cartão", não abre antes; fica
   // adiado e abre sozinho no primeiro erro ou na dica 2 (cardOnStruggle).
   const cardIds = cartoes.map((k) => k.id);
+  // Caso só de computador no modo leve: nada de cartão antes nem dicas (cada dica tira uma estrela), só o aviso.
+  const needsDesktop = light && !isMobileFriendly(c);
   const dominados = progress.placement?.concepts ?? [];
   const [tentar, setTentar] = useState<string[]>([]);
-  const [primm, setPrimm] = useState<string | null>(() => review ? null
+  const [primm, setPrimm] = useState<string | null>(() => review || needsDesktop ? null
     : conceptToShow(c, cardIds, loadSeenConcepts(), allCases(), progress.records, new Set(dominados)));
-  const [adiados, setAdiados] = useState<string[]>(() => review ? []
+  const [adiados, setAdiados] = useState<string[]>(() => review || needsDesktop ? []
     : deferredConcepts(c, cardIds, loadSeenConcepts(), allCases(), progress.records, new Set(dominados)));
   const [conceitoAberto, setConceitoAberto] = useState<string | null>(null);
   const [abertoSozinho, setAbertoSozinho] = useState(false);
@@ -61,7 +58,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     setAbertoSozinho(true);
   };
   useEffect(() => {
-    if (abertoSozinho) cartaoRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    if (abertoSozinho) cartaoRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   }, [abertoSozinho, conceitoAberto]);
   const [hints, setHints] = useState(0);
   const [solvedNow, setSolvedNow] = useState(false);
@@ -111,14 +108,16 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     }
   };
 
-  const needsDesktop = light && !isMobileFriendly(c);
-  const next = nextCase(c);
+  const next = nextPlayableCase(c, allCases(), light);
   // Fecha o cartão; se o caso traz outro conceito novo, abre o dele em seguida.
+  // No celular a página fica rolada no meio do cartão: volta ao topo (próximo cartão ou título do caso).
+  const topo = () => { try { window.scrollTo({ top: 0 }); } catch { /* sem janela */ } };
   const proximoPrimm = (adiar: string[]) =>
     setPrimm(conceptToShow(c, cardIds, loadSeenConcepts(), allCases(), progress.records, new Set([...dominados, ...adiar])));
   const fecharPrimm = () => {
     if (primm) markConceptSeen(primm);
     proximoPrimm(tentar);
+    topo();
     inicio.current = Date.now();
   };
   // "Tentar sem o cartão": o cartão fica adiado (não conta como visto: se você sair sem jogar, ele volta).
@@ -128,6 +127,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     setTentar(t);
     setAdiados((a) => (a.includes(primm) ? a : [...a, primm]));
     proximoPrimm(t);
+    topo();
     inicio.current = Date.now();
   };
   const primmCard = primm ? conceptCard(primm) : undefined;
@@ -156,19 +156,24 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   return (
     <article className="case">
       {head}
+      {needsDesktop && (
+        <div className="verdict desktop-only" role="note">
+          <p>📌 Este caso é para o computador: ele pede para escrever uma consulta completa. Você pode ler a história aqui e
+            resolver depois no computador.</p>
+          {next && <a className="button primary" href={routeToHash({ name: 'caso', id: next.id })}>Próximo caso para o celular →</a>}
+          <a className="button" href="#/">Voltar</a>
+        </div>
+      )}
       <div className="case-grid">
         <section className="briefing">
           <p className="story">{c.historia}</p>
           <p className="question"><strong>Pergunta:</strong> {c.pergunta}</p>
           {c.pistas.length > 0 && (<><h3>Pistas</h3><ul>{c.pistas.map((p) => <li key={p}>{p}</li>)}</ul></>)}
-          <p className="tags">
-            {c.conceitos.map((k) => <span key={k} className="tag">{k}</span>)}
-          </p>
           {cartoes.length > 0 && (
             <p className="concept-buttons">
               {cartoes.map((k) => (
                 <button key={k.id} className="ghost" aria-expanded={conceitoAberto === k.id}
-                  onClick={() => { setAbertoSozinho(false); setConceitoAberto((x) => (x === k.id ? null : k.id)); }}>📘 Conceito{cartoes.length > 1 ? `: ${k.titulo}` : ''}</button>
+                  onClick={() => { setAbertoSozinho(false); setConceitoAberto((x) => (x === k.id ? null : k.id)); }}>📘 {k.titulo}</button>
               ))}
             </p>
           )}
@@ -176,18 +181,18 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
             <p className="muted tentar-aviso">🧗 Tentando sem o cartão de conceito: ele abre sozinho se você errar ou pedir a dica 2.</p>
           )}
           {aberto && (
-            <div ref={cartaoRef}>
+            <div ref={cartaoRef} className="cartao-aberto">
               {abertoSozinho && <p className="muted tentar-aviso">📘 O cartão abriu para ajudar. Ele continua no botão Conceito.</p>}
               <ConceptCard key={aberto.id} card={aberto} fechar="Fechar conceito" onClose={() => { setConceitoAberto(null); setAbertoSozinho(false); }} />
             </div>
           )}
-          {!fim && <HintPanel dicas={c.dicas} shown={hints} onShow={() => {
+          {!fim && !needsDesktop && <HintPanel dicas={c.dicas} shown={hints} onShow={() => {
             const h = Math.min(3, hints + 1);
             setHints(h);
             if (!review) abrirSeTropecar(h);
           }} />}
         </section>
-        <section className="play">
+        {(!needsDesktop || review) && <section className="play">
           {solvedNow ? (
             <div className="verdict right" role="status">
               <h3>Caso resolvido! {!review && <Stars n={stars({ ...(rec ?? { caseId: c.id, wrongAttempts: 0, updatedAt: '' }), solved: true, hintsUsed: Math.max(hints, rec?.hintsUsed ?? 0) })} />}</h3>
@@ -217,9 +222,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
               {review ? <button className="primary" onClick={() => review.onDone(false)}>Próxima revisão</button>
                 : <button className="primary" onClick={() => { setTempoEsgotado(false); setTentativa((t) => t + 1); inicio.current = Date.now(); }}>Tentar de novo</button>}
             </div>
-          ) : needsDesktop ? (
-            <div className="verdict"><p>📌 Este caso é para o computador: ele pede para escrever uma consulta completa.</p><a className="button" href="#/">Voltar</a></div>
-          ) : c.tipo === 'prever-saida' || c.tipo === 'logica' ? (
+          ) : needsDesktop ? null : c.tipo === 'prever-saida' || c.tipo === 'logica' ? (
             <ChoiceChallenge key={`${c.id}-${tentativa}`} c={c} onResult={onResult} />
           ) : c.tipo === 'montar-pecas' ? (
             <PiecesChallenge key={c.id} c={c} onResult={(ok) => onResult(ok)} />
@@ -231,7 +234,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
             </Suspense>
           )}
           {review && !fim && <button className="ghost" onClick={() => { if (!reviewRecorded.current) update((p) => recordReview(p, c.id, false, new Date(), plano?.variante ?? 0)); review.onDone(false); }}>Pular (conta como erro)</button>}
-        </section>
+        </section>}
       </div>
     </article>
   );

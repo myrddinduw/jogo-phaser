@@ -147,9 +147,11 @@ async function openCase(page, id) {
   while (await desk.locator('text=Tentar sem o cartão').count()) { await desk.click('text=Tentar sem o cartão'); await desk.waitForTimeout(50); }
   await desk.waitForSelector('.tentar-aviso');
   check(await desk.locator('.concept').count() === 0, '"Tentar sem o cartão" vai direto ao caso');
-  await typeSql(desk, 'SELECT 1 AS x');
+  await typeSql(desk, "SELECT * FROM clientes WHERE segmento = 'Private'");
   await desk.click('text=Entregar resposta');
   await desk.waitForSelector('.verdict.wrong', { timeout: 60000 });
+  check(await desk.locator('text=Resultado vazio: confira se o texto está escrito igual ao da base').count() === 1,
+    'resultado vazio com texto no WHERE sugere conferir maiúsculas e acentos');
   await desk.waitForSelector('.concept');
   check(await desk.locator('text=O cartão abriu para ajudar').count() === 1, 'no primeiro erro, o cartão adiado abre sozinho');
 
@@ -182,7 +184,13 @@ async function openCase(page, id) {
   console.log(`  tempo até a primeira tela interativa no modo leve: ${msLeve} ms`);
   check(msLeve <= LIMITE_LEVE_MS, `modo leve interativo em até ${LIMITE_LEVE_MS} ms (${msLeve} ms)`);
 
-  await openCase(phone, 'd1-05');
+  // Cada "Entendi" volta ao topo (no celular a página ficava rolada no meio do cartão seguinte).
+  await phone.goto(BASE + '#/caso/d1-05');
+  await phone.waitForSelector('.concept');
+  const entendi = phone.locator('text=Entendi, ir para o caso');
+  const rolagens = [];
+  while (await entendi.count()) { await entendi.click(); await phone.waitForTimeout(150); rolagens.push(await phone.evaluate(() => scrollY)); }
+  check(rolagens.length === 2 && rolagens.every((y) => y === 0), `celular: depois de cada "Entendi" a tela volta ao topo (${rolagens})`);
   await phone.waitForSelector('text=Cronometrado');
   await phone.click('.option:text-is("FALSE, TRUE, NULL")');
   await phone.click('text=Tenho certeza');
@@ -193,6 +201,12 @@ async function openCase(page, id) {
   await phone.click('.line >> nth=1');
   await phone.waitForSelector('text=Caso resolvido');
   check(true, 'achar o erro tocando na linha, no celular');
+  const prox = await phone.locator('a:has-text("Próximo caso")').getAttribute('href');
+  check(prox === '#/caso/d1-09', `celular: "Próximo caso" pula os casos só de computador (${prox})`);
+  await phone.goto(BASE + '#/caso/d1-04');
+  await phone.waitForSelector('.desktop-only');
+  check(await phone.locator('.concept').count() === 0 && await phone.locator('.hints').count() === 0,
+    'celular: caso só de computador mostra o aviso no topo, sem cartão antes e sem dicas');
   await phone.goto(BASE + '#/');
   await phone.waitForSelector('.case-list');
   check(heavy.length === 0, `modo leve não baixa .wasm, DuckDB, Phaser nem editor (${heavy.length} arquivos pesados: ${heavy.join(', ')})`);

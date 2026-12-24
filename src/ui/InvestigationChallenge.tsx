@@ -5,6 +5,7 @@ import { PORTABILITY_NOTES, portabilityNotes, type PortabilityId } from '../engi
 import { MSG_CANCELADA } from '../engine/serialRunner';
 import type { QueryResult, RunQuery, Verdict } from '../engine/types';
 import { ResultTable } from './ResultTable';
+import { emptyResultHint } from './logic';
 import { SchemaPanel } from './SchemaPanel';
 import { SqlEditor } from './SqlEditor';
 import { ROTULOS_CONFIANCA, type Confianca, type ProgressEvent } from '../progress/model';
@@ -44,6 +45,7 @@ export default function InvestigationChallenge({ c, onResult, semente = 1, previ
   const [pedindo, setPedindo] = useState<Acao | null>(null);
   const [escolha, setEscolha] = useState<{ faixa?: FaixaLinhas; confianca?: Confianca }>({});
   const [comparacao, setComparacao] = useState<string | null>(null);
+  const [avisoVazio, setAvisoVazio] = useState<string | null>(null);
   const jaRodou = useRef(false);
 
   /** true se ainda precisa da previsão antes de rodar (abre o passo e não roda). */
@@ -99,6 +101,7 @@ export default function InvestigationChallenge({ c, onResult, semente = 1, previ
       const run = await runner(semente);
       const r = await run(sql);
       setResult(r);
+      setAvisoVazio(emptyResultHint(sql, r.rows.length));
       resolverPrevisao(r.rows.length);
       avaliarPortabilidade(sql);
     } catch (e) {
@@ -117,6 +120,7 @@ export default function InvestigationChallenge({ c, onResult, semente = 1, previ
       const run = await runner(semente);
       const mine = await run(sql);
       setResult(mine);
+      setAvisoVazio(emptyResultHint(sql, mine.rows.length));
       resolverPrevisao(mine.rows.length);
       let v = compareResults(mine, await run(c.consultaOficial!), c.correcao);
       // Na base de treino, a conferência anti-decoreba roda também na base B. Na revisão já estamos nela.
@@ -210,6 +214,7 @@ export default function InvestigationChallenge({ c, onResult, semente = 1, previ
           )}
         </div>
       )}
+      {avisoVazio && result && <p className="hint" role="status">💡 {avisoVazio}</p>}
       {result && <ResultTable result={result} destaque={veredito && !veredito.ok ? veredito.colunaSuspeita : undefined} />}
       <SchemaPanel run={amostra} />
     </section>

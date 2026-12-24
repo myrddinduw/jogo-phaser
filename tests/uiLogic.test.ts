@@ -178,3 +178,47 @@ describe('cronômetro', () => {
     expect(formatClock(9)).toBe('0:09');
   });
 });
+
+import { emptyResultHint, nextPlayableCase } from '../src/ui/logic';
+
+describe('nextPlayableCase (próximo caso; no modo leve, só os que dão para jogar no celular)', () => {
+  const a = base({ id: 'a', tipo: 'prever-saida' });
+  const b = base({ id: 'b', tipo: 'investigacao' });
+  const d = base({ id: 'd', tipo: 'logica' });
+  const all = [a, b, d];
+  it('no computador, é o seguinte da lista', () => {
+    expect(nextPlayableCase(a, all, false)?.id).toBe('b');
+  });
+  it('no modo leve, pula os casos só de computador', () => {
+    expect(nextPlayableCase(a, all, true)?.id).toBe('d');
+  });
+  it('sem próximo possível, undefined', () => {
+    expect(nextPlayableCase(d, all, true)).toBeUndefined();
+    expect(nextPlayableCase(b, [a, b, base({ id: 'e', tipo: 'investigacao' })], true)).toBeUndefined();
+  });
+});
+
+describe('emptyResultHint (resultado vazio com texto entre aspas no WHERE)', () => {
+  const MSG = 'Resultado vazio: confira se o texto está escrito igual ao da base (maiúsculas, acentos).';
+  it('resultado vazio com texto no WHERE sugere conferir a grafia', () => {
+    expect(emptyResultHint("SELECT * FROM clientes WHERE segmento = 'Private'", 0)).toBe(MSG);
+    expect(emptyResultHint("select nome from clientes\nwhere cidade = 'Sao Paulo' and ativo", 0)).toBe(MSG);
+  });
+  it('com linhas, nada', () => {
+    expect(emptyResultHint("SELECT * FROM clientes WHERE segmento = 'Private'", 3)).toBeNull();
+  });
+  it('sem texto entre aspas no WHERE, nada', () => {
+    expect(emptyResultHint('SELECT * FROM clientes WHERE renda_mensal > 1000000', 0)).toBeNull();
+    expect(emptyResultHint("SELECT 'a' AS x FROM clientes WHERE id < 0", 0)).toBeNull();
+  });
+  it('ignora WHERE e aspas dentro de comentários e de strings', () => {
+    expect(emptyResultHint("SELECT * FROM t -- WHERE x = 'a'\nWHERE id < 0", 0)).toBeNull();
+    expect(emptyResultHint("SELECT * FROM t /* where x = 'a' */ WHERE id < 0", 0)).toBeNull();
+    expect(emptyResultHint("SELECT 'where x = ''a''' AS s FROM t WHERE id < 0", 0)).toBeNull();
+    expect(emptyResultHint('SELECT "where" FROM t WHERE id < 0', 0)).toBeNull();
+    expect(emptyResultHint("SELECT * FROM t WHERE nome = 'O''Brien' -- 'x'", 0)).toBe(MSG);
+  });
+  it('a palavra precisa ser WHERE inteira (não parte de um nome)', () => {
+    expect(emptyResultHint("SELECT nowhere, 'a' FROM t", 0)).toBeNull();
+  });
+});
