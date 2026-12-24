@@ -69,7 +69,7 @@ describe('Sessão de hoje com a Trilha', () => {
     expect(s.itens.map((i) => i.kind)).toEqual(['revisao', 'novo', 'enigma', 'trilha']);
     expect(s.faltam).toBe(4);
     const t = s.itens[3];
-    expect(t.trilha).toEqual({ tipo: 'treino', categoria: 'sequencias', href: '#/selecao/treino/sequencias' });
+    expect(t.trilha).toEqual({ tipo: 'treino', categoria: 'sequencias', href: '#/selecao/treino/sequencias/sessao' });
     expect(t.done).toBe(false);
   });
 
@@ -95,7 +95,7 @@ describe('Sessão de hoje com a Trilha', () => {
     for (let i = 0; i < 3; i++) p = recordEvent(p, evApt('porcentagem', d('2026-12-20', 9 + i), false, i));
     for (let i = 0; i < 3; i++) p = recordEvent(p, evApt('logica', d('2026-12-20', 9 + i), true, i));
     const antes = todaySession(p, TODAY, false, cases, { trilha: true }).itens.at(-1)!;
-    expect(antes.trilha).toEqual({ tipo: 'treino', categoria: 'porcentagem', href: '#/selecao/treino/porcentagem' });
+    expect(antes.trilha).toEqual({ tipo: 'treino', categoria: 'porcentagem', href: '#/selecao/treino/porcentagem/sessao' });
     // hoje acerta várias de porcentagem: o ponto fraco mudaria, mas o item do dia continua o mesmo
     for (let i = 0; i < QUESTOES_TREINO_TRILHA; i++) p = recordEvent(p, evApt('porcentagem', d(TODAY, 9 + i), true, 10 + i));
     const depois = todaySession(p, TODAY, false, cases, { trilha: true }).itens.at(-1)!;

@@ -7,8 +7,13 @@ export function diferencas(a: string[], b: string[]): number[] {
   return a.map((x, i) => (x === b[i] ? 0 : i + 1)).filter((i) => i > 0);
 }
 
+const COLUNAS_COMPARACAO = ['Linha', 'Sistema', 'Planilha'];
+/** Tabela de comparação Sistema × Planilha (no celular a tela empilha as duas colunas em cada linha). */
+export const ehComparacao = (t: TabelaDados): boolean =>
+  t.colunas.length === COLUNAS_COMPARACAO.length && t.colunas.every((c, i) => c === COLUNAS_COMPARACAO[i]);
+
 const tabelaDe = (a: string[], b: string[]): TabelaDados =>
-  ({ colunas: ['Linha', 'Sistema', 'Planilha'], linhas: a.map((x, i) => [i + 1, x, b[i]]) });
+  ({ colunas: [...COLUNAS_COMPARACAO], linhas: a.map((x, i) => [i + 1, x, b[i]]) });
 
 const linhasTxt = (k: number) => (k === 0 ? 'Nenhuma' : k === 1 ? '1 linha' : `${k} linhas`);
 const quaisTxt = (s: number[]) => {

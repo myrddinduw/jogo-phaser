@@ -34,7 +34,12 @@
 .ent-editor textarea { resize: vertical; min-height: 88px; }
 .ent-parte { border-top: 1px solid var(--line); margin-top: 12px; }
 .ent-guia { margin: 0 0 6px; padding-left: 20px; color: var(--muted); font-size: 0.92em; }
-.ent-exemplo summary { cursor: pointer; color: var(--muted); min-height: 44px; display: flex; align-items: center; }
+.ent-exemplo summary { cursor: pointer; color: var(--accent); min-height: 44px; display: inline-flex; align-items: center; gap: 6px;
+  text-decoration: underline; text-underline-offset: 3px; list-style: none; }
+.ent-exemplo summary::-webkit-details-marker { display: none; }
+.ent-exemplo summary::before { content: '▸'; text-decoration: none; display: inline-block; }
+.ent-exemplo[open] summary::before { content: '▾'; }
+.ent-exemplo summary:hover { color: var(--text); }
 .ent-exemplo p { margin: 0 0 8px; padding-left: 10px; border-left: 3px solid var(--line); white-space: pre-line; }
 
 .ent-pergunta { font-size: 1.15em; }
@@ -54,3 +59,5 @@
   .ent-painel { padding: 12px; }
   .ent-abas button { padding: 8px 6px; font-size: 0.92em; }
 }
+.ent-volta { margin: 6px 0; }
+.ent-so-pt { font-size: 0.85em; font-style: italic; }

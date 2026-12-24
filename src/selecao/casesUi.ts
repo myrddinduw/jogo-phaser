@@ -110,6 +110,29 @@ export function lerNumero(texto: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+// ---- Os dados que você achou ----
+
+/** Consulta oficial da etapa SQL do case (o resultado dela fica à vista nas etapas seguintes); null se não há SQL. */
+export function consultaAchada(c: SelecaoCase): string | null {
+  const e = c.etapas.find((x) => x.tipo === 'sql');
+  return e?.tipo === 'sql' ? e.consultaOficial : null;
+}
+
+/** Indicadores e recomendação pedem números da consulta: o painel "Os dados que você achou" fica à vista nelas. */
+export const mostraDadosAchados = (c: SelecaoCase, i: number): boolean =>
+  consultaAchada(c) !== null && (c.etapas[i]?.tipo === 'indicadores' || c.etapas[i]?.tipo === 'recomendacao');
+
+// ---- Autoavaliação da recomendação ----
+
+const CRITERIO_NUMERO = 'Tem pelo menos um número?';
+/** Critério conferido pelo próprio texto (não se marca à mão). */
+export const criterioAutomatico = (criterio: string): boolean => criterio === CRITERIO_NUMERO;
+
+/** Marcas da autoavaliação com os critérios automáticos preenchidos pelo texto (há algarismo?). */
+export function marcasComAutomaticos(criterios: readonly string[], marcas: boolean[], texto: string): boolean[] {
+  return criterios.map((k, i) => (criterioAutomatico(k) ? /\d/.test(texto) : !!marcas[i]));
+}
+
 // ---- Estado salvo ----
 
 type KV = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;

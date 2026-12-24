@@ -1,5 +1,8 @@
 import { CATEGORIAS, ROTULOS } from '../../../aptidao';
-import { corrigir, type EstadoSimulado } from '../../../aptidao/simulado';
+import { aptId, corrigir, type EstadoSimulado } from '../../../aptidao/simulado';
+import { localDay } from '../../../progress/model';
+import { revisaoDosItens, rotuloDia } from '../../../progress/proximaRevisao';
+import { useProgress } from '../../../progress/useProgress';
 import { QuestaoView } from './QuestaoView';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -9,6 +12,8 @@ const fmtSeg = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round
 export function Resultado({ estado, onNovo }: { estado: EstadoSimulado; onNovo: () => void }) {
   const r = corrigir(estado);
   const catsComErro = CATEGORIAS.filter((c) => r.erradas.some((x) => x.escolha !== null && x.questao.categoria === c));
+  const { progress } = useProgress();
+  const diaRevisao = revisaoDosItens(progress.reviews, catsComErro.map(aptId));
   return (
     <section className="apt-resultado">
       <p><a href="#/selecao/testes">← Sala de Testes</a></p>
@@ -37,7 +42,8 @@ export function Resultado({ estado, onNovo }: { estado: EstadoSimulado; onNovo: 
 
       {catsComErro.length > 0 && (
         <p className="apt-revisao">
-          As categorias que você errou entraram na revisão: {catsComErro.map((c) => ROTULOS[c]).join(', ')}.
+          As categorias que você errou entraram na revisão{diaRevisao ? ` de ${rotuloDia(diaRevisao, localDay(new Date()))}` : ''}:{' '}
+          {catsComErro.map((c) => ROTULOS[c]).join(', ')}.
           Na revisão vem sempre uma questão nova da categoria.
         </p>
       )}

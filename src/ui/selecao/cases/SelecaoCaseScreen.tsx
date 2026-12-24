@@ -3,8 +3,11 @@ import { routeToHash } from '../../../app/router';
 import { recordEvent } from '../../../progress/model';
 import { useProgress } from '../../../progress/useProgress';
 import { selecaoCaseById, type EtapaCase, type SelecaoCase, type Setor } from '../../../selecao/cases';
+import type { QueryResult } from '../../../engine/types';
+import { ResultTable } from '../../ResultTable';
+import dadosAchados from '../../../selecao/dadosAchados.json';
 import {
-  apagarEstado, avancar, caseIdEtapa, concluirEtapa, estadoAoAbrir, juntarEventos, NOMES_ETAPA, NOMES_SETOR, recomecado,
+  apagarEstado, avancar, caseIdEtapa, consultaAchada, mostraDadosAchados, concluirEtapa, estadoAoAbrir, juntarEventos, NOMES_ETAPA, NOMES_SETOR, recomecado,
   pedeComputador, responder, salvarEstado, sessao, situacao, type EstadoCase, type RespostaEtapa,
 } from '../../../selecao/casesUi';
 import {
@@ -97,6 +100,7 @@ function CaseView({ c, light }: { c: SelecaoCase; light: boolean }) {
           ) : (
             <>
               <h3 className="etapa-titulo">Etapa {i + 1} de {c.etapas.length} · {NOMES_ETAPA[etapa.tipo]}</h3>
+              {mostraDadosAchados(c, i) && <DadosAchados c={c} light={light} />}
               {etapa.tipo === 'pedido' || etapa.tipo === 'estrutura' ? (
                 <EtapaEscolha key={i} etapa={etapa} {...props} />
               ) : etapa.tipo === 'estimativa' ? (
@@ -117,6 +121,7 @@ function CaseView({ c, light }: { c: SelecaoCase; light: boolean }) {
                     <h4>Solução oficial</h4>
                     <pre className="code">{etapa.consultaOficial}</pre>
                   </div>
+                  <DadosAchados c={c} light={light} />
                 </>
               ) : light ? (
                 <>
@@ -177,6 +182,24 @@ function DadosApoio({ sql, base, light }: { sql: string; base?: Setor; light: bo
       {light ? <p className="muted">No computador, o resultado dessa consulta aparece aqui.</p>
         : aberto && <Suspense fallback={<p className="muted">Carregando os dados…</p>}><DadosPainel sql={sql} base={base} /></Suspense>}
     </details>
+  );
+}
+
+/**
+ * "Os dados que você achou": o resultado da consulta oficial da etapa SQL, à vista enquanto se escolhem os indicadores e
+ * se escreve a recomendação. No computador roda a consulta no DuckDB; no celular (sem DuckDB) usa o resultado pronto,
+ * gerado e conferido por tests/dadosAchados.test.ts.
+ */
+function DadosAchados({ c, light }: { c: SelecaoCase; light: boolean }) {
+  const sql = consultaAchada(c);
+  if (!sql) return null;
+  const pronto = (dadosAchados as Record<string, QueryResult>)[c.id];
+  return (
+    <section className="dados-achados" aria-label="Os dados que você achou">
+      <h4>Os dados que você achou</h4>
+      {light ? (pronto ? <ResultTable result={pronto} /> : <p className="muted">No computador, o resultado da consulta aparece aqui.</p>)
+        : <Suspense fallback={<p className="muted">Carregando os dados…</p>}><DadosPainel sql={sql} base={baseSetor(c)} /></Suspense>}
+    </section>
   );
 }
 

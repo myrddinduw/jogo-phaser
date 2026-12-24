@@ -17,6 +17,15 @@
 .apt-tabela { max-height: none; margin: 8px 0 12px; }
 .apt-tabela td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .apt-tabela td, .apt-tabela th { font-family: ui-monospace, Menlo, Consolas, monospace; }
+/* Comparação Sistema × Planilha (velocidade): uma grade; no celular, Planilha desce para baixo de Sistema. */
+.apt-comparacao { display: grid; grid-template-columns: auto 1fr 1fr; margin: 8px 0 12px; border: 1px solid var(--line); border-radius: 8px;
+  overflow: hidden; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; }
+.apt-comparacao .cmp-linha { display: contents; }
+.apt-comparacao .cmp-linha > span { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.apt-comparacao .rot { display: none; }
+.apt-comparacao .cmp-cab > span { color: var(--muted); font-weight: 600; background: var(--panel2); }
+.apt-comparacao .cmp-n { text-align: right; color: var(--muted); }
+.apt-comparacao .cmp-linha:last-child > span { border-bottom: 0; }
 
 .apt-grafico { margin: 8px 0 12px; }
 .apt-grafico figcaption { font-weight: 600; margin-bottom: 6px; }
@@ -47,13 +56,15 @@
 .sim-contagem { display: inline-block; margin: 0; color: var(--muted); }
 .sim-numeros { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .sim-num { min-width: 44px; min-height: 44px; padding: 0; margin: 0; text-align: center; font-variant-numeric: tabular-nums; }
-.sim-num.respondida { background: #24402f; border-color: var(--ok); }
+/* Respondida: cor neutra (verde daria a ideia de "certa"). */
+.sim-num.respondida { background: #3b4262; border-color: #7d84a0; }
 .sim-num.pulada { background: #3d3520; border-color: var(--accent); border-style: dashed; }
 .sim-num.atual { outline: 3px solid var(--text); outline-offset: -3px; font-weight: 700; }
 .sim-aviso { background: #3a2420; border: 1px solid var(--bad); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .sim-acoes { justify-content: space-between; }
-.sim-confirmar { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
-.sim-confirmar .caixa { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; max-width: 420px; width: 100%; }
+dialog.sim-confirmar { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px 18px; max-width: 420px; width: calc(100% - 32px); }
+dialog.sim-confirmar::backdrop { background: rgba(0, 0, 0, 0.6); }
 .sim-confirmar h3 { margin-top: 0; }
 
 /* Resultado */
@@ -73,6 +84,11 @@
   .apt-categorias a .bar { grid-column: 1 / -1; grid-row: 2; }
   .apt-opcoes.grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .apt-questao { padding: 10px 10px; }
+  .apt-comparacao { grid-template-columns: auto 1fr; }
+  .apt-comparacao .cmp-n { grid-row: span 2; display: flex; align-items: center; justify-content: flex-end; }
+  .apt-comparacao .cmp-linha > .cmp-s { border-bottom: 0; padding-bottom: 0; }
+  .apt-comparacao .cmp-linha > .cmp-p { padding-top: 2px; }
+  .apt-comparacao .cmp-linha:not(.cmp-cab) .rot { display: inline-block; width: 1.6em; color: var(--muted); font-size: 0.85em; }
   .apt-figura { max-width: 270px; }
   /* Uma linha só, rolando de lado: com 25 questões a barra não engole a tela. */
   .sim-numeros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
