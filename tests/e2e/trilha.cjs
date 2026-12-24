@@ -34,7 +34,8 @@ async function typeSql(page, sql) {
 async function etapaSemSql(page, e, tocar) {
   const toque = (l) => (tocar ? l.tap() : l.click());
   if (e.tipo === 'pedido' || e.tipo === 'estrutura') {
-    await toque(page.locator('.escolha .option').nth(e.resposta));
+    // As opções aparecem embaralhadas (semente por item): toca pelo texto, não pela posição.
+    await toque(page.locator('.escolha').getByRole('radio', { name: e.opcoes[e.resposta], exact: true }));
     await toque(page.locator('.escolha button:text-is("Confirmar")'));
     await page.waitForSelector('text=✓ Isso mesmo.');
   } else if (e.tipo === 'estimativa') {
@@ -42,7 +43,7 @@ async function etapaSemSql(page, e, tocar) {
     await toque(page.locator('button:text-is("Conferir")'));
     await page.waitForSelector('text=✓ Dentro da faixa.');
   } else if (e.tipo === 'indicadores') {
-    for (const k of e.certos) await toque(page.locator('[aria-label="Indicadores"] .option').nth(k));
+    for (const k of e.certos) await toque(page.locator('[aria-label="Indicadores"]').getByRole('checkbox', { name: e.opcoes[k], exact: true }));
     await toque(page.locator('button:text-is("Conferir")'));
     await page.waitForSelector('text=✓ Boa escolha.');
   } else if (e.tipo === 'recomendacao') {

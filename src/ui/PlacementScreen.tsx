@@ -4,6 +4,7 @@ import type { PlacementItem } from '../content/schema';
 import { ROTULOS_CONFIANCA, placementMastery, recordPlacementAnswer, withPlacement, type Confianca, type PlacementAnswer } from '../progress/model';
 import { conceitosDoNivelamento, juntarNivelamento } from '../progress/placementDistrito';
 import { useProgress } from '../progress/useProgress';
+import { ordemDasOpcoes } from './logic';
 
 interface Resposta extends PlacementAnswer { escolha: number }
 
@@ -133,7 +134,7 @@ function Opcoes({ it, escolha, onEscolha }: { it: PlacementItem; escolha: number
       )}
       {it.consulta && <pre className="code">{it.consulta}</pre>}
       <div className="options">
-        {it.opcoes.map((o, k) => <button key={k} className={cls('option', k)} aria-pressed={escolha === k} onClick={() => onEscolha(k)}>{o}</button>)}
+        {ordemDasOpcoes(it.id, it.opcoes).map((k) => [it.opcoes[k], k] as const).map(([o, k]) => <button key={k} className={cls('option', k)} aria-pressed={escolha === k} onClick={() => onEscolha(k)}>{o}</button>)}
       </div>
     </>
   );

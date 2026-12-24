@@ -34,6 +34,21 @@ export function shuffleOrder(n: number, semente: string, evitar?: number[]): num
   return out;
 }
 
+/**
+ * Sal da semente das opções. tests/embaralhamento.test.ts exige, em cada conjunto (nivelamento, lacunas, casos de
+ * escolha, cases), no máximo metade das respostas certas na mesma posição exibida. Se um conteúdo novo quebrar isso,
+ * mude a ordem das opções no YAML desse item (a semente inclui o texto das opções), não o sal: o sal muda tudo.
+ */
+const SAL_OPCOES = 'a1';
+/**
+ * Ordem de exibição das opções de uma escolha: índices originais na ordem em que aparecem na tela. A semente é o id
+ * do item mais o texto das opções, então a ordem é a mesma a cada visita e muda entre itens (e entre variantes).
+ * A escolha continua guardada pelo índice original (resposta, por_que, eventos).
+ */
+export const ordemDasOpcoes = (id: string, opcoes: string[]): number[] => shuffleOrder(opcoes.length, `${SAL_OPCOES}|${id}|${opcoes.join('\u241f')}`);
+/** Posição (0 = primeira) em que o índice original aparece na ordem de exibição. */
+export const posicaoExibida = (ordem: number[], original: number): number => ordem.indexOf(original);
+
 /** Quantas posições têm a peça certa (comparando o texto, então peças repetidas valem igual). */
 export function piecesInPlace(escolhidas: number[], resposta: number[], pecas: string[]): number {
   return escolhidas.filter((p, i) => i < resposta.length && pecas[p] === pecas[resposta[i]]).length;
