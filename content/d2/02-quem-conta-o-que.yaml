@@ -1,0 +1,80 @@
+id: d2-02
+distrito: 2
+ordem: 2
+titulo: Quem conta o quê
+tipo: prever-saida
+conceitos: [agregacao, contagem-distinta]
+area: produtos
+dificuldade: 1
+minutos: 4
+historia: |
+  Três relatórios de contratos deram três totais diferentes, e cada equipe jura que o seu está certo.
+  Todos contaram a mesma tabela, com funções COUNT diferentes. Preveja numa tabelinha de 5 contratos.
+pergunta: Olhe a tabela e a consulta. O que ela retorna?
+dicas:
+  - O contrato 4 não tem cliente (NULL), e o cliente 10 aparece duas vezes, assim como o 12.
+  - COUNT(*) conta linhas; COUNT(coluna) pula o NULL; COUNT(DISTINCT coluna) conta valores diferentes, sem o NULL.
+  - "Linhas: 5. Linhas com cliente: ?. Clientes diferentes: ?"
+explicacao: |
+  COUNT(*) conta as 5 linhas. COUNT(cliente_id) pula o contrato 4, que não tem cliente: 4.
+  COUNT(DISTINCT cliente_id) conta só os valores diferentes, 10 e 12, e também deixa o NULL de fora: 2.
+  Quando a pergunta é "quantos clientes", a resposta é a do DISTINCT.
+tabela:
+  nome: contratos_mini
+  colunas: [id INTEGER, cliente_id INTEGER, valor INTEGER]
+  linhas:
+    - [1, 10, 500]
+    - [2, 10, null]
+    - [3, 12, 300]
+    - [4, null, 200]
+    - [5, 12, 300]
+consulta: |
+  SELECT COUNT(*), COUNT(cliente_id), COUNT(DISTINCT cliente_id)
+  FROM contratos_mini
+opcoes:
+  - "5, 5, 3"
+  - "5, 4, 3"
+  - "5, 4, 2"
+  - "4, 4, 2"
+resposta: 2
+por_que:
+  0: "COUNT(cliente_id) pula a linha sem cliente, e o DISTINCT não conta o NULL como um valor."
+  1: "O NULL não entra no COUNT(DISTINCT): os clientes diferentes são só o 10 e o 12."
+  3: "COUNT(*) conta todas as linhas, inclusive a do contrato sem cliente."
+variantes:
+  - consulta: |
+      SELECT COUNT(valor), COUNT(DISTINCT valor), SUM(valor)
+      FROM contratos_mini
+    opcoes:
+      - "4, 4, 1300"
+      - "4, 3, 1300"
+      - "5, 3, 1300"
+      - "4, 3, 1000"
+    resposta: 1
+    por_que:
+      0: "O 300 aparece duas vezes; o COUNT(DISTINCT) conta esse valor uma vez só."
+      2: "COUNT(valor) pula o contrato 2, que não tem valor."
+      3: "SUM soma todas as linhas, inclusive o 300 repetido; 1000 seria a soma só dos valores diferentes."
+  - tabela:
+      nome: emails_mini
+      colunas: [id INTEGER, email VARCHAR]
+      linhas:
+        - [1, ana@aurora.com]
+        - [2, null]
+        - [3, ana@aurora.com]
+        - [4, null]
+        - [5, bia@aurora.com]
+    consulta: |
+      SELECT COUNT(*), COUNT(email), COUNT(DISTINCT email)
+      FROM emails_mini
+    opcoes:
+      - "5, 5, 2"
+      - "5, 3, 3"
+      - "3, 3, 2"
+      - "5, 3, 2"
+    resposta: 3
+    por_que:
+      0: "COUNT(email) pula as duas linhas sem e-mail."
+      1: "O e-mail da Ana aparece duas vezes; o DISTINCT conta uma."
+      2: "COUNT(*) conta todas as 5 linhas, com ou sem e-mail."
+reflexao: Qual dos três COUNT responde "quantos clientes têm contrato"? Por quê?

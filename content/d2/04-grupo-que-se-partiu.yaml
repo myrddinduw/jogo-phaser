@@ -1,0 +1,33 @@
+id: d2-04
+distrito: 2
+ordem: 4
+titulo: O grupo que se partiu
+tipo: achar-erro
+conceitos: [group-by]
+area: marketing
+dificuldade: 2
+minutos: 5
+historia: |
+  O marketing pediu as ofertas por campanha. São 8 campanhas, mas o relatório chegou com 27 linhas,
+  e a mesma campanha aparece várias vezes com números menores. Ache o erro.
+pergunta: Toque na linha com o erro e corrija a consulta para dar uma linha por campanha.
+dicas:
+  - A consulta roda sem erro, mas cada campanha se partiu em pedaços.
+  - Toda coluna no GROUP BY vira parte do grupo. Coluna a mais parte os grupos, mesmo que não apareça no SELECT.
+  - "GROUP BY só com a coluna que define uma campanha."
+explicacao: |
+  GROUP BY campanha_id, canal faz um grupo para cada par campanha e canal: até 4 por campanha, 27 no total.
+  O canal nem aparece no SELECT, e por isso as linhas parecem repetidas.
+  Com GROUP BY campanha_id, cada campanha vira um grupo só: 8 linhas.
+consulta_errada: |
+  SELECT campanha_id, COUNT(*) AS ofertas
+  FROM ofertas
+  GROUP BY campanha_id, canal
+  ORDER BY campanha_id
+linha_do_erro: 3
+consulta_oficial: |
+  SELECT campanha_id, COUNT(*) AS ofertas
+  FROM ofertas
+  GROUP BY campanha_id
+  ORDER BY campanha_id
+reflexao: Como uma coluna que nem aparece no SELECT mudou o número de linhas?
