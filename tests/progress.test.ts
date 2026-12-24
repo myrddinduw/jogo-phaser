@@ -104,7 +104,10 @@ describe('fila de revisão', () => {
   });
 });
 
-import { calibration, exportEventsCsv, MAX_EVENTS, pickReviewVariant, recordEvent, type ProgressEvent, type ReviewItem } from '../src/progress/model';
+import {
+  calibration, ehEventoTrilha, exportEventsCsv, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, pickReviewVariant, recordEvent,
+  type ProgressEvent, type ReviewItem,
+} from '../src/progress/model';
 
 const ev = (over: Partial<ProgressEvent> = {}): ProgressEvent => ({
   at: '2026-12-20T10:00:00.000Z', caseId: 'd1-01', tipo: 'prever-saida', conceitos: ['null-logica'], modo: 'caso',
@@ -188,6 +191,29 @@ describe('registro de eventos', () => {
     expect(p.events).toHaveLength(MAX_EVENTS);
     expect(p.events[0].caseId).toBe('c1');
     expect(p.events.at(-1)!.caseId).toBe('novo');
+  });
+  it('teto por grupo: muitos eventos de simulado não apagam eventos de caso', () => {
+    const base = Date.UTC(2026, 11, 1);
+    const at = (i: number) => new Date(base + i * 1000).toISOString();
+    let p = { ...emptyProgress(), events: Array.from({ length: 100 }, (_, i) => ev({ at: at(i), caseId: `d1-${i}`, modo: i % 2 ? 'caso' : 'revisao' })) };
+    const n = MAX_EVENTS_TRILHA + 500;
+    p = { ...p, events: mergeEvents(p.events, Array.from({ length: n }, (_, i) => ev({ at: at(1000 + i), caseId: `apt:q${i}`, modo: 'aptidao' }))) };
+    p = recordEvent(p, ev({ at: at(1000 + n), caseId: 'apt:ultima', modo: 'aptidao' }));
+    expect(p.events.filter((e) => !ehEventoTrilha(e))).toHaveLength(100);
+    const trilha = p.events.filter(ehEventoTrilha);
+    expect(trilha).toHaveLength(MAX_EVENTS_TRILHA);
+    expect(trilha.at(-1)!.caseId).toBe('apt:ultima');
+    expect(trilha[0].caseId).toBe(`apt:q${n + 1 - MAX_EVENTS_TRILHA}`);
+  });
+  it('teto por grupo: muitos eventos de caso não apagam eventos da Trilha', () => {
+    const base = Date.UTC(2026, 11, 1);
+    const at = (i: number) => new Date(base + i * 1000).toISOString();
+    const trilha = (['aptidao', 'case', 'entrevista'] as const).map((modo, i) => ev({ at: at(i), caseId: `t${i}`, modo }));
+    const casos = Array.from({ length: MAX_EVENTS + 10 }, (_, i) => ev({ at: at(10 + i), caseId: `c${i}` }));
+    const m = mergeEvents(trilha, casos);
+    expect(m.filter(ehEventoTrilha)).toEqual(trilha);
+    expect(m.filter((e) => !ehEventoTrilha(e))).toHaveLength(MAX_EVENTS);
+    expect(m).toEqual([...m].sort((a, b) => a.at.localeCompare(b.at)));
   });
   it('o mesmo evento (mesmo instante e caso) não entra duas vezes', () => {
     const p = recordEvent(recordEvent(emptyProgress(), ev()), ev());

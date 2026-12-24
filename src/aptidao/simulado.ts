@@ -303,16 +303,37 @@ function hash(s: string): number {
 }
 
 /**
- * Semente nova para a categoria, que nunca foi respondida (nem gera um enunciado já visto naquela dificuldade).
+ * Quantas questões recentes da categoria entram na comparação de conteúdo visível em novaSemente. A semente é
+ * conferida contra todo o histórico; o enunciado, só contra as RECENTES_POR_CONTEUDO últimas (gerar cada questão
+ * de novo custa; com 5.000 eventos a escolha levava ~200 ms).
+ */
+export const RECENTES_POR_CONTEUDO = 200;
+
+/** Impressão digital (assinatura) de cada questão já gerada, por id; a geração é determinística. */
+const digitais = new Map<string, string>();
+function digital(c: CategoriaAptidao, seed: number, d: Dificuldade): string {
+  const id = `${c}:${seed}:${d}`;
+  let a = digitais.get(id);
+  if (a === undefined) {
+    if (digitais.size >= 5000) digitais.clear();
+    a = assinatura(gerarQuestao(c, seed, d));
+    digitais.set(id, a);
+  }
+  return a;
+}
+
+/**
+ * Semente nova para a categoria, que nunca foi respondida (nem gera um enunciado igual ao de uma das
+ * RECENTES_POR_CONTEUDO questões mais recentes da categoria, de qualquer dificuldade).
  * Determinística por `base` e pelo histórico: a mesma tela, sem resposta nova, mostra a mesma questão.
  */
 export function novaSemente(p: Progress, c: CategoriaAptidao, base: string, dificuldade: Dificuldade = 1): number {
   const vistos = idsVistos(p, c);
   const sementes = new Set(vistos.map((x) => x.seed));
-  const textos = new Set(vistos.map((x) => assinatura(gerarQuestao(c, x.seed, x.dificuldade))));
+  const textos = new Set(vistos.slice(-RECENTES_POR_CONTEUDO).map((x) => digital(c, x.seed, x.dificuldade)));
   let s = (hash(`${c}|${base}`) % SEMENTE_MAX) + 1;
   for (let k = 0; k < 10_000; k++) {
-    if (!sementes.has(s) && !textos.has(assinatura(gerarQuestao(c, s, dificuldade)))) return s;
+    if (!sementes.has(s) && !textos.has(digital(c, s, dificuldade))) return s;
     s = (s % SEMENTE_MAX) + 1 + (k % 7);
     if (s > SEMENTE_MAX) s = 1;
   }

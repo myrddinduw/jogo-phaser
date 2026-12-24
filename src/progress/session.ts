@@ -1,6 +1,7 @@
 import { isMobileFriendly, type Case } from '../content/schema';
 import type { CategoriaAptidao } from '../aptidao/types';
 import { categoriaDeAptId, itemDaTrilha } from '../aptidao/trilha';
+import { routeToHash } from '../app/router';
 import {
   addDays, isAnswerEvent, isDistrictUnlocked, localDay, reviewQueue, revisadoEm, tipoDoItemDeRevisao, type Progress, type ProgressEvent,
 } from './model';
@@ -88,7 +89,8 @@ export function todaySession(p: Progress, today: string, light: boolean, cases: 
 
 const trilhaDaRevisao = (id: string): TrilhaSessao => {
   const c = categoriaDeAptId(id);
-  return c ? { tipo: 'apt', categoria: c, href: '#/revisao' } : { tipo: 'tec', href: '#/revisao' };
+  const href = routeToHash({ name: 'revisao', item: id });
+  return c ? { tipo: 'apt', categoria: c, href } : { tipo: 'tec', href };
 };
 const ehDaTrilha = (id: string) => tipoDoItemDeRevisao(id) === 'apt' ? categoriaDeAptId(id) !== null : tipoDoItemDeRevisao(id) === 'tec';
 

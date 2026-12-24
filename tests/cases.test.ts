@@ -267,14 +267,18 @@ describe('Sala de Cases: conteúdo', () => {
 });
 
 /**
- * Números citados (contexto, perguntas, exemplo de recomendação e explicação da etapa SQL; a estimativa fica de fora
- * porque os números dela são premissas do raciocínio). Cada trecho com número aparece aqui: ou com a consulta que o
- * confere na base A (semente 1), ou com o motivo de não ser dado da base. Sobrou número sem trecho = o teste falha.
+ * Números citados (contexto, perguntas, pergunta e raciocínio da estimativa, exemplo de recomendação e explicação da
+ * etapa SQL). Cada trecho com número aparece aqui: ou com a consulta que o confere na base A (semente 1), ou com o
+ * motivo de não ser dado da base (na estimativa, as premissas e as contas do raciocínio). Sobrou número sem trecho = o teste falha.
  */
 type Conferencia = string | [sql: string, esperado: string[]];
 const COMUNS = ['2 ou 3 indicadores', 'até 3 frases'];
 const NUMEROS: Record<string, [trecho: string, c: Conferencia][]> = {
   'telecom-churn': [
+    // estimativa
+    ['perto de 2% da base por mês', 'premissa da estimativa'],
+    ['1.500 ×', ['SELECT count(*) FROM tel_clientes', ['1500']]],
+    ['2% = 30 cancelamentos por mês; em 3 meses, cerca de 90', 'conta da estimativa'],
     ['1.500 clientes', ['SELECT count(*) FROM tel_clientes', ['1500']]],
     ['3º trimestre de 2024', ["SELECT min(mes_cancelamento), max(mes_cancelamento) FROM tel_clientes", ['2024-07', '2024-09']]],
     ['vale 1 para quem cancelou e 0', ['SELECT count(*) FROM tel_clientes WHERE cancelou NOT IN (0, 1)', ['0']]],
@@ -285,6 +289,11 @@ const NUMEROS: Record<string, [trecho: string, c: Conferencia][]> = {
     ['0/1', 'explica a técnica'],
   ],
   'banco-inadimplencia': [
+    // estimativa
+    ['900 contratos', ['SELECT count(*) FROM ban_emprestimos', ['900']]],
+    ['perto de 4%', 'premissa da estimativa'],
+    ['900 ×', ['SELECT count(*) FROM ban_emprestimos', ['900']]],
+    ['4% = 36', 'conta da estimativa'],
     ['4 canais', ['SELECT count(DISTINCT canal) FROM ban_emprestimos', ['4']]],
     ['1º semestre de 2024', ["SELECT count(*) FROM ban_emprestimos WHERE data_contratacao NOT BETWEEN DATE '2024-01-01' AND DATE '2024-06-30'", ['0']]],
     ['mais de 90 dias', 'definição de inadimplência'],
@@ -294,6 +303,11 @@ const NUMEROS: Record<string, [trecho: string, c: Conferencia][]> = {
     ['no máximo 7%', ["SELECT round(max(t)) FROM (SELECT 100.0 * sum(CASE WHEN dias_atraso > 90 THEN 1 ELSE 0 END) / count(*) AS t FROM ban_emprestimos WHERE canal <> 'correspondente' GROUP BY canal) x", ['7']]],
   ],
   'seguros-sinistros': [
+    // estimativa
+    ['Quase toda apólice tem 0, 1 ou 2 sinistros por ano', ['SELECT 100.0 * count(*) / (SELECT count(*) FROM seg_apolices) >= 99 FROM seg_apolices a WHERE (SELECT count(*) FROM seg_sinistros s WHERE s.apolice_id = a.id) <= 2', ['true']]],
+    ['cerca de 1%', 'premissa da estimativa'],
+    ['800 ×', ['SELECT count(*) FROM seg_apolices', ['800']]],
+    ['1% = 8', 'conta da estimativa'],
     ['800 apólices', ['SELECT count(*) FROM seg_apolices', ['800']]],
     ['385 sinistros em 2024', ["SELECT count(*), min(year(data_sinistro)), max(year(data_sinistro)) FROM seg_sinistros", ['385', '2024', '2024']]],
     ['3 ou mais', 'regra do filtro'],
@@ -304,6 +318,11 @@ const NUMEROS: Record<string, [trecho: string, c: Conferencia][]> = {
     ['3º sinistro', 'proposta da recomendação'],
   ],
   'locacao-ocupacao': [
+    // estimativa
+    ['cerca de 75% dos dias', 'premissa da estimativa'],
+    ['30 SUVs fariam em março (31 dias)', ["SELECT count(*), (SELECT max(data_retirada + dias - 1) FROM loc_locacoes) FROM loc_carros WHERE categoria = 'suv'", ['30', '2024-03-31']]],
+    ['30 carros × 31 dias', ["SELECT count(*) FROM loc_carros WHERE categoria = 'suv'", ['30']]],
+    ['= 930 dias disponíveis; 75% de 930 ≈ 700 diárias', 'conta da estimativa'],
     ['150 carros: 60 econômicos, 45 intermediários, 30 SUVs e 15 executivos', ["SELECT count(*), sum(CASE WHEN categoria = 'economico' THEN 1 ELSE 0 END), sum(CASE WHEN categoria = 'intermediario' THEN 1 ELSE 0 END), sum(CASE WHEN categoria = 'suv' THEN 1 ELSE 0 END), sum(CASE WHEN categoria = 'executivo' THEN 1 ELSE 0 END) FROM loc_carros", ['150', '60', '45', '30', '15']]],
     ['março de 2024, um mês de 31 dias', ["SELECT min(data_retirada), max(data_retirada + dias - 1) FROM loc_locacoes", ['2024-03-01', '2024-03-31']]],
     ['31% dos dias de março (291 diárias para 30 carros)', ["SELECT round(100.0 * sum(l.dias) / (30 * 31)), sum(l.dias) FROM loc_locacoes l JOIN loc_carros c ON c.id = l.carro_id WHERE c.categoria = 'suv'", ['31', '291']]],
@@ -311,6 +330,9 @@ const NUMEROS: Record<string, [trecho: string, c: Conferencia][]> = {
     ['(carros × 31)', 'fórmula da ocupação'],
   ],
   'varejo-queda-loja': [
+    // estimativa
+    ['4 categorias em quantidades parecidas', ["SELECT count(*), max(n) <= 1.2 * min(n) FROM (SELECT categoria, count(*) AS n FROM var_vendas WHERE loja_id = 1 AND mes < '2024-08' GROUP BY categoria) x", ['4', 'true']]],
+    ['4 partes iguais é 1/4 = 25%', 'conta da estimativa'],
     ['6 lojas', ['SELECT count(*) FROM var_lojas', ['6']]],
     ['cerca de 40% de julho para agosto de 2024', ["SELECT round(100.0 * (1 - sum(CASE WHEN mes = '2024-08' THEN valor ELSE 0 END) / sum(CASE WHEN mes = '2024-07' THEN valor ELSE 0 END))) FROM var_vendas WHERE loja_id = 1", ['40']]],
     ["'2024-07' a '2024-09'", 'filtro pedido'],
@@ -318,6 +340,11 @@ const NUMEROS: Record<string, [trecho: string, c: Conferencia][]> = {
     ['julho a setembro de 2024', 'período pedido'],
   ],
   'cimento-participacao': [
+    // estimativa (antes de '2º semestre', que apagaria parte do trecho)
+    ['cerca de 1,7 milhão de toneladas no 2º semestre', ["SELECT round(sum(toneladas) / 100000) / 10 FROM cim_mercado WHERE regiao = 'Nordeste' AND trimestre IN ('2024-T3', '2024-T4')", ['1.7']]],
+    ['mantido 29% de participação', ["SELECT round(100.0 * sum(CASE WHEN empresa = 'Pedraluz' THEN toneladas ELSE 0 END) / sum(toneladas)) FROM cim_mercado WHERE regiao = 'Nordeste' AND trimestre IN ('2024-T1', '2024-T2')", ['29']]],
+    ['1.700 mil × 29%', ["SELECT round(sum(toneladas) / 100000) * 100, (SELECT round(100.0 * sum(CASE WHEN empresa = 'Pedraluz' THEN toneladas ELSE 0 END) / sum(toneladas)) FROM cim_mercado WHERE regiao = 'Nordeste' AND trimestre IN ('2024-T1', '2024-T2')) FROM cim_mercado WHERE regiao = 'Nordeste' AND trimestre IN ('2024-T3', '2024-T4')", ['1700', '29']]],
+    ['≈ 493 mil', 'conta da estimativa'],
     ['15 estados', ['SELECT count(DISTINCT uf) FROM cim_mercado', ['15']]],
     ['No 1º semestre de 2024, a empresa tinha perto de 29%', ["SELECT round(100.0 * sum(CASE WHEN empresa = 'Pedraluz' THEN toneladas ELSE 0 END) / sum(toneladas)) FROM cim_mercado WHERE regiao = 'Nordeste' AND trimestre IN ('2024-T1', '2024-T2')", ['29']]],
     ['caiu de 29% no 1º semestre para 13% no 2º', ["SELECT round(100.0 * sum(CASE WHEN empresa = 'Pedraluz' AND trimestre IN ('2024-T1', '2024-T2') THEN toneladas ELSE 0 END) / sum(CASE WHEN trimestre IN ('2024-T1', '2024-T2') THEN toneladas ELSE 0 END)), round(100.0 * sum(CASE WHEN empresa = 'Pedraluz' AND trimestre IN ('2024-T3', '2024-T4') THEN toneladas ELSE 0 END) / sum(CASE WHEN trimestre IN ('2024-T3', '2024-T4') THEN toneladas ELSE 0 END)) FROM cim_mercado WHERE regiao = 'Nordeste'", ['29', '13']]],
@@ -327,6 +354,11 @@ const NUMEROS: Record<string, [trecho: string, c: Conferencia][]> = {
     ['1º semestre', 'período comparado (conferido acima)'],
   ],
   'energia-inadimplencia': [
+    // estimativa: casa hipotética, não é dado da base
+    ['perto de 200 kWh por mês', 'premissa da estimativa'],
+    ['aumentar o consumo em 50%', 'premissa da estimativa'],
+    ['200 + 50% de 200 = 300 kWh', 'conta da estimativa'],
+    ['uma conta 50% maior', 'conta da estimativa'],
     ['300 clientes em 5 cidades', ['SELECT count(*), count(DISTINCT cidade) FROM ene_clientes', ['300', '5']]],
     ['setembro de 2024', ["SELECT count(*) FROM ene_faturas WHERE mes = '2024-09'", ['300']]],
     ['mais de 30 dias', 'definição de atraso'],
@@ -335,6 +367,11 @@ const NUMEROS: Record<string, [trecho: string, c: Conferencia][]> = {
     ['46 das 120 faturas', ["SELECT sum(CASE WHEN f.dias_atraso > 30 THEN 1 ELSE 0 END), count(*) FROM ene_faturas f JOIN ene_clientes c ON c.id = f.cliente_id WHERE c.cidade = 'Vale do Sino' AND f.mes IN ('2024-08', '2024-09')", ['46', '120']]],
   ],
   'bi-painel': [
+    // estimativa
+    ['cerca de 200 mil reais por mês', ["SELECT count(*), min(m) >= 190000 AND max(m) <= 210000 FROM (SELECT loja, avg(r) AS m FROM (SELECT loja, mes, sum(receita) AS r FROM bi_vendas_mensais WHERE canal = 'loja' GROUP BY loja, mes) x GROUP BY loja) y", ['3', 'true']]],
+    ['juntando as 3', ['SELECT count(DISTINCT loja) FROM bi_vendas_mensais', ['3']]],
+    ['3 × 200 mil', ["SELECT count(*), min(m) >= 190000 AND max(m) <= 210000 FROM (SELECT loja, avg(r) AS m FROM (SELECT loja, mes, sum(receita) AS r FROM bi_vendas_mensais WHERE canal = 'loja' GROUP BY loja, mes) x GROUP BY loja) y", ['3', 'true']]],
+    ['= 600 mil reais por mês', 'conta da estimativa'],
     ['3 lojas', ['SELECT count(DISTINCT loja) FROM bi_vendas_mensais', ['3']]],
     ['acompanhar 2024 mês a mês', ["SELECT count(DISTINCT mes), min(mes), max(mes) FROM bi_vendas_mensais", ['12', '2024-01', '2024-12']]],
     ['ao longo dos 12 meses', ['SELECT count(DISTINCT mes) FROM bi_vendas_mensais', ['12']]],
@@ -359,8 +396,8 @@ const AFIRMACOES: Record<string, [trecho: string, sql: string, esperado: string[
 function textosConferidos(c: SelecaoCase): string {
   const partes = [c.contexto];
   for (const e of c.etapas) {
-    if (e.tipo === 'estimativa') continue;
     partes.push(e.pergunta);
+    if (e.tipo === 'estimativa') partes.push(e.raciocinio);
     if (e.tipo === 'grafico') partes.push(...e.itens.map((i) => i.pergunta));
     if (e.tipo === 'sql' && e.explicacao) partes.push(e.explicacao);
     if (e.tipo === 'recomendacao') partes.push(e.exemplo);
@@ -418,6 +455,10 @@ describe('Sala de Cases: padrões plantados, com contagem exata nas sementes 1 e
   it('varejo: a perfumaria da Shopping Norte quase some em agosto e setembro', async () => {
     await nas("SELECT count(*) FROM var_vendas WHERE loja_id = 1 AND categoria = 'perfumaria' AND mes >= '2024-08'", ['4'], ['4']);
     await nas("SELECT min(n) FROM (SELECT count(*) AS n FROM var_vendas WHERE NOT (loja_id = 1 AND categoria = 'perfumaria' AND mes >= '2024-08') GROUP BY loja_id, mes, categoria) x", ['8'], ['8']);
+  });
+  it('números das estimativas que são dados da base: 900 contratos (banco) e 1,7 milhão de t no Nordeste (cimento)', async () => {
+    await nas('SELECT count(*) FROM ban_emprestimos', ['900'], ['900']);
+    await nas("SELECT round(sum(toneladas) / 100000) / 10 FROM cim_mercado WHERE regiao = 'Nordeste' AND trimestre IN ('2024-T3', '2024-T4')", ['1.7'], ['1.7']);
   });
   it('cimento: no 2º semestre a Pedraluz tem a menor participação no Nordeste', async () => {
     const sql = "SELECT regiao, round(100.0 * sum(CASE WHEN empresa = 'Pedraluz' THEN toneladas ELSE 0 END) / sum(toneladas), 1) AS p FROM cim_mercado WHERE trimestre IN ('2024-T3', '2024-T4') GROUP BY regiao ORDER BY p, regiao LIMIT 1";

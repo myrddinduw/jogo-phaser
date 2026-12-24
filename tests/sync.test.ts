@@ -57,7 +57,8 @@ describe('sincronização', () => {
 
 import { readFileSync } from 'node:fs';
 import { recordEvent, recordReview, type ProgressEvent } from '../src/progress/model';
-import { eventId, eventsFromRows, eventsToPush, eventsToRows, SUPABASE_AUTH_OPTIONS } from '../src/progress/sync';
+import { eventId, eventsFromRows, eventsToPush, eventsToRows, pullEvents, SUPABASE_AUTH_OPTIONS } from '../src/progress/sync';
+import { MAX_EVENTS_TRILHA } from '../src/progress/model';
 
 const evt = (at: string, caseId = 'd1-01'): ProgressEvent =>
   ({ at, caseId, tipo: 'logica', conceitos: ['x'], modo: 'caso', correto: true, dicas: 0, segundos: 10 });
@@ -122,6 +123,42 @@ describe('eventos: sincronização por união', () => {
     const m = mergeProgress({ ...emptyProgress(), events: mkN(3000, 0) }, { ...emptyProgress(), events: mkN(3000, 3000) });
     expect(m.events).toHaveLength(5000);
     expect(m.events[0].at).toBe(new Date(start + 1000 * 1000).toISOString());
+  });
+  it('a mescla corta por grupo e continua sendo união nos dois sentidos', () => {
+    const start = Date.UTC(2026, 0, 1);
+    const t = (i: number) => new Date(start + i * 1000).toISOString();
+    const casos = Array.from({ length: 50 }, (_, i) => ({ ...evt(t(i), `d1-${i}`), modo: 'caso' as const }));
+    const simulados = Array.from({ length: MAX_EVENTS_TRILHA + 200 }, (_, i) => ({ ...evt(t(100 + i), `apt:${i}`), modo: 'aptidao' as const }));
+    const a = { ...emptyProgress(), events: casos }, b = { ...emptyProgress(), events: simulados };
+    const ab = mergeProgress(a, b).events;
+    expect(ab).toEqual(mergeProgress(b, a).events);
+    expect(ab.slice(0, 50)).toEqual(casos);
+    expect(ab).toHaveLength(50 + MAX_EVENTS_TRILHA);
+  });
+  it('baixa da nuvem os mais recentes de cada grupo (casos e Trilha), em consultas separadas', async () => {
+    const chamadas: string[] = [];
+    const linhas = (filtro: string, de: number, ate: number) =>
+      filtro.startsWith('not') ? (de === 0 ? [{ data: evt(t0, 'd1-01') }] : []) : (de < 2000 ? Array.from({ length: ate - de + 1 }, (_, i) => ({ data: { ...evt(t0, `apt:${de + i}`), modo: 'aptidao' } })) : []);
+    const t0 = '2026-12-20T10:00:00.000Z';
+    const sb = {
+      from: (tabela: string) => {
+        expect(tabela).toBe('eventos');
+        let filtro = '';
+        const q = {
+          select: () => q,
+          in: (col: string, v: string[]) => { filtro = `in ${col} ${v.join(',')}`; return q; },
+          not: (col: string, op: string, v: string) => { filtro = `not ${col} ${op} ${v}`; return q; },
+          order: () => q,
+          range: (de: number, ate: number) => { chamadas.push(`${filtro} ${de}`); return Promise.resolve({ data: linhas(filtro, de, ate), error: null }); },
+        };
+        return q;
+      },
+    } as unknown as Parameters<typeof pullEvents>[0];
+    const ev = await pullEvents(sb);
+    expect(chamadas).toContain('not data->>modo in (aptidao,case,entrevista) 0');
+    expect(chamadas.filter((c) => c.startsWith('in data->>modo aptidao,case,entrevista'))).toHaveLength(Math.ceil(MAX_EVENTS_TRILHA / 1000));
+    expect(ev.filter((e) => e.caseId === 'd1-01')).toHaveLength(1);
+    expect(ev.filter((e) => e.modo === 'aptidao')).toHaveLength(MAX_EVENTS_TRILHA);
   });
   it('linhas de eventos ida e volta', () => {
     const p = recordEvent(emptyProgress(), { ...evt('2026-12-20T10:00:00.000Z'), confianca: 1, reflexao: 'oi' });

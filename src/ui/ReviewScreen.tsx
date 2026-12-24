@@ -8,9 +8,10 @@ import { CaseScreen } from './CaseScreen';
 const RevisaoApt = lazy(() => import('./selecao/revisao/RevisaoApt'));
 const RevisaoTec = lazy(() => import('./selecao/revisao/RevisaoTec'));
 
-export function ReviewScreen({ light }: { light: boolean }) {
+/** `item`: abre a fila nesse item (vindo de #/revisao/<item>); as outras revisões vêm depois. */
+export function ReviewScreen({ light, item }: { light: boolean; item?: string }) {
   const { progress } = useProgress();
-  const [{ fila: queue, paraComputador }] = useState(() => reviewQueue(progress, localDay(new Date()), light, allCases()));
+  const [{ fila: queue, paraComputador }] = useState(() => reviewQueue(progress, localDay(new Date()), light, allCases(), item));
   const nota = paraComputador > 0 ? <p className="muted">📌 {paraComputador} {paraComputador === 1 ? 'revisão de investigação fica' : 'revisões de investigação ficam'} para quando você abrir no computador. Isso não conta como atraso.</p> : null;
   const [i, setI] = useState(0);
   if (queue.length === 0) return <section className="today"><h2>Nenhuma revisão para hoje 🎉</h2>{nota}<a className="button" href="#/">Voltar ao início</a></section>;
