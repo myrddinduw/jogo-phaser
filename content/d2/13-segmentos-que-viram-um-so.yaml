@@ -1,0 +1,43 @@
+id: d2-13
+distrito: 2
+ordem: 13
+titulo: Segmentos que viram um só
+tipo: dados-sujos
+conceitos: [case-when, group-by]
+area: cadastro
+dificuldade: 2
+minutos: 8
+historia: |
+  O relatório de clientes por segmento saiu com 8 grupos, mas o banco só tem três: varejo, alta_renda e private.
+  São os cadastros digitados de outro jeito, como 'Varejo', 'alta renda' e 'privado'. A Tesouraria quer o
+  relatório certo hoje, sem esperar a correção dos cadastros.
+pergunta: |
+  Conte os cadastros de clientes por segmento corrigido (varejo, alta_renda ou private): uma linha por
+  segmento, com o segmento e a quantidade, em ordem alfabética do segmento.
+pistas:
+  - "Rode antes SELECT segmento, COUNT(*) FROM clientes GROUP BY segmento para ver as grafias."
+  - Conte todos os cadastros, inclusive os repetidos; deduplicar não é o assunto deste caso.
+dicas:
+  - Você precisa trocar cada grafia pelo nome certo antes de agrupar.
+  - "CASE WHEN segmento IN ('varejo', 'Varejo', …) THEN 'varejo' … END cria a coluna corrigida; agrupe por ela."
+  - "SELECT CASE WHEN … THEN 'varejo' WHEN … THEN 'alta_renda' WHEN … THEN 'private' ELSE 'revisar' END AS segmento_limpo, COUNT(*) FROM clientes GROUP BY segmento_limpo ORDER BY segmento_limpo"
+explicacao: |
+  O CASE traduz cada grafia para o nome certo, e o GROUP BY agrupa pela tradução: os 8 grupos viram 3, com 193
+  varejo, 87 alta_renda e 20 private, que somam os 300 cadastros. O ELSE 'revisar' não pega ninguém hoje, mas
+  denuncia uma grafia nova (como 'PRIVATE') em vez de deixá-la sumir num grupo NULL. Agrupar pelo apelido
+  (GROUP BY segmento_limpo) funciona no DuckDB, no Postgres e no MySQL; no SQL Server, repita o CASE inteiro no
+  GROUP BY.
+consulta_oficial: |
+  SELECT CASE
+           WHEN segmento IN ('varejo', 'Varejo', 'VAREJO') THEN 'varejo'
+           WHEN segmento IN ('alta_renda', 'alta renda', 'Alta_Renda') THEN 'alta_renda'
+           WHEN segmento IN ('private', 'privado') THEN 'private'
+           ELSE 'revisar'
+         END AS segmento_limpo,
+         COUNT(*) AS cadastros
+  FROM clientes
+  GROUP BY segmento_limpo
+  ORDER BY segmento_limpo
+correcao:
+  ordem: true
+reflexao: Se amanhã aparecer um cadastro com 'PRIVATE', em que grupo ele cai na sua consulta? E se o CASE não tivesse ELSE?

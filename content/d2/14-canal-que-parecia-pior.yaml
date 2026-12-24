@@ -1,0 +1,58 @@
+id: d2-14
+distrito: 2
+ordem: 14
+titulo: O canal que parecia pior
+tipo: investigacao
+conceitos: [media-de-medias, case-when, group-by]
+area: marketing
+dificuldade: 3
+minutos: 12
+historia: |
+  A campanha 5, Cartão Platinum, fez 146 ofertas, só pelo app e pela agência. O marketing quer cortar a
+  agência: "o app converte quase o dobro". Antes da decisão, você vai olhar os dados de dois jeitos.
+pergunta: |
+  1) Na campanha 5, mostre por canal: canal, ofertas e taxa de conversão em % (aceitas / ofertas, com 1 casa).
+  2) Depois, a mesma conta por segmento e canal: segmento, canal, ofertas e taxa, por segmento e canal.
+pistas:
+  - A coluna aceita é verdadeiro ou falso; SUM(CASE WHEN aceita THEN 1 ELSE 0 END) conta as aceitas.
+  - Escreva 100.0 (com o ponto) para a divisão dar número com casas decimais em qualquer banco.
+dicas:
+  - Filtre a campanha 5 no WHERE e agrupe pelo canal; na segunda parte, agrupe por segmento e canal.
+  - "Taxa = 100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*), arredondada com ROUND(…, 1)."
+  - "SELECT segmento, canal, COUNT(*) AS ofertas, ROUND(100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa FROM ofertas WHERE campanha_id = 5 GROUP BY segmento, canal ORDER BY …"
+etapas:
+  - pergunta: "Na campanha 5, mostre por canal: canal, ofertas e taxa de conversão em % (aceitas / ofertas, com 1 casa)."
+    consulta_oficial: |
+      SELECT canal, COUNT(*) AS ofertas,
+             ROUND(100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa
+      FROM ofertas
+      WHERE campanha_id = 5
+      GROUP BY canal
+      ORDER BY canal
+    correcao:
+      tolerancia: 0.1
+  - pergunta: "Agora a mesma conta por segmento e canal: segmento, canal, ofertas e taxa, por segmento e canal."
+    consulta_oficial: |
+      SELECT segmento, canal, COUNT(*) AS ofertas,
+             ROUND(100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa
+      FROM ofertas
+      WHERE campanha_id = 5
+      GROUP BY segmento, canal
+      ORDER BY segmento, canal
+    correcao:
+      tolerancia: 0.1
+explicacao: |
+  Por canal, o app converte 22.6% e a agência 13.1%. Por segmento, a agência vence nos dois: 37.5% × 31.0% na
+  alta renda e 10.5% × 5.0% no varejo. É o paradoxo de Simpson: o app recebeu quase só alta renda (42 de 62
+  ofertas), que aceita muito mais, e a agência quase só varejo (76 de 84). O total do canal mede a mistura de
+  clientes, não o canal. Cortar a agência pelo número da primeira parte seria cortar o canal que converte mais.
+consulta_oficial: |
+  SELECT segmento, canal, COUNT(*) AS ofertas,
+         ROUND(100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa
+  FROM ofertas
+  WHERE campanha_id = 5
+  GROUP BY segmento, canal
+  ORDER BY segmento, canal
+correcao:
+  tolerancia: 0.1
+reflexao: Para decidir qual canal fica, você usaria a taxa da primeira parte ou a da segunda? Por quê?

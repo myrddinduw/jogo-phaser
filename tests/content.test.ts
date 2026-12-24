@@ -231,12 +231,25 @@ describe('Distrito 1: números citados nas histórias e explicações (base de t
 });
 
 describe('anti-decoreba', () => {
+  /**
+   * Cópia "decorada" da base A. Sem GROUP BY, quem decora troca as regras do WHERE pelos ids que achou.
+   * Com GROUP BY isso não roda (a chave do grupo não é `id`, e o SELECT tem agregações), então a cópia é a
+   * resposta da base A escrita à mão: um VALUES com as mesmas linhas, na mesma ordem.
+   */
+  function copiaDecorada(c: Case, a: { columns: string[]; rows: (string | null)[][] }): string {
+    if (!/\bGROUP\s+BY\b/i.test(c.consultaOficial!)) {
+      const ids = a.rows.map((r) => r[0]).join(', ');
+      return c.consultaOficial!.replace(/WHERE[\s\S]*?(ORDER BY)/, `WHERE id IN (${ids})\n$1`);
+    }
+    const lit = (v: string | null) => (v === null ? 'NULL' : `'${v.replace(/'/g, "''")}'`);
+    const cols = a.columns.map((n) => `"${n.replace(/"/g, '""')}"`);
+    const linhas = a.rows.map((r, i) => `(${[String(i), ...r.map(lit)].join(', ')})`).join(', ');
+    return `SELECT ${cols.join(', ')} FROM (VALUES ${linhas}) AS t(_n, ${cols.join(', ')}) ORDER BY CAST(_n AS INTEGER)`;
+  }
   it.each(cases.filter((c) => c.correcao.antiDecoreba).map((c) => [c.id, c] as [string, Case]))('%s: consulta com ids chumbados passa em A e falha em B', async (_id, c) => {
     const a = await A.run(c.consultaOficial!);
-    const ids = a.rows.map((r) => r[0]).join(', ');
     expect(a.rows.length).toBeGreaterThan(0);
-    // Quem "decora" a base A copia os ids que achou em vez de escrever as regras do filtro.
-    const chumbada = c.consultaOficial!.replace(/WHERE[\s\S]*?(ORDER BY)/, `WHERE id IN (${ids})\n$1`);
+    const chumbada = copiaDecorada(c, a);
     expect(chumbada).not.toBe(c.consultaOficial);
     expect(compareResults(await A.run(chumbada), a, c.correcao).ok).toBe(true);
     expect(compareResults(await B.run(chumbada), await B.run(c.consultaOficial!), c.correcao).ok).toBe(false);
