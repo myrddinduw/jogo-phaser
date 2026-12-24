@@ -62,3 +62,13 @@ describe('cartões do Distrito 1', () => {
     expect(conceptCards(99)).toEqual([]);
   });
 });
+
+describe('cartões do Distrito 2', () => {
+  it('distrito 2 tem os 6 cartões na ordem do spec', () => {
+    expect(conceptCards(2).map((c) => c.id)).toEqual(['agregacao', 'contagem-distinta', 'group-by', 'having', 'case-when', 'media-de-medias']);
+    for (const c of conceptCards(2)) {
+      expect(c.titulo, c.id).toBeTruthy();
+      expect(c.armadilha.length, `${c.id}: armadilha curta para o celular`).toBeLessThanOrEqual(260);
+    }
+  });
+});

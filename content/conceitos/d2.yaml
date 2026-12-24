@@ -1,0 +1,202 @@
+# Cartões de conceito do Distrito 2, Tesouraria (agregação). Mesmo formato do d1.yaml (src/content/concepts.ts).
+# `resultado` usa o texto das opções de prever-saida: AVG sempre sai com casa decimal ("200.0"), NULL sai "NULL".
+# npm test roda cada exemplo resolvido e cada opção da lacuna no DuckDB (tests/content.test.ts).
+distrito: 2
+cartoes:
+  - id: agregacao
+    titulo: Resumir com COUNT, SUM, AVG, MIN e MAX
+    resumo: >-
+      Funções de agregação resumem muitas linhas num valor só.
+      Sem GROUP BY, a tabela inteira vira uma linha de resposta.
+      SUM, AVG, MIN, MAX e COUNT(coluna) pulam o NULL.
+      Se nenhuma linha passa no WHERE, COUNT dá 0 e SUM, AVG, MIN e MAX dão NULL.
+    exemplo_resolvido:
+      consulta: SELECT COUNT(*), SUM(valor), AVG(valor) FROM pix_mini
+      tabela_mini:
+        nome: pix_mini
+        colunas: [id INTEGER, valor INTEGER]
+        linhas:
+          - [1, 100]
+          - [2, 300]
+          - [3, null]
+      resultado: "3, 400, 200.0"
+      comentario: >-
+        COUNT(*) conta as 3 linhas. SUM e AVG pulam o NULL: a média é 400 / 2 = 200, não 400 / 3.
+        O AVG sempre sai com casa decimal.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT COUNT(*), SUM(valor), ___(valor) FROM pix_mini
+      opcoes: ["AVG", "MAX", "COUNT"]
+      resposta: 0
+    armadilha: >-
+      Se o NULL quer dizer zero, AVG(valor) erra para cima. Escreva AVG(COALESCE(valor, 0)) para contar o NULL como 0.
+
+  - id: contagem-distinta
+    titulo: COUNT(*), COUNT(coluna) e COUNT(DISTINCT)
+    resumo: >-
+      COUNT(*) conta linhas.
+      COUNT(coluna) conta só as linhas em que a coluna não é NULL.
+      COUNT(DISTINCT coluna) conta valores diferentes, e também deixa o NULL de fora.
+      Para saber quantos clientes, e não quantos registros, use COUNT(DISTINCT cliente_id).
+    exemplo_resolvido:
+      consulta: SELECT COUNT(*), COUNT(cliente), COUNT(DISTINCT cliente) FROM disparos_mini
+      tabela_mini:
+        nome: disparos_mini
+        colunas: [id INTEGER, cliente VARCHAR]
+        linhas:
+          - [1, Ana]
+          - [2, Ana]
+          - [3, Bruno]
+          - [4, null]
+      resultado: "4, 3, 2"
+      comentario: >-
+        São 4 disparos. Um não tem cliente, então COUNT(cliente) dá 3.
+        Ana recebeu dois, mas é uma pessoa só: COUNT(DISTINCT cliente) dá 2.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT COUNT(*), COUNT(cliente), COUNT(___ cliente) FROM disparos_mini
+      opcoes: ["DISTINCT", "ALL", "UNIQUE"]
+      resposta: 0
+    armadilha: >-
+      Contar linhas em vez de clientes: quem recebeu a mesma oferta duas vezes vale 2 no COUNT(*) e 1 no COUNT(DISTINCT cliente_id).
+
+  - id: group-by
+    titulo: Um resumo por grupo com GROUP BY
+    resumo: >-
+      GROUP BY junta as linhas com o mesmo valor e devolve uma linha por grupo.
+      Toda coluna do SELECT precisa estar no GROUP BY ou dentro de uma agregação.
+      Todos os NULL da coluna viram um grupo só.
+      O banco segue esta ordem: FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY e LIMIT.
+    exemplo_resolvido:
+      consulta: SELECT canal, COUNT(*) AS ofertas FROM ofertas_mini GROUP BY canal ORDER BY canal
+      tabela_mini:
+        nome: ofertas_mini
+        colunas: [id INTEGER, canal VARCHAR]
+        linhas:
+          - [1, app]
+          - [2, email]
+          - [3, app]
+          - [4, null]
+          - [5, null]
+      resultado: "app, 2 | email, 1 | NULL, 2"
+      comentario: >-
+        Cinco linhas viram três grupos. As duas ofertas sem canal formam o grupo NULL, que o DuckDB põe no fim do ORDER BY.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT canal, COUNT(*) AS ofertas FROM ofertas_mini GROUP BY ___ ORDER BY canal
+      opcoes: ["canal", "canal, id", "id"]
+      resposta: 0
+    armadilha: >-
+      Coluna a mais no GROUP BY parte os grupos: com GROUP BY canal, id, cada oferta vira um grupo e todo COUNT dá 1.
+      Coluna no SELECT que não está no GROUP BY nem numa agregação dá erro.
+
+  - id: having
+    titulo: Filtrar grupos com HAVING
+    resumo: >-
+      WHERE filtra linhas antes de agrupar; HAVING filtra grupos depois de agregar.
+      Condição com COUNT, SUM ou AVG vai no HAVING: no WHERE ela dá erro, porque a contagem ainda não existe.
+      Condição sobre cada linha, como valor, data ou tipo, fica no WHERE.
+    exemplo_resolvido:
+      consulta: >-
+        SELECT cliente, COUNT(*) AS saques FROM saques_mini
+        WHERE valor >= 100
+        GROUP BY cliente
+        HAVING COUNT(*) > 1
+        ORDER BY cliente
+      tabela_mini:
+        nome: saques_mini
+        colunas: [id INTEGER, cliente VARCHAR, valor INTEGER]
+        linhas:
+          - [1, Ana, 50]
+          - [2, Ana, 200]
+          - [3, Ana, 300]
+          - [4, Bruno, 500]
+          - [5, Bruno, 20]
+          - [6, Carla, 150]
+          - [7, Carla, 400]
+      resultado: "Ana, 2 | Carla, 2"
+      comentario: >-
+        O WHERE tira os saques abaixo de 100 (o de 50 da Ana e o de 20 do Bruno) antes de contar.
+        Bruno fica com um saque só, e o HAVING corta o grupo dele.
+    exemplo_lacuna:
+      consulta_com_lacuna: >-
+        SELECT cliente, COUNT(*) AS saques FROM saques_mini
+        WHERE valor >= 100
+        GROUP BY cliente
+        ___
+        ORDER BY cliente
+      opcoes: ["HAVING COUNT(*) > 1", "HAVING COUNT(*) >= 1", "WHERE COUNT(*) > 1"]
+      resposta: 0
+    armadilha: >-
+      HAVING saques > 1, com o apelido, funciona no DuckDB e dá erro no Postgres e no SQL Server.
+      Repita a agregação: HAVING COUNT(*) > 1 funciona em todos.
+
+  - id: case-when
+    titulo: Criar categorias com CASE WHEN
+    resumo: >-
+      CASE testa as condições WHEN na ordem e devolve o THEN da primeira verdadeira.
+      Se nenhuma for verdadeira e não houver ELSE, o resultado é NULL.
+      Dentro de SUM, vira contagem condicional: SUM(CASE WHEN aceita THEN 1 ELSE 0 END) conta as aceitas.
+      Alguns bancos têm FILTER ou count_if para isso, mas o CASE funciona em todos.
+    exemplo_resolvido:
+      consulta: >-
+        SELECT id,
+          CASE WHEN renda < 0 THEN 'inválida'
+               WHEN renda < 3000 THEN 'baixa'
+               WHEN renda < 10000 THEN 'média'
+               ELSE 'alta' END AS faixa
+        FROM rendas_mini ORDER BY id
+      tabela_mini:
+        nome: rendas_mini
+        colunas: [id INTEGER, renda INTEGER]
+        linhas:
+          - [1, -50]
+          - [2, 2500]
+          - [3, 3000]
+          - [4, 10000]
+      resultado: "1, inválida | 2, baixa | 3, média | 4, alta"
+      comentario: >-
+        A renda -50 também é menor que 3000, mas a primeira WHEN verdadeira vence: fica 'inválida'.
+        O 3000 não é menor que 3000 e cai em 'média'; o 10000 não cai em nenhuma WHEN e vai para o ELSE.
+    exemplo_lacuna:
+      consulta_com_lacuna: >-
+        SELECT id,
+          CASE WHEN renda < 0 THEN 'inválida'
+               WHEN renda < 3000 THEN 'baixa'
+               WHEN renda < 10000 THEN 'média'
+               ___ END AS faixa
+        FROM rendas_mini ORDER BY id
+      opcoes: ["ELSE 'alta'", "WHEN renda > 10000 THEN 'alta'", "ELSE NULL"]
+      resposta: 0
+    armadilha: >-
+      CASE sem ELSE devolve NULL para o que não cai em nenhuma WHEN, como a renda de exatamente 10000 com WHEN renda > 10000.
+      No GROUP BY, esses NULL viram um grupo a mais.
+
+  - id: media-de-medias
+    titulo: Média de médias engana
+    resumo: >-
+      A média das taxas trata uma campanha de 10 ofertas igual a uma de 1.000.
+      A taxa geral certa é o total de aceitas dividido pelo total de ofertas, que pesa cada grupo pelo tamanho.
+      Quando grupos de tamanhos e misturas diferentes se juntam, o total pode até inverter o que cada grupo mostra (paradoxo de Simpson).
+      Antes de comparar médias, veja quantas linhas há em cada grupo.
+    exemplo_resolvido:
+      consulta: >-
+        SELECT ROUND(AVG(100.0 * aceitas / ofertas), 1) AS media_das_taxas,
+               ROUND(100.0 * SUM(aceitas) / SUM(ofertas), 1) AS taxa_geral
+        FROM taxas_mini
+      tabela_mini:
+        nome: taxas_mini
+        colunas: [campanha VARCHAR, ofertas INTEGER, aceitas INTEGER]
+        linhas:
+          - [A, 10, 5]
+          - [B, 1000, 50]
+      resultado: "27.5, 5.4"
+      comentario: >-
+        As taxas são 50% e 5%, e a média delas dá 27.5%. Mas das 1.010 ofertas só 55 foram aceitas: 5.4%.
+        A campanha pequena puxou a média para cima.
+    exemplo_lacuna:
+      consulta_com_lacuna: >-
+        SELECT ROUND(AVG(100.0 * aceitas / ofertas), 1) AS media_das_taxas,
+               ROUND(100.0 * ___, 1) AS taxa_geral
+        FROM taxas_mini
+      opcoes: ["SUM(aceitas) / SUM(ofertas)", "AVG(aceitas / ofertas)", "SUM(aceitas) / COUNT(*)"]
+      resposta: 0
+    armadilha: >-
+      "A média das taxas das campanhas" não é "a taxa de conversão". Some os numeradores e os denominadores antes de dividir.

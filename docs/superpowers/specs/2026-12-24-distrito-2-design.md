@@ -203,3 +203,14 @@ baixar `.wasm`; `#/nivelamento/2` mostra o primeiro item.
    não de números fixos; números do texto conferidos num teste.
 5. **Prever-saida com DOUBLE** (`2.0`, `33.333333333333336`) → mini-tabelas com resultados exatos ou ROUND.
 6. **Tamanho**: +~1.250 linhas no Aurora; carga no navegador e build do artifact conferidos no e2e.
+
+## Conferido
+- **Task A2 (cartões e nivelamento do D2), 24/12/2026:** tentei de novo a doc oficial (`duckdb.org/docs/stable/sql/query_syntax/groupby`)
+  e a rede seguiu fechada (proxy recusou `duckdb.org`, HTTP 403). As afirmações dos cartões
+  (`content/conceitos/d2.yaml`) e do nivelamento (`content/nivelamento/d2.yaml`) ficam **conferidas no DuckDB local**
+  (v1.5.4, `tests/node/duckNode.ts`), não na doc. O teste roda cada exemplo resolvido, cada opção da lacuna e cada resposta
+  do nivelamento no motor; além disso conferi à mão: agregação sem linhas → `0, NULL, NULL, NULL, NULL`
+  (COUNT, SUM, AVG, MIN, MAX); `HAVING n > 1` com alias funciona no DuckDB; `COUNT(UNIQUE x)` e `WHERE` depois do
+  `GROUP BY` dão erro de sintaxe; `AVG(COALESCE(x, 0))` conta o NULL como 0; o grupo NULL sai no fim do `ORDER BY`.
+  As notas sobre outros bancos (alias no HAVING recusado no Postgres/SQL Server, MySQL antigo aceitando coluna fora do
+  GROUP BY, FILTER e count_if só em alguns bancos) vêm da tabela da seção 1, sem conferência na doc nesta sessão.
