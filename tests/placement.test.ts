@@ -174,6 +174,89 @@ describe('nivelamento do Distrito 1 conferido no DuckDB', () => {
   });
 });
 
+// Conceitos do Distrito 2 (lista fixa enquanto os casos do D2 não existem; a C1 troca por casesOfDistrict(2)).
+const D2 = ['agregacao', 'contagem-distinta', 'group-by', 'having', 'case-when', 'media-de-medias'];
+
+describe('nivelamento do Distrito 2', () => {
+  const itens = placementItems(2);
+  const n = (k: string) => itens.filter((i) => i.conceitos.includes(k)).length;
+  it('distrito 2: 12 a 14 itens, ids únicos, cada conceito com ≥ 2 itens e having e media-de-medias com ≥ 3', () => {
+    expect(placementOf(2)?.nome).toBeTruthy();
+    expect(itens.length).toBeGreaterThanOrEqual(12);
+    expect(itens.length).toBeLessThanOrEqual(14);
+    expect(new Set(itens.map((i) => i.id)).size).toBe(itens.length);
+    for (const it of itens) for (const k of it.conceitos) expect(D2, `${it.id}: ${k}`).toContain(k);
+    for (const k of D2) expect(n(k), k).toBeGreaterThanOrEqual(2);
+    expect(n('having')).toBeGreaterThanOrEqual(3);
+    expect(n('media-de-medias')).toBeGreaterThanOrEqual(3);
+  });
+  it('distrito 2: mistura os três tipos, e as mini-tabelas terminam em _mini sem colidir com o Banco Aurora', () => {
+    expect(new Set(itens.map((i) => i.tipo))).toEqual(new Set(['prever-saida', 'achar-erro', 'logica']));
+    const aurora = new Set(auroraSchema().map((t) => t.name));
+    for (const it of itens) if (it.tabela) {
+      expect(it.tabela.nome).toMatch(/_mini$/);
+      expect(aurora.has(it.tabela.nome)).toBe(false);
+    }
+  });
+});
+
+describe('nivelamento do Distrito 2 conferido no DuckDB', () => {
+  let A: NodeRunner;
+  beforeAll(async () => { A = await createNodeRunner(1); });
+  const lit = (v: string | number | null) => (v === null ? 'NULL' : typeof v === 'number' ? String(v) : `'${v.replace(/'/g, "''")}'`);
+  async function rodarNaMini(t: MiniTabela, sql: string): Promise<string> {
+    await A.exec(`CREATE OR REPLACE TEMP TABLE ${t.nome} (${t.colunas.join(', ')})`);
+    try {
+      if (t.linhas.length) await A.exec(`INSERT INTO ${t.nome} VALUES ${t.linhas.map((r) => `(${r.map(lit).join(', ')})`).join(', ')}`);
+      return serializeRows((await A.run(sql)).rows);
+    } finally {
+      await A.exec(`DROP TABLE IF EXISTS ${t.nome}`);
+    }
+  }
+  const itens = placementItems(2);
+  const byId = (id: string): PlacementItem => itens.find((i) => i.id === id)!;
+  const certa = (id: string) => byId(id).opcoes[byId(id).resposta];
+
+  it.each(itens.filter((i) => i.tipo === 'prever-saida').map((i) => [i.id, i] as [string, PlacementItem]))('distrito 2: cada resposta de prever-saida é a saída real no DuckDB (%s)', async (_id, it) => {
+    expect(await rodarNaMini(it.tabela!, it.consulta!)).toBe(it.opcoes[it.resposta]);
+  });
+
+  it.each(itens.filter((i) => i.tipo === 'achar-erro').map((i) => [i.id, i] as [string, PlacementItem]))('distrito 2: consulta_certa e consulta_errada dos achar-erro rodam e diferem (%s)', async (_id, it) => {
+    const errada = it.consultaErrada!.split('\n'), boa = it.consultaCerta!.split('\n');
+    expect(boa).toHaveLength(errada.length);
+    errada.forEach((l, k) => { if (k + 1 !== it.linhaDoErro) expect(boa[k]).toBe(l); else expect(boa[k]).not.toBe(l); });
+    const [rc, re] = [await A.run(it.consultaCerta!), await A.run(it.consultaErrada!)];
+    expect(rc.rows.length).toBeGreaterThan(0);
+    expect(serializeRows(re.rows)).not.toBe(serializeRows(rc.rows));
+  });
+
+  it('n2-05: coluna fora do GROUP BY e fora de agregação dá erro', async () => {
+    await expect(A.run('SELECT cidade, nome, COUNT(*) FROM clientes GROUP BY cidade')).rejects.toThrow(/GROUP BY/);
+    expect(certa('n2-05')).toMatch(/^Erro/);
+  });
+
+  it('n2-07: agregação no WHERE dá erro', async () => {
+    await expect(A.run("SELECT conta_id, COUNT(*) FROM transacoes WHERE COUNT(*) > 3 GROUP BY conta_id")).rejects.toThrow(/aggregate/i);
+    expect(certa('n2-07')).toMatch(/^Erro/);
+  });
+
+  it('n2-11: média das taxas × taxa geral', async () => {
+    const r = (await A.run(`SELECT ROUND(AVG(100.0 * aceitas / ofertas), 1), ROUND(100.0 * SUM(aceitas) / SUM(ofertas), 1)
+      FROM (VALUES ('A', 20, 10), ('B', 180, 9)) t(campanha, ofertas, aceitas)`)).rows[0];
+    expect(r).toEqual(['27.5', '9.5']);
+    expect(certa('n2-11')).toMatch(/^9,5%/);
+  });
+
+  it('n2-13: a agência vence em cada segmento e perde no total (Simpson)', async () => {
+    const t = `(VALUES ('agencia', 'varejo', 90, 9), ('agencia', 'alta_renda', 10, 4), ('app', 'varejo', 20, 1), ('app', 'alta_renda', 80, 24)) t(canal, segmento, ofertas, aceitas)`;
+    const seg = (await A.run(`SELECT segmento, canal, 100.0 * aceitas / ofertas FROM ${t} ORDER BY segmento, canal`)).rows;
+    expect(seg).toEqual([['alta_renda', 'agencia', '40.0'], ['alta_renda', 'app', '30.0'], ['varejo', 'agencia', '10.0'], ['varejo', 'app', '5.0']]);
+    const tot = (await A.run(`SELECT canal, 100.0 * SUM(aceitas) / SUM(ofertas) FROM ${t} GROUP BY canal ORDER BY canal`)).rows;
+    expect(tot).toEqual([['agencia', '13.0'], ['app', '25.0']]);
+    expect(certa('n2-13')).toMatch(/^A agência/);
+  });
+});
+
 describe('domínio pelo nivelamento', () => {
   const itens = [
     { conceitos: ['a'] }, { conceitos: ['a', 'b'] }, { conceitos: ['c'] }, { conceitos: ['d'] },
