@@ -272,6 +272,86 @@ describe('Distrito 2', () => {
   });
 });
 
+describe('Distrito 3', () => {
+  const D3 = ['chaves', 'inner-join', 'cardinalidade', 'left-join', 'anti-join', 'self-join'];
+  const cs = () => casesOfDistrict(3);
+  /** Consultas oficiais do caso e das etapas. */
+  const oficiais = (c: Case) => [c.consultaOficial, ...(c.etapas ?? []).map((e) => e.consultaOficial)].filter(Boolean) as string[];
+  it('cada conceito em ≥ 3 casos e só os 6 do spec', () => {
+    for (const k of D3) expect(cs().filter((c) => c.conceitos.includes(k)).length, k).toBeGreaterThanOrEqual(3);
+    expect([...new Set(cs().flatMap((c) => c.conceitos))].sort()).toEqual([...D3].sort());
+  });
+  it('18 casos com a distribuição do spec e um chefe anti-decoreba (d3-18)', () => {
+    expect(cs()).toHaveLength(18);
+    const porTipo: Record<string, number> = {};
+    for (const c of cs()) porTipo[c.tipo] = (porTipo[c.tipo] ?? 0) + 1;
+    expect(porTipo).toEqual({ investigacao: 8, 'prever-saida': 2, 'achar-erro': 3, 'dados-sujos': 2, logica: 2, 'montar-pecas': 1 });
+    const chefes = cs().filter((c) => c.chefe);
+    expect(chefes.map((c) => c.id)).toEqual(['d3-18']);
+    expect(chefes[0].correcao.antiDecoreba).toBe(true);
+  });
+  it('ordem 1..18 com o chefe por último', () => {
+    expect(cs().map((c) => c.ordem)).toEqual(cs().map((_, i) => i + 1));
+    expect(cs()[cs().length - 1].id).toBe('d3-18');
+  });
+  it('todo caso tem reflexão e área; lógica com 90 s e ≥ 2 variantes; prever-saida com tabela_2', () => {
+    for (const c of cs()) {
+      expect(c.reflexao, c.id).toBeTruthy();
+      expect(c.area, c.id).toBeTruthy();
+    }
+    const logica = cs().filter((c) => c.tipo === 'logica');
+    expect(logica.length).toBe(2);
+    for (const c of logica) {
+      expect(c.tempoLimite, c.id).toBe(90);
+      expect(c.variantes.length, c.id).toBeGreaterThanOrEqual(2);
+    }
+    const prever = cs().filter((c) => c.tipo === 'prever-saida');
+    expect(prever.map((c) => c.id)).toEqual(['d3-02', 'd3-05']);
+    for (const c of prever) {
+      expect(c.tabela2?.nome, c.id).toMatch(/_mini$/);
+      expect(c.variantes.length, c.id).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('consultas oficiais do D3: JOIN explícito com ON, sem vírgula no FROM, USING, NATURAL, RIGHT, FULL, SELECT *, subconsulta ou CTE', () => {
+    let comJoin = 0;
+    for (const c of cs()) {
+      for (const sql of oficiais(c)) {
+        const partes = sql.split(/\bJOIN\b/i);
+        if (partes.length > 1) comJoin++;
+        // Cada JOIN tem o seu ON antes do próximo JOIN (ou do fim).
+        for (const p of partes.slice(1)) expect(p, `${c.id}: JOIN sem ON`).toMatch(/\bON\b/i);
+        expect(sql, `${c.id}: vírgula no FROM`).not.toMatch(/\b(FROM|JOIN)\s+\w+(\s+(AS\s+)?(?!ON\b|WHERE\b|GROUP\b|ORDER\b|LEFT\b|INNER\b|JOIN\b)\w+)?\s*,/i);
+        expect(sql, `${c.id}: USING/NATURAL/RIGHT/FULL/SEMI/ANTI/ASOF/POSITIONAL`).not.toMatch(/\bUSING\b|\bNATURAL\b|\bRIGHT\s+(OUTER\s+)?JOIN\b|\bFULL\b|\b(SEMI|ANTI|ASOF|POSITIONAL)\s+JOIN\b/i);
+        expect(sql, `${c.id}: SELECT *`).not.toMatch(/\bSELECT\s+(DISTINCT\s+)?\*/i);
+        expect(sql.match(/\bSELECT\b/gi) ?? [], `${c.id}: sem subconsulta`).toHaveLength(1);
+        expect(sql, `${c.id}: sem CTE`).not.toMatch(/^\s*WITH\b/i);
+        expect(portabilityNotes(sql), `${c.id}: portável`).toEqual([]);
+      }
+    }
+    expect(comJoin).toBeGreaterThanOrEqual(14);
+  });
+  it('só o d3-12 tem subconsulta, e só na consulta_errada', () => {
+    const comSub: string[] = [];
+    for (const c of cs()) {
+      const todas: [string, string | undefined][] = [
+        ['consulta_oficial', c.consultaOficial], ['consulta_errada', c.consultaErrada], ['consulta', c.consulta],
+        ...(c.etapas ?? []).map((e, i): [string, string] => [`etapa ${i + 1}`, e.consultaOficial]),
+        ...c.variantes.map((v, i): [string, string | undefined] => [`variante ${i + 1}`, v.consulta]),
+      ];
+      for (const [onde, sql] of todas) if (sql && (sql.match(/\bSELECT\b/gi) ?? []).length > 1) comSub.push(`${c.id} ${onde}`);
+    }
+    expect(comSub).toEqual(['d3-12 consulta_errada']);
+    expect(casesOfDistrict(3).find((c) => c.id === 'd3-12')!.consultaErrada).toMatch(/NOT IN \(SELECT/i);
+  });
+  it('d3-15 tem 2 etapas', () => {
+    const d315 = cs().find((c) => c.id === 'd3-15')!;
+    expect(d315.tipo).toBe('investigacao');
+    expect(d315.etapas).toHaveLength(2);
+    for (const e of d315.etapas!) expect(e.consultaOficial).toMatch(/\bLEFT JOIN\b[\s\S]*\bIS NULL\b/i);
+    expect(cs().filter((c) => (c.etapas ?? []).length > 0).map((c) => c.id)).toEqual(['d3-15']);
+  });
+});
+
 describe('Distrito 1: números citados nas histórias e explicações (base de treino, semente 1)', () => {
   const caso = (id: string) => cases.find((c) => c.id === id)!;
   const oficial = async (id: string) => (await A.run(caso(id).consultaOficial!)).rows;

@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Builda, sobe o preview e roda os testes de ponta a ponta (smoke e Trilha de Seleção).
+# Builda, sobe o preview e roda os testes de ponta a ponta (smoke e Trilha de Seleção). O preview é derrubado no
+# fim, também em falha ou interrupção (scripts/preview.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/preview.sh
 npm run build >/dev/null
-setsid npx vite preview --port 4173 --strictPort >/dev/null 2>&1 &
-PID=$!
-trap 'kill -- -$PID 2>/dev/null || true' EXIT  # o grupo todo: o npx deixa o vite como filho
-sleep 2
+subir_preview
 node tests/e2e/smoke.cjs
 node tests/e2e/trilha.cjs

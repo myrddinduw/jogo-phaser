@@ -59,3 +59,17 @@ export function textoComoAbrir(info: ComoAbrir): string {
   if (info.chefeResolvido) return `Para abrir ${alvo}: ${conceitos} · ${chefe} ✓`;
   return `Para abrir ${alvo}: ${conceitos} e resolva ${chefe}`;
 }
+
+/**
+ * Avisos do mapa: para cada distrito com casos que ainda está trancado, o texto do que falta (textoComoAbrir).
+ * O prédio trancado com aviso responde ao toque mostrando esse texto. Distritos sem casos não entram.
+ */
+export function avisosDoMapa(p: Progress, cases: Case[]): Map<number, string> {
+  const out = new Map<number, string>();
+  const comCasos = [...new Set(cases.map((c) => c.distrito))].sort((a, b) => a - b);
+  for (const n of comCasos) {
+    const info = comoAbrirDistrito(n, p, cases);
+    if (info && !info.aberto) out.set(n, textoComoAbrir(info));
+  }
+  return out;
+}

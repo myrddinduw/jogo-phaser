@@ -1,4 +1,5 @@
-// Teste de ponta a ponta no Chromium headless sobre o `vite preview` (porta 4173).
+// Teste de ponta a ponta no Chromium headless sobre o `vite preview` (porta 4173): D1, D2 (d2-14 em etapas) e D3
+// (Câmara trancada e aberta, mapa, d3-03, trava de linhas, d3-15 em etapas, d3-02 com duas mini-tabelas no celular).
 const fs = require('fs');
 const { chromium } = require('playwright');
 const BASE = process.env.E2E_BASE || 'http://localhost:4173/'; // E2E_BASE: outro servidor
@@ -268,6 +269,131 @@ async function openCase(page, id) {
   check((await d2.locator('.choice h3, .bugline h3').first().innerText()).includes('Dois contatos estão sem e-mail'), '#/nivelamento/2 mostra o primeiro item do D2');
   await d2Ctx.close();
 
+  // ---------- Distrito 3 (Câmara de Compensação) ----------
+  const D2_CONCEITOS = ['agregacao', 'contagem-distinta', 'group-by', 'having', 'case-when', 'media-de-medias'];
+  const resolvido = (id) => ({ caseId: id, solved: true, hintsUsed: 0, wrongAttempts: 0, errosTolerados: 2, solvedAt: '2026-12-25T10:00:00.000Z', updatedAt: '2026-12-25T10:00:00.000Z' });
+  const PROGRESSO_D3 = JSON.stringify({
+    records: { 'd1-15': resolvido('d1-15'), 'd2-18': resolvido('d2-18') },
+    reviews: {}, events: [], historias: {},
+    placement: { concepts: [...D1_CONCEITOS, ...D2_CONCEITOS], updatedAt: '2026-12-25T10:00:00.000Z' },
+  });
+  /** Toca no prédio do distrito n no mapa (o canvas é 960x540 em escala FIT; o prédio fica 18 px acima do ponto). */
+  async function tocarPredio(page, x, y) {
+    await page.waitForSelector('.map canvas');
+    await page.waitForTimeout(500);
+    const box = await page.locator('.map canvas').boundingBox();
+    const k = box.width / 960;
+    await page.mouse.click(box.x + x * k, box.y + (y - 18) * k);
+  }
+  const CAMARA = { x: 410, y: 455 };
+  /** Executa; se o passo da previsão abrir (primeira execução do caso), pula. Devolve o instante do toque. */
+  async function executarPulandoPrevisao(page) {
+    await page.keyboard.press('Escape'); // fecha o autocompletar
+    await page.click('text=▶ Executar');
+    const t = Date.now();
+    await page.waitForTimeout(200);
+    if (await page.locator('.previsao').count()) await page.click('.previsao >> text=Pular');
+    return t;
+  }
+
+  // Com o D1 dominado mas sem o D2: a Câmara aparece trancada, na lista e no mapa.
+  const d3TrancCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await d3TrancCtx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, PROGRESSO_D2]);
+  const d3Tranc = await d3TrancCtx.newPage();
+  watch(d3Tranc);
+  await d3Tranc.goto(BASE + '#/');
+  await d3Tranc.waitForSelector('#distrito-3.trancado');
+  check((await d3Tranc.locator('#distrito-3.trancado').innerText()).includes('Para abrir a Câmara de Compensação')
+    && await d3Tranc.locator('#distrito-3 .case-list').count() === 0, 'Câmara de Compensação (D3) trancada sem o D2 dominado, com o que falta para abrir');
+  check(await d3Tranc.locator('.map-aviso').count() === 0, 'mapa: nenhum aviso antes de tocar no prédio trancado');
+  await tocarPredio(d3Tranc, CAMARA.x, CAMARA.y);
+  await d3Tranc.waitForSelector('.map-aviso', { timeout: 5000 });
+  check((await d3Tranc.locator('.map-aviso').innerText()).includes('Para abrir a Câmara de Compensação: domine os 6 conceitos da Tesouraria'),
+    `mapa: tocar no prédio trancado mostra o que falta (${await d3Tranc.locator('.map-aviso').innerText()})`);
+  await d3TrancCtx.close();
+
+  const d3Ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await d3Ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, PROGRESSO_D3]);
+  const d3 = await d3Ctx.newPage();
+  watch(d3);
+  await d3.goto(BASE + '#/');
+  await d3.waitForSelector('#distrito-3:not(.trancado)');
+  check((await d3.locator('#distrito-3 h2').innerText()).includes('Câmara de Compensação'), 'Câmara de Compensação aberta com o D2 dominado e o chefe d2-18 resolvido');
+  check(await d3.locator('#distrito-3 .case-list li').count() === 18, 'Câmara de Compensação lista os 18 casos');
+  await tocarPredio(d3, CAMARA.x, CAMARA.y);
+  await d3.waitForTimeout(300);
+  check(await d3.locator('.map-aviso').count() === 0, 'mapa: o prédio aberto não mostra aviso de trancado');
+  // O toque no prédio rolou a página até a lista: tocar num caso abre o caso (não um prédio pela posição velha do mapa).
+  await d3.locator('#distrito-3 .case-list a').first().click();
+  await d3.waitForSelector('.case');
+  check(d3.url().endsWith('#/caso/d3-01'), `depois de rolar pelo mapa, tocar no primeiro caso da lista abre o d3-01 (${d3.url()})`);
+
+  // d3-03: o cartão inner-join abre antes do caso, e a consulta digitada resolve.
+  await d3.goto(BASE + '#/caso/d3-03');
+  await d3.waitForSelector('.case');
+  const titulosD3 = [];
+  const entendiD3 = d3.locator('text=Entendi, ir para o caso');
+  while (await entendiD3.count()) { titulosD3.push(await d3.locator('.concept h3').innerText()); await entendiD3.click(); await d3.waitForTimeout(50); }
+  check(titulosD3.includes('INNER JOIN, só os pares'), `d3-03 abre o cartão inner-join (${titulosD3.join(' | ')})`);
+  await typeSql(d3, "SELECT e.categoria, COUNT(*) AS compras, SUM(t.valor) AS total FROM cartoes_transacoes t JOIN estabelecimentos e ON e.id = t.estabelecimento_id WHERE t.status = 'aprovada' GROUP BY e.categoria ORDER BY e.categoria");
+  await entregarPrevendo(d3, '2–10');
+  await d3.waitForSelector('text=Caso resolvido', { timeout: 90000 });
+  check(true, 'caso d3-03 resolvido com a consulta digitada');
+
+  // Produto acidental (FROM com vírgula, sem WHERE): a trava de linhas responde em segundos, com a mensagem do ON.
+  await openCase(d3, 'd3-13');
+  await typeSql(d3, 'SELECT * FROM cartoes_transacoes t, liquidacoes l');
+  const tProd = await executarPulandoPrevisao(d3);
+  await d3.waitForSelector('.error >> text=Um JOIN sem a condição completa multiplica linhas', { timeout: 10000 });
+  // Antes, depois de tocar no mapa e sair do início, o Phaser ainda tratava toques fora do canvas pela posição velha
+  // e um toque aqui (no "Pular" da previsão) abria o Centro de Seleção.
+  check(d3.url().endsWith('#/caso/d3-13'), `depois de tocar no mapa e sair do início, tocar no caso não abre outro lugar (${d3.url()})`);
+  const msProd = Date.now() - tProd;
+  const msgProd = await d3.locator('.error').innerText();
+  check(msProd < 10000 && /Sua consulta gerou [\d.]+ linhas/.test(msgProd), `produto acidental para em ${msProd} ms com a mensagem da trava (${msgProd.trim()})`);
+  await typeSql(d3, 'SELECT 41 + 1 AS resposta');
+  await d3.click('text=▶ Executar');
+  await d3.waitForSelector('.result td >> text=42', { timeout: 20000 });
+  check(true, 'depois da trava, a consulta seguinte funciona');
+
+  // d3-15 em duas etapas (anti-join dos dois lados).
+  const D3_ETAPA1 = "SELECT t.id, t.cartao_id, t.valor FROM cartoes_transacoes t LEFT JOIN liquidacoes l ON l.transacao_id = t.id WHERE t.status = 'aprovada' AND l.id IS NULL ORDER BY t.id";
+  const D3_ETAPA2 = 'SELECT l.id, l.transacao_id, l.valor FROM liquidacoes l LEFT JOIN cartoes_transacoes t ON t.id = l.transacao_id WHERE t.id IS NULL ORDER BY l.id';
+  await openCase(d3, 'd3-15');
+  check((await d3.locator('.question.etapa').innerText()).startsWith('Etapa 1 de 2'), 'd3-15 mostra só a etapa 1');
+  await typeSql(d3, D3_ETAPA1);
+  await entregarPrevendo(d3, '2–10');
+  await d3.waitForSelector('text=Etapa 1 de 2 certa', { timeout: 60000 });
+  check(await d3.locator('.etapa-certa .result tbody tr').count() === 3 && await d3.locator('text=Caso resolvido').count() === 0,
+    'd3-15: a etapa 1 certa mostra as 3 compras sem liquidação e não resolve o caso');
+  await d3.click('text=Ir para a etapa 2');
+  await d3.waitForSelector('.question.etapa >> text=Etapa 2 de 2');
+  await typeSql(d3, D3_ETAPA2);
+  await entregarPrevendo(d3, '2–10');
+  await d3.waitForSelector('text=Caso resolvido', { timeout: 90000 });
+  const recD315 = await d3.evaluate((k) => JSON.parse(localStorage.getItem(k)).records['d3-15'], STORAGE_KEY);
+  check(recD315?.solved === true, 'd3-15 resolvido na etapa 2');
+
+  await d3.goto(BASE + '#/nivelamento/3');
+  await d3.waitForSelector('text=Nivelamento: Câmara de Compensação');
+  await d3.click('text=Começar');
+  await d3.waitForSelector('text=Pergunta 1 de');
+  check((await d3.locator('.choice h3, .bugline h3').first().innerText()).includes('Qual condição liga cartoes k a clientes c?'), '#/nivelamento/3 mostra o primeiro item do D3');
+  await d3Ctx.close();
+
+  // Celular no modo completo: a trava também responde em segundos.
+  const phoneFullCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await phoneFullCtx.addInitScript(() => { localStorage.setItem('detetive.modo', 'completo'); });
+  const phoneFull = await phoneFullCtx.newPage();
+  watch(phoneFull);
+  await openCase(phoneFull, 'd3-13');
+  await typeSql(phoneFull, 'SELECT * FROM cartoes_transacoes t, liquidacoes l');
+  const tProdCel = await executarPulandoPrevisao(phoneFull);
+  await phoneFull.waitForSelector('.error >> text=Um JOIN sem a condição completa multiplica linhas', { timeout: 15000 });
+  const msProdCel = Date.now() - tProdCel;
+  check(msProdCel < 10000, `celular (modo completo): produto acidental para em ${msProdCel} ms com a mensagem da trava`);
+  await phoneFullCtx.close();
+
   // ---------- Celular (modo leve) ----------
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const phone = await ctx.newPage();
@@ -346,6 +472,19 @@ async function openCase(page, id) {
   await phone.click('text=Confirmar resposta');
   await phone.waitForSelector('text=Caso resolvido');
   check(true, 'd2-02 resolvido no celular (modo leve)');
+  // d3-02 (prever-saida com duas mini-tabelas) no modo leve: as duas aparecem, com o nome, sem rolagem para o lado.
+  await openCase(phone, 'd3-02');
+  const nomesMinis = await phone.locator('.minis .mini code').allInnerTexts();
+  check(JSON.stringify(nomesMinis) === JSON.stringify(['cartoes_mini', 'clientes_mini']), `d3-02 no celular mostra as duas mini-tabelas (${nomesMinis})`);
+  const largura = await phone.evaluate(() => ({ doc: document.documentElement.scrollWidth, tela: innerWidth }));
+  check(largura.doc <= largura.tela, `d3-02 no celular sem rolagem horizontal (${largura.doc} ≤ ${largura.tela})`);
+  const caixas = await phone.locator('.minis .mini').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top }; }));
+  check(caixas.length === 2 && caixas.every((c) => c.left >= 0 && c.right <= 390), `as duas mini-tabelas cabem na largura do celular (${JSON.stringify(caixas)})`);
+  await phone.click('.option:text-is("10, Ana | 11, Ana")');
+  await phone.click('text=Tenho certeza');
+  await phone.click('text=Confirmar resposta');
+  await phone.waitForSelector('text=Caso resolvido');
+  check(true, 'd3-02 resolvido no celular (modo leve)');
   // Caso de SQL aberto no celular: o pré-aquecimento do banco (requestIdleCallback) não pode rodar no modo leve.
   await phone.goto(BASE + '#/caso/d1-01');
   await phone.waitForSelector('.case');

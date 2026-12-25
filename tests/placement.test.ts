@@ -316,13 +316,14 @@ describe('registro das respostas do nivelamento', () => {
   });
 });
 
-// Conceitos do Distrito 3 (lista fixa enquanto os casos do D3 não existem; a C1 troca por casesOfDistrict(3)).
-const D3 = ['chaves', 'inner-join', 'cardinalidade', 'left-join', 'anti-join', 'self-join'];
+// Conceitos do Distrito 3: os que os casos do distrito usam.
+const D3 = [...new Set(casesOfDistrict(3).flatMap((c) => c.conceitos))];
 
 describe('nivelamento do Distrito 3', () => {
   const itens = placementItems(3);
   const n = (k: string) => itens.filter((i) => i.conceitos.includes(k)).length;
   it('distrito 3: 14 itens, ids únicos, cada conceito com ≥ 2 itens e cardinalidade e anti-join com ≥ 3', () => {
+    expect(D3).toHaveLength(6);
     expect(placementOf(3)?.nome).toBeTruthy();
     expect(itens).toHaveLength(14);
     expect(new Set(itens.map((i) => i.id)).size).toBe(itens.length);

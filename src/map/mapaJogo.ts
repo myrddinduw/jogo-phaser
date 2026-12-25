@@ -63,16 +63,21 @@ export function montarMapa(host: HTMLElement, state: MapState, animar: boolean):
     g.scale.updateBounds();
   }
   const g = jogo;
-  // O laço pode estar dormindo: atualiza a posição do canvas antes de o Phaser tratar o ponteiro.
+  // O Phaser também escuta mousedown/mouseup na janela inteira (toque fora do canvas) e acha o prédio pela posição
+  // guardada do canvas. Com o laço dormindo essa posição fica velha (a página rolou): um toque num link abaixo do
+  // mapa caía no Centro de Seleção. Por isso a posição é atualizada a cada toque em qualquer lugar da página, antes
+  // do Phaser (captura na janela), e a entrada fica desligada enquanto o mapa está desmontado.
   const atualizar = () => g.scale.updateBounds();
-  host.addEventListener('pointerdown', atualizar, true);
+  window.addEventListener('pointerdown', atualizar, true);
   host.addEventListener('pointermove', atualizar, true);
+  g.input.enabled = true;
   aplicar();
   return {
     setVisivel(v) { estado.visivel = v; aplicar(); },
     desmontar() {
-      host.removeEventListener('pointerdown', atualizar, true);
+      window.removeEventListener('pointerdown', atualizar, true);
       host.removeEventListener('pointermove', atualizar, true);
+      g.input.enabled = false;
       estado.montado = false;
       aplicar();
     },

@@ -8,9 +8,12 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `npm run dev` — servidor de desenvolvimento (porta 5173)
 - `npm test` — testes (Vitest): lógica, motor SQL e **todo o conteúdo** (roda cada consulta oficial no DuckDB)
 - `npm run typecheck` · `npm run build`
-- `npm run e2e` — build + testes de ponta a ponta no Chromium (computador e celular): `tests/e2e/smoke.cjs` (casos do D1 e do D2, com o d2-14 em duas etapas) e
+- `npm run e2e` — build + testes de ponta a ponta no Chromium (computador e celular): `tests/e2e/smoke.cjs` (casos do D1, do D2 e do D3: d2-14 e d3-15 em duas etapas, Câmara trancada e aberta no
+  mapa, d3-02 com duas mini-tabelas no celular, trava do produto acidental) e
   `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve)
 - `bash scripts/screenshot.sh [pasta]` — screenshots de computador e celular
+- O e2e e os screenshots sobem o `vite preview` na 4173 por `scripts/preview.sh` (PID do próprio vite, derrubado no
+  fim, também em falha ou Ctrl+C). Se a 4173 já estiver ocupada, param com aviso e não derrubam o outro processo
 - `bash scripts/build-artifact.sh` — build para publicar como página do claude.ai (só o DuckDB "eh", com o `.wasm` em gzip,
   descompactado no navegador, para caber no limite de 32 MiB por arquivo)
 
@@ -19,12 +22,24 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `src/data/` — gerador do Banco Aurora (semente 1 = treino, 2 = conferência anti-decoreba): `agencias`, `clientes`,
   `contas`, `cartoes`, `transacoes` e, do Distrito 2, `campanhas` (8, nomes fixos) e `ofertas` (uma por cliente e
   campanha, com `segmento` limpo, `canal`, `aceita` e `valor_contratado`; Simpson plantado na campanha 5, campanha
-  pequena na 6). A ampliação só acrescenta tabelas e linhas no fim (`plantarD2`, sorteio próprio): nenhum número
-  antigo muda; quem mexe em `aurora.ts` roda a suíte inteira
-- `src/engine/` — guarda (só SELECT/WITH), execução (DuckDB-WASM, tudo vira texto) e comparação de resultados
+  pequena na 6) e, do Distrito 3, `estabelecimentos` (34; dois "Posto Estrela", ids 11 e 14, em `ESTAB_HOMONIMOS`),
+  `cartoes_transacoes` (compras no crédito, com estabelecimento NULL, cartões órfãos e cobranças em duplicidade
+  plantados) e `liquidacoes` (parcelas de cada compra, com parcela faltando, compra só cancelada e liquidação sem
+  compra plantadas). A ampliação só acrescenta tabelas e linhas no fim (`plantarD2`, `plantarD3`, sorteio próprio;
+  o teste do hash das 7 tabelas antigas em `tests/aurora.test.ts` protege): nenhum número antigo muda; quem mexe em
+  `aurora.ts` roda a suíte inteira
+- `src/engine/` — guarda (só SELECT/WITH), execução (DuckDB-WASM, tudo vira texto) e comparação de resultados.
+  Trava de linhas (`LIMITE_RESULTADO = 100000` em `runner.ts`): o resultado é guardado com `LIMIT 100001` e, se
+  passar, quem joga vê "Sua consulta gerou N linhas. Um JOIN sem a condição completa multiplica linhas: confira o
+  ON." (um `FROM a, b` sem WHERE no Aurora passa de 1,7 milhão de linhas). Mensagens de JOIN: coluna ambígua pede o
+  apelido; JOIN sem ON pede o ON. `portability.ts` avisa USING, NATURAL, SEMI/ANTI, FULL, ASOF e POSITIONAL
 - `src/content/` — formato dos casos (`schema.ts`) e carregamento dos YAML
 - `src/progress/` — progresso, estrelas, revisão espaçada, domínio, sync com Supabase (opcional)
-- `src/ui/` — telas React; `src/map/` — mapa da cidade (Phaser, carregado sob demanda)
+- `src/ui/` — telas React; `src/map/` — mapa da cidade (Phaser, carregado sob demanda). Um distrito abre quando
+  todos os conceitos dos casos do anterior estão dominados e o chefe dele foi resolvido (`isDistrictUnlocked`); o
+  prédio trancado que já tem casos mostra, ao toque, o que falta (`avisosDoMapa`/`textoComoAbrir` em
+  `src/progress/desbloqueio.ts`). O Phaser escuta toques na janela inteira: a entrada fica desligada com o mapa
+  desmontado (`mapaJogo.ts`)
 - `src/aptidao/` — Sala de Testes (Trilha de Seleção): geradores de questões de raciocínio, simulado, treino e revisão `apt:`
 - `src/selecao/` — Sala de Cases (`cases.ts`, `casesUi.ts`), Sala de Entrevista (`entrevista.ts`, `entrevistaUi.ts`) e
   resumo do Centro de Seleção (`centro.ts`); `src/data/setores/` — bases fictícias de cada setor dos cases
@@ -54,6 +69,8 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
      `anti_decoreba` do caso vale em todas as etapas.
    - achar-erro: `consulta_errada`, `linha_do_erro` (1 = primeira) e `consulta_oficial`.
    - prever-saida: `tabela` (nome terminado em `_mini`), `consulta`, `opcoes`, `resposta` (índice, 0 = primeira).
+     Com JOIN, a segunda tabela vai em `tabela_2` (também `_mini`, nome diferente da `tabela`); a tela mostra as
+     duas, uma abaixo da outra no celular. A variante herda `tabela`/`tabela_2` do caso ou traz as suas.
    - logica: `opcoes`, `resposta`; `tempo_limite` (segundos; no D1 os de lógica têm 90).
    - prever-saida e logica: `por_que` (explicação de cada opção errada, pela posição), `variantes` (usadas na
      revisão; em logica cada variante tem a própria `pergunta`), `pedir_confianca` (padrão true nesses tipos).
@@ -69,6 +86,14 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    para dispensar o JOIN), `area` em todo caso; o teste `describe('Distrito 2')` confere a distribuição, a ordem e
    isso. Os números das histórias de cada lote ficam em arquivo próprio: `tests/d2-lote1.test.ts` (d2-01 a 06),
    `tests/d2-lote2.test.ts` (07 a 12) e `tests/d2-lote3.test.ts` (13 a 18, Simpson e o chefe), nas sementes 1 e 2.
+   Distrito 3 (JOINs): consultas oficiais com JOIN explícito e `ON` (nada de vírgula no FROM, `USING`, `NATURAL`,
+   `RIGHT`, `FULL`, `SEMI`/`ANTI`, `ASOF`, `POSITIONAL`, `SELECT *`, subconsulta ou CTE; a única subconsulta é a
+   `consulta_errada` do d3-12, o NOT IN com NULL), todas as colunas com o apelido da tabela, `area` em todo caso; o
+   teste `describe('Distrito 3')` confere isso, a distribuição, a ordem e as 2 etapas do d3-15. Números por lote em
+   `tests/d3-lote1.test.ts` (d3-01 a 06), `tests/d3-lote2.test.ts` (07 a 12) e `tests/d3-lote3.test.ts` (13 a 18,
+   com o chefe da conciliação). Notas de JOIN: a correção compara colunas por posição, então resultado com dois `id`
+   (self-join) funciona sem `nomes_colunas`; a cópia decorada de consulta com JOIN usa sempre o caminho VALUES, e
+   por isso `anti_decoreba` também vale em JOIN sem GROUP BY (basta o resultado mudar entre as sementes).
 5. Números da história e da explicação ("são 19 clientes private") precisam bater com a base de treino
    (semente 1). Confira com o DuckDB em Node, num teste em `tests/content.test.ts` (fica como proteção se o
    gerador mudar):
@@ -83,7 +108,8 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 1. Os cartões ficam em `content/conceitos/d<N>.yaml` (`distrito` + lista `cartoes`); formato comentado em
    `src/content/concepts.ts`. O `id` do cartão é o mesmo texto usado em `conceitos` dos casos.
 2. Campos: `titulo`, `resumo` (no máximo 4 frases), `exemplo_resolvido` (`consulta`, `tabela_mini` com nome em
-   `_mini`, `resultado` no mesmo texto das opções de prever-saida, como `"1, Ana | 2, NULL"`, e `comentario`),
+   `_mini`, `resultado` no mesmo texto das opções de prever-saida, como `"1, Ana | 2, NULL"`, e `comentario`;
+   cartão de JOIN traz também `tabela_mini_2`),
    `exemplo_lacuna` (`consulta_com_lacuna` com exatamente uma lacuna `___`, `opcoes`, `resposta`) e `armadilha`.
 3. O cartão abre sozinho antes do primeiro caso que usa o conceito (botão "Entendi, ir para o caso") e depois fica
    no botão "📘 Conceito". Se o nivelamento marcou o conceito como dominado, ou se você toca "Tentar sem o cartão", ele
@@ -95,7 +121,7 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 1. Um arquivo por distrito: `content/nivelamento/d<N>.yaml` com `distrito`, `nome` e `itens` (formato em
    `src/content/schema.ts`, `parsePlacement`).
 2. Cada item tem `id` único, `tipo` (prever-saida, achar-erro ou logica), `conceitos`, `pergunta` e `explicacao`.
-   prever-saida: `tabela` (`_mini`) + `consulta` + `opcoes` + `resposta`; logica: `opcoes` + `resposta`;
+   prever-saida: `tabela` (`_mini`, e `tabela_2` nos itens de JOIN) + `consulta` + `opcoes` + `resposta`; logica: `opcoes` + `resposta`;
    achar-erro: `consulta_errada`, `linha_do_erro` e `consulta_certa` (as linhas viram as opções).
 3. Cubra cada conceito do distrito (2 ou mais itens nos conceitos mais traiçoeiros). Um conceito só vira dominado
    com todos os seus itens certos e nenhum com confiança "Chute".
