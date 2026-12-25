@@ -1,0 +1,37 @@
+id: d3-12
+distrito: 3
+ordem: 12
+titulo: Estabelecimentos sem venda
+tipo: achar-erro
+conceitos: [anti-join]
+area: cartoes
+dificuldade: 3
+minutos: 8
+historia: |
+  O comercial quer visitar os estabelecimentos credenciados que não tiveram nenhuma compra no cartão.
+  A consulta abaixo diz que não há nenhum, mas na base de treino são 6.
+pergunta: "Toque na linha com o erro e corrija com LEFT JOIN: id, nome e categoria dos estabelecimentos sem compra, por id."
+dicas:
+  - Há compras sem estabelecimento (compras no exterior). O que um NULL dentro da lista faz com o NOT IN?
+  - "e.id NOT IN (…, NULL) nunca é true: dá false ou NULL, e nenhuma linha passa. O anti-join com LEFT JOIN não tem esse problema."
+  - "LEFT JOIN cartoes_transacoes t ON t.estabelecimento_id = e.id WHERE t.id IS NULL"
+explicacao: |
+  7 compras no exterior têm estabelecimento_id NULL, e o NULL entra na lista do NOT IN. Aí e.id NOT IN (…)
+  vira NULL para todo estabelecimento sem compra, e nenhuma linha passa. Com LEFT JOIN … WHERE t.id IS NULL
+  saem os 6. Tirar os NULL da lista (WHERE estabelecimento_id IS NOT NULL) também conserta; NOT EXISTS fica
+  para o Distrito 5.
+consulta_errada: |
+  SELECT e.id, e.nome, e.categoria
+  FROM estabelecimentos e
+  WHERE e.id NOT IN (SELECT estabelecimento_id FROM cartoes_transacoes)
+  ORDER BY e.id
+linha_do_erro: 3
+consulta_oficial: |
+  SELECT e.id, e.nome, e.categoria
+  FROM estabelecimentos e
+  LEFT JOIN cartoes_transacoes t ON t.estabelecimento_id = e.id
+  WHERE t.id IS NULL
+  ORDER BY e.id
+correcao:
+  ordem: true
+reflexao: Que coluna você confere antes de confiar num NOT IN com subconsulta?

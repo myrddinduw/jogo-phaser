@@ -1,0 +1,51 @@
+id: d3-11
+distrito: 3
+ordem: 11
+titulo: Três valores, de novo
+tipo: logica
+conceitos: [anti-join]
+area: cartoes
+dificuldade: 2
+minutos: 3
+tempo_limite: 90
+historia: |
+  Uma lista de estabelecimentos veio com um id vazio (NULL). Antes de usar NOT IN com ela,
+  você testa a ideia com números soltos:
+  SELECT 5 NOT IN (2, 3, NULL)
+pergunta: O que essa consulta devolve?
+dicas:
+  - "NOT IN (2, 3, NULL) é o mesmo que 5 <> 2 AND 5 <> 3 AND 5 <> NULL."
+  - Qualquer comparação com NULL dá NULL, e true AND NULL também dá NULL (lógica de três valores, do Distrito 1).
+  - "true AND true AND NULL = ?"
+explicacao: |
+  Devolve NULL. 5 <> 2 e 5 <> 3 são true, mas 5 <> NULL é NULL: ninguém sabe se o valor vazio é 5.
+  E true AND NULL dá NULL. Num WHERE, NULL não passa: um NOT IN com um NULL na lista não devolve nenhuma linha.
+  Por isso o anti-join do jogo é LEFT JOIN … IS NULL, que não tem esse problema.
+opcoes:
+  - "true"
+  - "erro"
+  - "false"
+  - "NULL"
+resposta: 3
+por_que:
+  0: "5 não é 2 nem 3, mas o NULL pode ser qualquer valor, até 5. A resposta fica desconhecida: NULL."
+  1: "Não dá erro: NULL numa lista é aceito. Ele só deixa o resultado desconhecido."
+  2: "false sairia se 5 estivesse na lista. Ele não está; o problema é o NULL."
+variantes:
+  - pergunta: |
+      O que devolve SELECT 4 IN (8, NULL)?
+    opcoes: ["false", "true", "erro", "NULL"]
+    resposta: 3
+    por_que:
+      0: "4 = 8 é false, mas 4 = NULL é NULL. false OR NULL dá NULL, não false."
+      1: "4 não é 8. Só o NULL poderia ser 4, e isso ninguém sabe."
+      2: "NULL numa lista é aceito: não dá erro, só deixa a resposta desconhecida."
+  - pergunta: |
+      O que devolve SELECT 9 NOT IN (9, NULL)?
+    opcoes: ["false", "NULL", "true", "erro"]
+    resposta: 0
+    por_que:
+      1: "9 <> 9 já é false, e false AND qualquer coisa é false, até com NULL."
+      2: "9 está na lista, então NOT IN não pode ser true."
+      3: "NULL numa lista é aceito: não dá erro."
+reflexao: Por que um único NULL na lista basta para o NOT IN não devolver nenhuma linha?

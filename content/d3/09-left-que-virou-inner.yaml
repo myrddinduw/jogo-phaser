@@ -1,0 +1,39 @@
+id: d3-09
+distrito: 3
+ordem: 9
+titulo: O LEFT que virou INNER
+tipo: achar-erro
+conceitos: [left-join]
+area: cartoes
+dificuldade: 2
+minutos: 6
+historia: |
+  Agora o time quer os cartões ativos de cada cliente private, com 0 para quem não tem nenhum.
+  A consulta usa LEFT JOIN, mas devolve 17 linhas. São 19 clientes private.
+pergunta: Toque na linha com o erro e corrija a consulta para listar id, nome e ativos de todos os clientes private.
+dicas:
+  - Os clientes que somem são justamente os que ficariam com 0. Que filtro apaga uma linha em que k veio NULL?
+  - "O WHERE roda depois do JOIN: NULL = 'ativo' não é verdadeiro, e a linha sai. Filtro da tabela da direita vai no ON."
+  - "LEFT JOIN cartoes k ON k.cliente_id = c.id AND k.status = 'ativo'"
+explicacao: |
+  O LEFT JOIN traz quem não tem cartão com k.status NULL. Depois o WHERE testa k.status = 'ativo', que não é
+  verdadeiro para NULL, e essas linhas somem: o LEFT virou INNER e os 19 viraram 17. No ON, o filtro só escolhe
+  quais cartões casam; o cliente fica, com 0 ativos. O filtro de clientes (segmento) continua no WHERE.
+consulta_errada: |
+  SELECT c.id, c.nome, COUNT(k.id) AS ativos
+  FROM clientes c
+  LEFT JOIN cartoes k ON k.cliente_id = c.id
+  WHERE c.segmento = 'private' AND k.status = 'ativo'
+  GROUP BY c.id, c.nome
+  ORDER BY c.id
+linha_do_erro: 4
+consulta_oficial: |
+  SELECT c.id, c.nome, COUNT(k.id) AS ativos
+  FROM clientes c
+  LEFT JOIN cartoes k ON k.cliente_id = c.id AND k.status = 'ativo'
+  WHERE c.segmento = 'private'
+  GROUP BY c.id, c.nome
+  ORDER BY c.id
+correcao:
+  ordem: true
+reflexao: Por que o filtro de cartões vai no ON e o de clientes pode ficar no WHERE?

@@ -1,0 +1,36 @@
+id: d3-08
+distrito: 3
+ordem: 8
+titulo: Cartões por cliente, até zero
+tipo: investigacao
+conceitos: [left-join]
+area: cartoes
+dificuldade: 2
+minutos: 7
+historia: |
+  O time de cartões vai ligar para cada cliente private. Antes, quer saber quantos cartões cada um tem.
+  Quem não tem nenhum cartão é o mais importante da lista e não pode sumir.
+pergunta: |
+  Liste id, nome e cartoes (quantos cartões) de cada cliente private, inclusive quem tem 0, por id.
+pistas:
+  - cartoes.cliente_id aponta para clientes.id.
+  - O segmento private está em clientes.segmento.
+dicas:
+  - Um JOIN comum apaga quem não tem cartão. Que JOIN guarda todos os clientes?
+  - "Com LEFT JOIN, quem não tem cartão vem com k.id NULL. COUNT(k.id) não conta NULL e dá 0; COUNT(*) daria 1."
+  - "FROM clientes c LEFT JOIN cartoes k ON k.cliente_id = c.id ... GROUP BY c.id, c.nome"
+explicacao: |
+  São 19 clientes private. Os clientes 62 e 160 não têm cartão e aparecem com 0 porque o LEFT JOIN guarda
+  todo cliente e COUNT(k.id) ignora o NULL. Com JOIN comum sairiam só 17 linhas. Com COUNT(*), os dois
+  apareceriam com 1 cartão, porque a linha com NULL também conta.
+consulta_oficial: |
+  SELECT c.id, c.nome, COUNT(k.id) AS cartoes
+  FROM clientes c
+  LEFT JOIN cartoes k ON k.cliente_id = c.id
+  WHERE c.segmento = 'private'
+  GROUP BY c.id, c.nome
+  ORDER BY c.id
+correcao:
+  ordem: true
+  anti_decoreba: true
+reflexao: Por que COUNT(k.id) e COUNT(*) dão números diferentes só para quem não tem cartão?
