@@ -1,0 +1,52 @@
+id: d3-07
+distrito: 3
+ordem: 7
+titulo: Quantas linhas saem?
+tipo: logica
+conceitos: [cardinalidade, left-join]
+area: cartoes
+dificuldade: 2
+minutos: 3
+tempo_limite: 90
+historia: |
+  Numa entrevista para o time de cartões, perguntam antes de você rodar qualquer consulta:
+  um banco tem 300 clientes e 400 contas. Toda conta é de um cliente, e todo cliente tem pelo menos uma conta.
+pergunta: Quantas linhas saem de clientes c JOIN contas co ON co.cliente_id = c.id?
+dicas:
+  - Pense em cada conta. Com quantos clientes ela casa?
+  - A relação é 1:N, um cliente para várias contas. O JOIN devolve um par por conta, e nenhum cliente fica sem par.
+  - "Cada uma das 400 contas casa com exatamente 1 cliente: 400 × 1 = ?"
+explicacao: |
+  Saem 400 linhas, uma por conta. Cada conta tem um cliente só, então nada se multiplica do lado das contas;
+  o cliente com 3 contas aparece 3 vezes. Como todo cliente tem conta, ninguém some e ninguém sobra.
+  120.000 (300 × 400) seria um JOIN sem condição, que casa todo cliente com toda conta.
+opcoes:
+  - "300"
+  - "400"
+  - "700"
+  - "120.000"
+resposta: 1
+por_que:
+  0: "300 é o número de clientes. Quem tem 2 contas aparece 2 vezes no JOIN."
+  2: "O JOIN não soma as tabelas: ele forma pares. Cada conta vira um par com o seu cliente."
+  3: "120.000 é 300 × 400, o produto: sairia de um JOIN sem a condição do ON."
+variantes:
+  - pergunta: |
+      Agora 20 dos 300 clientes não têm conta, e as 400 contas são dos outros 280.
+      Quantas linhas saem de clientes c LEFT JOIN contas co ON co.cliente_id = c.id?
+    opcoes: ["400", "420", "300", "380"]
+    resposta: 1
+    por_que:
+      0: "400 seria o JOIN comum. O LEFT guarda também os 20 clientes sem conta, com NULL."
+      2: "300 conta cada cliente uma vez, mas quem tem várias contas aparece uma vez por conta."
+      3: "O LEFT não tira linhas: ele acrescenta os 20 sem conta às 400 linhas com par."
+  - pergunta: |
+      Ana tem 2 contas e 3 cartões. Você roda clientes c JOIN contas co ON co.cliente_id = c.id
+      JOIN cartoes k ON k.cliente_id = c.id. Quantas linhas da Ana saem?
+    opcoes: ["5", "2", "6", "3"]
+    resposta: 2
+    por_que:
+      0: "O JOIN multiplica, não soma: cada conta da Ana casa com cada cartão dela."
+      1: "2 são as contas. Cada conta ainda se repete uma vez para cada um dos 3 cartões."
+      3: "3 são os cartões. Cada cartão ainda se repete uma vez para cada uma das 2 contas."
+reflexao: Por que ligar contas e cartões pelo mesmo cliente multiplica as linhas, e como isso estraga uma soma?

@@ -1,0 +1,32 @@
+id: d3-10
+distrito: 3
+ordem: 10
+titulo: Alta renda sem cartão
+tipo: investigacao
+conceitos: [anti-join, left-join]
+area: cartoes
+dificuldade: 2
+minutos: 7
+historia: |
+  Clientes de alta renda sem cartão de crédito são a melhor lista para uma oferta.
+  O banco tem 85 clientes com segmento 'alta_renda'. Quais deles não têm nenhum cartão?
+pergunta: Liste id e nome dos clientes com segmento 'alta_renda' que não têm nenhum cartão, por id.
+pistas:
+  - cartoes.cliente_id aponta para clientes.id.
+dicas:
+  - Comece pelo LEFT JOIN de clientes com cartoes. Como fica a linha de quem não tem cartão?
+  - "Quem não tem par vem com todas as colunas de cartoes NULL. Guarde só essas linhas, testando a chave k.id."
+  - "LEFT JOIN cartoes k ON k.cliente_id = c.id WHERE c.segmento = 'alta_renda' AND k.id IS NULL"
+explicacao: |
+  São 4 clientes. O LEFT JOIN guarda todo cliente; quem não tem cartão vem com k.id NULL, e o WHERE
+  k.id IS NULL guarda só esses. Isso é um anti-join. Com JOIN comum não sairia ninguém: quem não tem
+  cartão já sumiu antes do WHERE. Teste a chave k.id, que nunca é NULL quando o cartão existe.
+consulta_oficial: |
+  SELECT c.id, c.nome
+  FROM clientes c
+  LEFT JOIN cartoes k ON k.cliente_id = c.id
+  WHERE c.segmento = 'alta_renda' AND k.id IS NULL
+  ORDER BY c.id
+correcao:
+  ordem: true
+reflexao: Por que aqui o teste da tabela da direita vai no WHERE, se no caso anterior ele foi para o ON?
