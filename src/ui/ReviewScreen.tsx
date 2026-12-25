@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { allCases } from '../content/index';
 import { localDay, reviewQueue, tipoDoItemDeRevisao } from '../progress/model';
+import { proximaRevisao, rotuloDia } from '../progress/proximaRevisao';
 import { useProgress } from '../progress/useProgress';
 import { CaseScreen } from './CaseScreen';
 
@@ -14,7 +15,17 @@ export function ReviewScreen({ light, item }: { light: boolean; item?: string })
   const [{ fila: queue, paraComputador }] = useState(() => reviewQueue(progress, localDay(new Date()), light, allCases(), item));
   const nota = paraComputador > 0 ? <p className="muted">📌 {paraComputador} {paraComputador === 1 ? 'revisão de investigação fica' : 'revisões de investigação ficam'} para quando você abrir no computador. Isso não conta como atraso.</p> : null;
   const [i, setI] = useState(0);
-  if (queue.length === 0) return <section className="today"><h2>Nenhuma revisão para hoje 🎉</h2>{nota}<a className="button" href="#/">Voltar ao início</a></section>;
+  if (queue.length === 0) {
+    const hoje = localDay(new Date());
+    const prox = proximaRevisao(progress.reviews, hoje);
+    return (
+      <section className="today">
+        <h2>Nenhuma revisão para hoje 🎉</h2>
+        {prox && <p>Próxima revisão: <strong>{rotuloDia(prox.dia, hoje)}</strong>, {prox.n} {prox.n === 1 ? 'item' : 'itens'}.</p>}
+        {nota}<a className="button" href="#/">Voltar ao início</a>
+      </section>
+    );
+  }
   if (i >= queue.length) return <section className="today"><h2>Revisão do dia concluída!</h2><p>O que você errou volta em 1 dia; o que acertou volta cada vez mais espaçado.</p>{nota}<a className="button primary" href="#/">Voltar à sessão de hoje</a></section>;
   const id = queue[i];
   const proxima = () => { setI((x) => x + 1); window.scrollTo(0, 0); };

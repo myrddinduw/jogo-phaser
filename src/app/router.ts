@@ -13,7 +13,8 @@ export type Route =
   | { name: 'selecao-case'; id: string }
   | { name: 'selecao-testes' }
   | { name: 'selecao-simulado'; tipo: 10 | 20 }
-  | { name: 'selecao-treino'; categoria: CategoriaAptidao };
+  /** `sessao`: aberto pelo item da Trilha na Sessão de hoje (#/selecao/treino/<categoria>/sessao). */
+  | { name: 'selecao-treino'; categoria: CategoriaAptidao; sessao?: true };
 
 const SIMPLE = ['revisao', 'nivelamento', 'perfil'] as const;
 
@@ -40,6 +41,7 @@ export function parseRoute(hash: string): Route {
     if (parts[1] === 'simulado' && parts.length === 3 && (parts[2] === '10' || parts[2] === '20')) return { name: 'selecao-simulado', tipo: parts[2] === '10' ? 10 : 20 };
     const cat = CATEGORIAS_ROTA.find((c) => c === parts[2]);
     if (parts[1] === 'treino' && parts.length === 3 && cat) return { name: 'selecao-treino', categoria: cat };
+    if (parts[1] === 'treino' && parts.length === 4 && parts[3] === 'sessao' && cat) return { name: 'selecao-treino', categoria: cat, sessao: true };
   }
   if (parts[0] === 'nivelamento' && parts.length === 2 && /^[1-9]\d*$/.test(parts[1])) return { name: 'nivelamento', distrito: Number(parts[1]) };
   const simple = SIMPLE.find((s) => s === parts[0]);
@@ -58,7 +60,7 @@ export function routeToHash(r: Route): string {
   if (r.name === 'selecao-testes') return '#/selecao/testes';
   if (r.name === 'selecao-simulado') return `#/selecao/simulado/${r.tipo}`;
   if (r.name === 'nivelamento' && r.distrito && r.distrito !== 1) return `#/nivelamento/${r.distrito}`;
-  if (r.name === 'selecao-treino') return `#/selecao/treino/${r.categoria}`;
+  if (r.name === 'selecao-treino') return `#/selecao/treino/${r.categoria}${r.sessao ? '/sessao' : ''}`;
   return `#/${r.name}`;
 }
 

@@ -13,6 +13,8 @@ const variacaoTexto = (v: number) => {
   return a > 0 ? `Aumento de ${fmtPct(a)}` : `Queda de ${fmtPct(-a)}`;
 };
 const fator = (p: number) => fmtNum(arred(1 + p / 100, 6), 4);
+/** "1,5 ponto percentual", "2 pontos percentuais" (singular abaixo de 2). */
+export const pontosPercentuais = (n: number) => `${fmtNum(n)} ${Math.abs(n) < 2 ? 'ponto percentual' : 'pontos percentuais'}`;
 const passoTexto = (p: number) => (p >= 0 ? `sobe ${fmtPct(p)}` : `cai ${fmtPct(-p)}`);
 
 const TEMAS_CADEIA = [
@@ -40,8 +42,9 @@ export function rascCadeia(passos: number[], tema = 0): Rascunho {
       variacaoTexto(passos[passos.length - 1]), // só a última etapa
       variacaoTexto(v + (v >= 0 ? 1 : -1)),
     ],
+    // Se a soma dá o mesmo texto da resposta (ex.: +10% e 0%), a frase do erro clássico se contradiria.
     explicacao: `Porcentagens em cadeia se multiplicam, não se somam: ${conta} = ${fmtNum(arred(1 + v / 100, 6), 4)}. `
-      + `Resposta: ${certa}. Somar as porcentagens daria ${fmtPct(soma)}, que é o erro clássico.`,
+      + `Resposta: ${certa}.` + (variacaoTexto(soma) === certa ? '' : ` Somar as porcentagens daria ${fmtPct(soma)}, que é o erro clássico.`),
     reserva: (i) => variacaoTexto(arred(v, 2) + (i % 2 ? -1 : 1) * (Math.floor(i / 2) + 2)),
   };
 }
@@ -61,7 +64,7 @@ export function rascPontoPercentual(de: number, para: number): Rascunho {
       fmtPct((para / de) * 100), // razão, sem subtrair 100%
       fmtPct(rel + 10),
     ],
-    explicacao: `A taxa subiu ${fmtNum(pp)} ponto(s) percentual(is) (p.p.): ${fmtPct(para)} − ${fmtPct(de)}. `
+    explicacao: `A taxa subiu ${pontosPercentuais(pp)} (p.p.): ${fmtPct(para)} − ${fmtPct(de)}. `
       + `Em porcentagem, o aumento é ${fmtNum(pp)} ÷ ${fmtNum(de)} = ${fmtNum(rel / 100, 4)}, ou seja, ${certa}. `
       + `Responder ${fmtPct(pp)} confunde p.p. com %.`,
     reserva: (i) => fmtPct(rel + (i + 2) * 5),
@@ -82,7 +85,7 @@ export function rascAumentoDeTaxa(de: number, rel: number): Rascunho {
       fmtPct(arred(nova + 1, 4)),
     ],
     explicacao: `Aumentar ${fmtPct(rel)} é multiplicar por ${fator(rel)}: ${fmtPct(de)} × ${fator(rel)} = ${certa}. `
-      + `Somar ${fmtNum(rel)} pontos percentuais daria ${fmtPct(de + rel)}, que confunde % com p.p.`,
+      + `Somar ${pontosPercentuais(rel)} daria ${fmtPct(de + rel)}, que confunde % com p.p.`,
     reserva: (i) => fmtPct(arred(nova + (i + 2) * 0.5, 4)),
   };
 }

@@ -311,10 +311,11 @@ function textoRegra(r: Regra, grade: Celula[]): string {
   const nomeValor = (a: Atributo, v: Valor) =>
     a === 'forma' ? NOMES[v as Forma].s : a === 'estilo' ? nomeEstilo(v as number) : String(v);
   const oQue = { forma: 'a forma', estilo: 'a cor com o preenchimento', quantidade: 'a quantidade de figuras', rotacao: 'a direção' }[r.atributo];
+  const cada = { forma: 'cada forma', estilo: 'cada combinação de cor e preenchimento', quantidade: 'cada quantidade', rotacao: 'cada direção' }[r.atributo];
   const valores = () => [...new Set(grade.map((c) => c[r.atributo]))].map((v) => nomeValor(r.atributo, v));
   switch (r.tipo) {
     case 'latino':
-      return `Em cada linha e em cada coluna aparece uma vez cada valor de ${oQue} (${lista(valores())}).`;
+      return `Em cada linha e em cada coluna aparece uma vez ${cada} (${lista(valores())}).`;
     case 'coluna':
       return `Em cada coluna, ${oQue} se repete (${lista(col(r.atributo).map((v) => nomeValor(r.atributo, v)))}, da esquerda para a direita).`;
     case 'linha':

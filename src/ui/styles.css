@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   --bg: #14161f; --panel: #1d2030; --panel2: #252a3d; --text: #e8e9f0; --muted: #9aa0b5;
-  --accent: #f0b429; --ok: #3fb37f; --bad: #e5604d; --line: #33384d;
+  --accent: #f0b429; --ok: #3fb37f; --bad: #f07a68; --line: #33384d;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5;
 }
 * { box-sizing: border-box; }
@@ -28,13 +28,18 @@ button.ghost { background: transparent; }
 button.danger { border-color: var(--bad); color: var(--bad); }
 
 section.today, .district, .profile section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-.map { margin-bottom: 16px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+/* Mapa: o rodapé tem o aviso dos links equivalentes e o botão de pausar a animação. */
+.map-bloco { margin-bottom: 16px; }
+.map-rodape { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.map-rodape p { margin: 4px 0; }
+.map { margin-bottom: 4px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
 .map-placeholder { padding: 40px; text-align: center; color: var(--muted); }
 
 .case-list { list-style: none; padding: 0; margin: 0; }
 .case-list a { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 8px; color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); }
 .case-list a:hover { background: var(--panel2); }
-.case-list a.desk { opacity: 0.6; }
+/* "para o computador": cor apagada com contraste (opacity dava 3,1:1). */
+.case-list a.desk, .case-list a.desk .muted { color: var(--muted); }
 .stars { color: var(--accent); letter-spacing: 2px; white-space: nowrap; }
 
 .case-head { margin-bottom: 12px; }
@@ -46,6 +51,9 @@ section.today, .district, .profile section { background: var(--panel); border: 1
 .hint { background: #2b2a1d; border: 1px solid #5c5320; border-radius: 8px; padding: 8px 10px; }
 
 .editor { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+/* Foco visível no editor (o contorno do oneDark some no fundo escuro). */
+.editor:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.editor .cm-editor.cm-focused { outline: none; }
 .editor .cm-editor { min-height: 180px; font-size: 15px; }
 .actions { margin: 8px 0; display: flex; flex-wrap: wrap; align-items: center; }
 .error { color: var(--bad); white-space: pre-wrap; }
@@ -68,7 +76,7 @@ td.null { color: var(--muted); font-style: italic; }
 .options { display: flex; flex-direction: column; }
 .option { text-align: left; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
 .option.crossed, .line.crossed { text-decoration: line-through; opacity: 0.5; }
-.option.selected, .line.selected { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -3px; font-weight: 600; }
+.option.selected, .line.selected { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); font-weight: 600; }
 .strip, .bank { display: flex; flex-wrap: wrap; gap: 6px; min-height: 52px; padding: 8px; border: 1px dashed var(--line); border-radius: 8px; margin: 8px 0; }
 .piece { font-family: ui-monospace, Menlo, Consolas, monospace; margin: 0; }
 .piece.placed { background: #2b2a1d; border-color: var(--accent); }
@@ -143,6 +151,15 @@ th.suspect, td.suspect { background: #3a2420; }
 .tentar-primeiro p { margin: 0; flex: 1 1 260px; font-size: 0.92em; }
 .tentar-aviso { font-size: 0.9em; margin: 6px 0; }
 .cartao-aberto { scroll-margin-top: 110px; }
+
+/* Foco do teclado: contorno branco por fora, diferente da seleção (borda amarela por dentro). */
+a:focus-visible, button:focus-visible, .button:focus-visible, summary:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible, [role="radio"]:focus-visible, [role="tab"]:focus-visible,
+[tabindex]:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+h1.sr-only:focus { outline: none; }
+/* Só para leitor de tela (título da tela quando ela já tem um título visível com outra marcação). */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
 
 /* Sessão de hoje e primeiros passos (selo "de primeira", motivação, boas-vindas, como abrir o próximo distrito) */
 .session-list a .selo-primeira { margin-left: auto; flex: none; font-size: 0.75em; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--ok); color: var(--ok); white-space: nowrap; }

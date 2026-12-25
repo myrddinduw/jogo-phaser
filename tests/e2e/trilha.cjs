@@ -49,7 +49,10 @@ async function etapaSemSql(page, e, tocar) {
   } else if (e.tipo === 'recomendacao') {
     await page.fill('#recomendacao', 'O churn do plano mais caro está em 30%. Recomendo rever o preço. O risco é perder receita.');
     await toque(page.locator('button:has-text("Pronto, avaliar")'));
-    for (const cb of await page.locator('.criterios input[type=checkbox]').all()) await cb.check();
+    // "Tem pelo menos um número?" vem conferido pelo texto (há "30%") e não se marca à mão.
+    const auto = page.locator('.criterio.auto input[type=checkbox]');
+    check(await auto.isChecked() && await auto.isDisabled(), 'recomendação: critério do número conferido sozinho');
+    for (const cb of await page.locator('.criterios input[type=checkbox]:not(:disabled)').all()) await cb.check();
     await toque(page.locator('button:has-text("Concluir autoavaliação")'));
     await page.waitForSelector('text=Recomendação completa.');
   } else {
@@ -80,6 +83,15 @@ async function simulado10(page, { tocar = false, recarregarEm = -1, rotulo }) {
   }
   ok(`${rotulo}: as 12 questões respondidas`);
   await acionar(page.locator('.sim-acoes button:text-is("Entregar")'));
+  if (!tocar) {
+    // Diálogo modal: foco em "Continuar respondendo"; Esc fecha e devolve o foco a "Entregar".
+    await page.waitForSelector('dialog.sim-confirmar[open]');
+    check(await page.evaluate(() => document.activeElement?.textContent) === 'Continuar respondendo', `${rotulo}: foco vai para o diálogo de entrega`);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('dialog.sim-confirmar', { state: 'detached' });
+    check(await page.evaluate(() => document.activeElement?.textContent) === 'Entregar', `${rotulo}: Esc fecha o diálogo e o foco volta`);
+    await acionar(page.locator('.sim-acoes button:text-is("Entregar")'));
+  }
   const conf = await page.locator('.sim-confirmar').innerText();
   check(conf.includes('Você respondeu 12 de 12'), `${rotulo}: confirmação da entrega mostra 12 de 12`);
   await acionar(page.locator('button:has-text("Entregar agora")'));

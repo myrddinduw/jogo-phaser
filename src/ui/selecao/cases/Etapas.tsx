@@ -3,7 +3,7 @@ import {
   contarFrases, corrigirEstimativa, corrigirIndicadores, type Escolha, type EtapaEstimativa, type EtapaGrafico,
   type EtapaIndicadores, type EtapaRecomendacao,
 } from '../../../selecao/cases';
-import { lerNumero, type RespostaEtapa } from '../../../selecao/casesUi';
+import { criterioAutomatico, lerNumero, marcasComAutomaticos, type RespostaEtapa } from '../../../selecao/casesUi';
 import { ordemDasOpcoes } from '../../logic';
 
 /** O que toda etapa recebe da tela do case. */
@@ -216,7 +216,9 @@ export function EtapaGraficoView({ etapa, feita, resposta, salvar, tentativa, da
 export function EtapaRecomendacaoView({ etapa, feita, resposta, salvar, tentativa }: EtapaProps<EtapaRecomendacao>) {
   const [texto, setTexto] = useState(resposta.texto ?? '');
   const [avaliando, setAvaliando] = useState(false);
-  const [marcas, setMarcas] = useState<boolean[]>(resposta.avaliacao ?? etapa.criterios.map(() => false));
+  const [marcasMao, setMarcas] = useState<boolean[]>(resposta.avaliacao ?? etapa.criterios.map(() => false));
+  // "Tem pelo menos um número?" sai do próprio texto; os outros critérios, quem joga marca.
+  const marcas = marcasComAutomaticos(etapa.criterios, marcasMao, texto);
   const frases = contarFrases(texto);
   const longa = frases > 3;
   const fase = feita ? 'fim' : avaliando ? 'avaliar' : 'escrever';
@@ -234,10 +236,10 @@ export function EtapaRecomendacaoView({ etapa, feita, resposta, salvar, tentativ
         <fieldset className="criterios">
           <legend>Releia e marque o que a sua resposta tem</legend>
           {etapa.criterios.map((k, i) => (
-            <label key={k} className="criterio">
-              <input type="checkbox" checked={marcas[i]} disabled={fase === 'fim'}
+            <label key={k} className={criterioAutomatico(k) ? 'criterio auto' : 'criterio'}>
+              <input type="checkbox" checked={marcas[i]} disabled={fase === 'fim' || criterioAutomatico(k)}
                 onChange={() => { const n = marcas.map((m, j) => (j === i ? !m : m)); setMarcas(n); salvar({ avaliacao: n }); }} />
-              {k}
+              <span>{k}{criterioAutomatico(k) && <span className="muted auto-nota"> {marcas[i] ? '(conferido no texto)' : '(nenhum algarismo no texto)'}</span>}</span>
             </label>
           ))}
         </fieldset>

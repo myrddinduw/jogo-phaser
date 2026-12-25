@@ -41,6 +41,48 @@ export function marcarCartao(p: Progress, cartaoId: string, sabia: boolean, segu
   });
 }
 
+export type Idioma = 'pt' | 'en';
+
+/** Rótulos do cartão técnico no idioma escolhido. */
+export const ROTULOS_CARTAO: Record<Idioma, {
+  cartao: string; de: string; novo: string; mostrar: string; anterior: string; pular: string; exemplo: string; resultado: string;
+  armadilha: string; soEmPt: string; fonte: string; sabia: string; naoSabia: string; naoConferido: string;
+}> = {
+  pt: {
+    cartao: 'Cartão', de: 'de', novo: 'novo', mostrar: 'Mostrar resposta', anterior: '← Anterior', pular: 'Pular →', exemplo: 'Exemplo',
+    resultado: 'Resultado', armadilha: 'Armadilha', soEmPt: '', fonte: 'Fonte', sabia: 'Eu sabia', naoSabia: 'Não sabia',
+    naoConferido: '⚠️ Resposta ainda não conferida na documentação oficial. Confira pelo link da fonte.',
+  },
+  en: {
+    cartao: 'Card', de: 'of', novo: 'new', mostrar: 'Show answer', anterior: '← Previous', pular: 'Skip →', exemplo: 'Example',
+    resultado: 'Result', armadilha: 'Pitfall', soEmPt: '(only in Portuguese for now)', fonte: 'Source', sabia: 'I knew it', naoSabia: "I didn't know",
+    naoConferido: '⚠️ Answer not yet checked against the official documentation. Check the source link.',
+  },
+};
+
+/** Armadilha no idioma pedido; se só existe em português, vem em português com `soEmPt` (a tela avisa). */
+export function armadilhaNoIdioma(a: string | { pt: string; en?: string }, idioma: Idioma): { texto: string; soEmPt: boolean } {
+  if (typeof a === 'string') return { texto: a, soEmPt: idioma === 'en' };
+  if (idioma === 'en' && a.en?.trim()) return { texto: a.en, soEmPt: false };
+  return { texto: a.pt, soEmPt: idioma === 'en' };
+}
+
+const diaUtc = (dia: string) => { const [y, m, d] = dia.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+
+/** Em quantos dias o cartão volta na revisão (null: sem revisão ou já encerrada). */
+export function diasAteVoltar(reviews: Record<string, ReviewItem>, cartaoId: string, hoje: string): number | null {
+  const r = reviews[tecId(cartaoId)];
+  if (!r || r.done) return null;
+  return Math.round((diaUtc(r.due) - diaUtc(hoje)) / 86_400_000);
+}
+
+/** Aviso curto depois de "Eu sabia"/"Não sabia". */
+export function avisoVolta(dias: number | null, idioma: Idioma): string {
+  if (dias === null) return idioma === 'en' ? 'Card mastered: it will not come back.' : 'Cartão dominado: não volta mais.';
+  if (idioma === 'en') return `Back in ${dias} ${dias === 1 ? 'day' : 'days'}.`;
+  return `Volta em ${dias} ${dias === 1 ? 'dia' : 'dias'}.`;
+}
+
 // ---------------------------------------------------------------- Autoavaliação
 
 /** Tempo de resposta recomendado, em segundos. */
@@ -105,6 +147,11 @@ export interface Rascunho {
 }
 const CAMPOS_TEXTO = ['tema', 'titulo', 'situacao', 'tarefa', 'acao', 'resultado', 'palavras'] as const;
 
+/** Letras (S, T, A, R) das partes da história que estão em branco, na ordem. */
+export function partesFaltando(h: Pick<Historia, 'situacao' | 'tarefa' | 'acao' | 'resultado'>): string[] {
+  return (['situacao', 'tarefa', 'acao', 'resultado'] as const).filter((k) => !h[k].trim()).map((k) => ({ situacao: 'S', tarefa: 'T', acao: 'A', resultado: 'R' })[k]);
+}
+
 export const rascunhoVazio = (tema: string): Rascunho =>
   ({ id: null, tema, titulo: '', situacao: '', tarefa: '', acao: '', resultado: '', palavras: '' });
 
@@ -163,8 +210,6 @@ export function limparRascunho(s: KV | undefined = sessao()): void {
 }
 
 // ---------------------------------------------------------------- Idioma
-
-export type Idioma = 'pt' | 'en';
 const CHAVE_IDIOMA = 'detetive.entrevista.idioma';
 
 export function lerIdioma(s: KV | undefined = local()): Idioma {

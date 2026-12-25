@@ -6,6 +6,7 @@ import { accuracyByConcept, casesPerDay } from '../progress/session';
 import { copyCsv, csvFileName, downloadCsv } from './exportCsv';
 import { sendMagicLink, signOut, supabaseEnabled } from '../progress/sync';
 import { useProgress, type SyncStatus } from '../progress/useProgress';
+import { TempoEnigmasOpcao } from './TempoEnigmasOpcao';
 
 // Trilha de Seleção: carregada sob demanda (puxa os cases e os geradores da Sala de Testes).
 const PerfilSelecao = lazy(() => import('./selecao/PerfilSelecao'));
@@ -52,6 +53,7 @@ export function ProfileScreen() {
           </label>
         ))}
       </section>
+      <TempoEnigmasOpcao />
       <section>
         <h2>Apagar progresso deste aparelho</h2>
         <button className="danger" onClick={() => { if (confirm('Apagar todo o progresso salvo neste aparelho? Se estiver sincronizado, ele volta da nuvem.')) replace(emptyProgress()); }}>Apagar progresso local</button>

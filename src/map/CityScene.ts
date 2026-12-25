@@ -6,8 +6,9 @@ const FONT = 'system-ui, -apple-system, Segoe UI, sans-serif';
 /**
  * onPredio: clique num prédio especial (Centro de Seleção), com o hash para onde ele leva.
  * consolidated: distritos com todos os conceitos consolidados (selo 🏅).
+ * animar: false com prefers-reduced-motion ou quando quem joga pausa a animação (WCAG 2.2.2): nenhum tween é criado.
  */
-export interface MapState { unlocked: Set<number>; done: Set<number>; consolidated?: Set<number>; onPick: (n: number) => void; onPredio: (href: string) => void }
+export interface MapState { unlocked: Set<number>; done: Set<number>; consolidated?: Set<number>; animar: boolean; onPick: (n: number) => void; onPredio: (href: string) => void }
 
 export class CityScene extends Phaser.Scene {
   constructor() { super('City'); }
@@ -32,7 +33,7 @@ export class CityScene extends Phaser.Scene {
       if (state.consolidated?.has(d.numero)) this.add.text(d.x + 30, d.y - 62, '🏅', { fontFamily: FONT, fontSize: '20px' }).setOrigin(0.5);
       if (open) {
         building.setInteractive({ useHandCursor: true }).on('pointerdown', () => state.onPick(d.numero));
-        this.tweens.add({ targets: building, scaleY: 1.06, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.easeInOut' });
+        if (state.animar) this.tweens.add({ targets: building, scaleY: 1.06, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.easeInOut' });
       }
     }
     // Centro de Seleção: prédio especial, sempre aberto (não depende de distrito).
@@ -44,9 +45,10 @@ export class CityScene extends Phaser.Scene {
     this.add.text(c.x, c.y + 10, c.nome, { fontFamily: FONT, fontSize: '14px', color: '#e8e9f0', fontStyle: 'bold', align: 'center' }).setOrigin(0.5, 0);
     this.add.text(c.x, c.y + 28, 'testes · cases · entrevista', { fontFamily: FONT, fontSize: '11px', color: '#b9b2f5', align: 'center' }).setOrigin(0.5, 0);
     centro.setInteractive({ useHandCursor: true }).on('pointerdown', () => state.onPredio(c.href));
-    this.tweens.add({ targets: centro, scaleY: 1.05, yoyo: true, repeat: -1, duration: 1100, ease: 'Sine.easeInOut' });
+    if (state.animar) this.tweens.add({ targets: centro, scaleY: 1.05, yoyo: true, repeat: -1, duration: 1100, ease: 'Sine.easeInOut' });
 
     this.add.text(16, 14, 'Cidade de Aurora', { fontFamily: FONT, fontSize: '22px', color: '#e8e9f0', fontStyle: 'bold' });
     this.add.text(16, 42, 'Amarelo: aberto · Verde: concluído · 🏅 consolidado · Cinza: trancado · Roxo: Centro de Seleção', { fontFamily: FONT, fontSize: '13px', color: '#9aa0b5' });
+    this.game.events.emit('city-pronta');
   }
 }
