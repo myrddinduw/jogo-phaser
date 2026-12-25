@@ -201,7 +201,8 @@ async function openCase(page, id) {
   watch(trancado);
   await trancado.goto(BASE + '#/');
   await trancado.waitForSelector('#distrito-1');
-  check(await trancado.locator('#distrito-2').count() === 0, 'Tesouraria (D2) trancada sem progresso');
+  check(await trancado.locator('#distrito-2:not(.trancado)').count() === 0 && await trancado.locator('#distrito-2 .case-list').count() === 0,
+    'Tesouraria (D2) trancada sem progresso (só a seção 🔒 com o que falta)');
   await trancadoCtx.close();
 
   const d2Ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
@@ -209,7 +210,7 @@ async function openCase(page, id) {
   const d2 = await d2Ctx.newPage();
   watch(d2);
   await d2.goto(BASE + '#/');
-  await d2.waitForSelector('#distrito-2');
+  await d2.waitForSelector('#distrito-2:not(.trancado)');
   check((await d2.locator('#distrito-2 h2').innerText()).includes('Tesouraria'), 'Tesouraria aberta com o D1 dominado e o chefe d1-15 resolvido');
   check(await d2.locator('#distrito-2 .case-list li').count() === 18, 'Tesouraria lista os 18 casos');
 
