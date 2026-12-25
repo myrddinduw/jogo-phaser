@@ -164,6 +164,13 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    categoria) e casos conhecidos com as funções puras do gerador (como `seqAritmetica`). Matrizes têm testes próprios em
    `tests/matrizes.test.ts`.
 
+## Ordem das opções
+- As opções de escolha (casos prever-saida e logica com as variantes, lacunas dos cartões, nivelamento, pedido,
+  estrutura, gráfico e indicadores dos cases) são embaralhadas na tela com semente fixa por item
+  (`ordemDasOpcoes` em `src/ui/logic.ts`); `resposta` continua sendo o índice no YAML. `tests/embaralhamento.test.ts`
+  exige no máximo 50% das respostas certas na mesma posição exibida em cada conjunto: se um item novo desequilibrar,
+  troque a ordem das opções no YAML. Nos e2e, toque nas opções pelo texto, nunca pela posição.
+
 ## Regras
 - Lógica nova com teste antes (TDD). Conteúdo novo sempre passa no `npm test`.
 - Tudo precisa funcionar com toque. O modo leve não pode baixar nenhum `.wasm` nem carregar DuckDB, Phaser ou o editor, e precisa ficar
