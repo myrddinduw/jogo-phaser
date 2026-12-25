@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { CAMPANHA_PEQUENA, CAMPANHA_SIMPSON, generateAurora, type Table } from '../src/data/aurora';
+import { CAMPANHA_PEQUENA, CAMPANHA_SIMPSON, ESTAB_HOMONIMOS, generateAurora, type Table } from '../src/data/aurora';
 import { auroraToSql } from '../src/data/toSql';
 import { mulberry32 } from '../src/data/rng';
+import { createNodeRunner } from './node/duckNode';
 
 const t = (name: string, seed = 1): Table => {
   const db = generateAurora(seed);
@@ -182,7 +183,8 @@ describe('ampliação do Distrito 2', () => {
 
   it('campanhas e ofertas têm o esquema do spec', () => {
     const db = generateAurora(1);
-    expect(db.map((x) => x.name)).toEqual(['agencias', 'clientes', 'contas', 'cartoes', 'transacoes', 'campanhas', 'ofertas']);
+    expect(db.map((x) => x.name)).toEqual(['agencias', 'clientes', 'contas', 'cartoes', 'transacoes', 'campanhas', 'ofertas',
+      'estabelecimentos', 'cartoes_transacoes', 'liquidacoes']);
     expect(t('campanhas').columns).toEqual([{ name: 'id', type: 'INTEGER' }, { name: 'nome', type: 'VARCHAR' },
       { name: 'produto', type: 'VARCHAR' }, { name: 'data_inicio', type: 'DATE' }, { name: 'data_fim', type: 'DATE' },
       { name: 'custo', type: 'DECIMAL(12,2)' }]);
@@ -281,5 +283,217 @@ describe('ampliação do Distrito 2', () => {
     expect(contagem - distintas).toBeLessThanOrEqual(9);
     // nenhum grupo com mais de 2 saques
     expect(Math.max(...[...grupos.values()].map((g) => g.length))).toBe(2);
+  });
+});
+
+describe('ampliação do Distrito 3', () => {
+  // Hash do SQL das 7 tabelas de antes do D3 (base 2db1614): o D3 só acrescenta tabelas.
+  const ANTES_D3: Record<number, string> = {
+    1: 'a40f0b192efa8c665903dc4047384fd7cd7950a7b0c68b3902fb6442d6ff9e41',
+    2: 'fad8b59b1b70c639979a2198c7583c37699b4ebd09df0fb9bac0a1411b3fdb4d',
+  };
+  const SEEDS = [1, 2];
+  // Quantidades definitivas por semente (spec §3).
+  const Q: Record<number, {
+    compras: number; liquidacoes: number; semCompra: number[]; nulos: number; orfas: number[]; dups: [number, number][];
+    a1: number[]; a2: number[]; a3: number[]; c: number; b: number;
+  }> = {
+    1: { compras: 1100, liquidacoes: 1617, semCompra: [1, 13, 16, 17, 20, 33], nulos: 7, orfas: [1093, 1094, 1095],
+      dups: [[392, 1099], [457, 1096], [513, 1097], [713, 1098], [759, 1100]],
+      a1: [41, 862, 863], a2: [389], a3: [568, 594], c: 4, b: 4 },
+    2: { compras: 1127, liquidacoes: 1792, semCompra: [5, 7, 15, 18, 28, 31, 33], nulos: 7, orfas: [1118, 1119, 1120],
+      dups: [[99, 1125], [337, 1121], [492, 1126], [572, 1127], [637, 1124], [959, 1122], [1094, 1123]],
+      a1: [230, 339], a2: [347, 1013], a3: [526], c: 3, b: 3 },
+  };
+  type Compra = { id: number; cartao: number; estab: number | null; data: string; valor: number; parcelas: number; status: string };
+  type Liq = { id: number; tid: number; parcela: number; data: string; valor: number; status: string };
+  const cent = (v: unknown) => Math.round(Number(v) * 100);
+  const compras = (seed: number): Compra[] => t('cartoes_transacoes', seed).rows.map((r) => ({ id: r[0] as number,
+    cartao: r[1] as number, estab: r[2] as number | null, data: r[3] as string, valor: cent(r[4]), parcelas: r[5] as number,
+    status: r[6] as string }));
+  const liqs = (seed: number): Liq[] => t('liquidacoes', seed).rows.map((r) => ({ id: r[0] as number, tid: r[1] as number,
+    parcela: r[2] as number, data: r[3] as string, valor: cent(r[4]), status: r[5] as string }));
+  const addDias = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+
+  it.each(SEEDS)('as 7 tabelas de antes do D3 não mudam (semente %i)', (seed) => {
+    const db = generateAurora(seed);
+    expect(db.slice(0, 7).map((x) => x.name)).toEqual(['agencias', 'clientes', 'contas', 'cartoes', 'transacoes', 'campanhas', 'ofertas']);
+    expect(createHash('sha256').update(auroraToSql(db.slice(0, 7))).digest('hex')).toBe(ANTES_D3[seed]);
+  });
+
+  it('estabelecimentos, cartoes_transacoes e liquidacoes têm o esquema do spec', () => {
+    expect(generateAurora(1).slice(7).map((x) => x.name)).toEqual(['estabelecimentos', 'cartoes_transacoes', 'liquidacoes']);
+    expect(t('estabelecimentos').columns).toEqual([{ name: 'id', type: 'INTEGER' }, { name: 'nome', type: 'VARCHAR' },
+      { name: 'categoria', type: 'VARCHAR' }, { name: 'cidade', type: 'VARCHAR' }]);
+    expect(t('cartoes_transacoes').columns).toEqual([{ name: 'id', type: 'INTEGER' }, { name: 'cartao_id', type: 'INTEGER' },
+      { name: 'estabelecimento_id', type: 'INTEGER' }, { name: 'data_compra', type: 'DATE' }, { name: 'valor', type: 'DECIMAL(12,2)' },
+      { name: 'parcelas', type: 'INTEGER' }, { name: 'status', type: 'VARCHAR' }]);
+    expect(t('liquidacoes').columns).toEqual([{ name: 'id', type: 'INTEGER' }, { name: 'transacao_id', type: 'INTEGER' },
+      { name: 'parcela', type: 'INTEGER' }, { name: 'data_liquidacao', type: 'DATE' }, { name: 'valor', type: 'DECIMAL(12,2)' },
+      { name: 'status', type: 'VARCHAR' }]);
+    expect(ESTAB_HOMONIMOS).toEqual([11, 14]);
+    // ids em sequência a partir de 1
+    for (const nome of ['estabelecimentos', 'cartoes_transacoes', 'liquidacoes']) t(nome).rows.forEach((r, i) => expect(r[0]).toBe(i + 1));
+  });
+
+  it.each([[6, 1], [7, 2]])('34 estabelecimentos, dois Posto Estrela em cidades diferentes e %i sem compra (semente %i)', (n, seed) => {
+    const e = t('estabelecimentos', seed);
+    expect(e.rows).toHaveLength(34);
+    const cats = new Map<string, number>();
+    for (const r of e.rows) cats.set(r[2] as string, (cats.get(r[2] as string) ?? 0) + 1);
+    expect([...cats.keys()].sort()).toEqual(['eletronicos', 'farmacia', 'online', 'posto', 'restaurante', 'supermercado', 'vestuario', 'viagem']);
+    for (const k of cats.values()) { expect(k).toBeGreaterThanOrEqual(4); expect(k).toBeLessThanOrEqual(5); }
+    const cidades = new Set(t('clientes', seed).rows.map((r) => r[3]));
+    for (const r of e.rows) expect(cidades.has(r[3])).toBe(true);
+    const estrela = e.rows.filter((r) => r[1] === 'Posto Estrela');
+    expect(estrela.map((r) => r[0])).toEqual(ESTAB_HOMONIMOS);
+    expect(estrela[0][3]).not.toBe(estrela[1][3]);
+    expect(new Set(e.rows.map((r) => r[1])).size).toBe(33); // o único nome repetido é o Posto Estrela
+    const usados = new Set(compras(seed).map((c) => c.estab));
+    const sem = e.rows.map((r) => r[0] as number).filter((id) => !usados.has(id));
+    expect(sem).toHaveLength(n);
+    expect(sem).toEqual(Q[seed].semCompra);
+    for (const id of ESTAB_HOMONIMOS) expect(sem).not.toContain(id);
+  });
+
+  it.each([[7, 3, 5, 1], [7, 3, 7, 2]])('compras: %i com estabelecimento NULL, %i de cartões órfãos e %i cobranças em duplicidade (semente %i)',
+    (nNulos, nOrfas, nDups, seed) => {
+      const cs = compras(seed);
+      expect(cs).toHaveLength(Q[seed].compras);
+      const nulos = cs.filter((c) => c.estab === null);
+      expect(nulos).toHaveLength(nNulos);
+      expect(nNulos).toBe(Q[seed].nulos);
+      for (const c of nulos) expect(c.status).toBe('aprovada');
+      const cartoes = t('cartoes', seed);
+      const ids = new Set(cartoes.rows.map((r) => r[0]));
+      const orfas = cs.filter((c) => !ids.has(c.cartao));
+      expect(orfas.map((c) => c.id)).toEqual(Q[seed].orfas);
+      expect(orfas).toHaveLength(nOrfas);
+      const maxCartao = Math.max(...cartoes.rows.map((r) => r[0] as number));
+      for (const c of orfas) { expect(c.status).toBe('aprovada'); expect(c.estab).not.toBeNull(); expect(c.cartao).toBeGreaterThan(maxCartao); }
+      // duplicada = mesma linha (tudo menos o id) com id novo, no fim da tabela
+      const chave = (c: Compra) => JSON.stringify([c.cartao, c.estab, c.data, c.valor, c.parcelas, c.status]);
+      const primeiro = new Map<string, number>();
+      const dups: [number, number][] = [];
+      for (const c of cs) { const k = chave(c); if (primeiro.has(k)) dups.push([primeiro.get(k)!, c.id]); else primeiro.set(k, c.id); }
+      dups.sort((a, b) => a[0] - b[0]);
+      expect(dups).toEqual(Q[seed].dups);
+      expect(dups).toHaveLength(nDups);
+      for (const [o, cp] of dups) {
+        expect(cs[o - 1].status).toBe('aprovada');
+        expect(cs[o - 1].estab).not.toBeNull();
+        expect(cp).toBeGreaterThan(Q[seed].compras - nDups);
+      }
+      // cartão bloqueado nunca tem compra aprovada
+      const bloq = new Set(cartoes.rows.filter((r) => r[4] === 'bloqueado').map((r) => r[0]));
+      for (const c of cs) if (bloq.has(c.cartao)) expect(c.status).toBe('negada');
+    });
+
+  it.each(SEEDS)('liquidações: parcelas somam o valor da compra, salvo os padrões a1/a2/a3/c (semente %i)', (seed) => {
+    const cs = compras(seed), ls = liqs(seed), q = Q[seed];
+    expect(ls).toHaveLength(q.liquidacoes);
+    const porCompra = new Map<number, Liq[]>();
+    for (const l of ls) porCompra.set(l.tid, [...(porCompra.get(l.tid) ?? []), l]);
+    const idsCompra = new Set(cs.map((c) => c.id));
+    // b: liquidações de compra que não existe (transacao_id distintos, acima do último id)
+    const b = ls.filter((l) => !idsCompra.has(l.tid));
+    expect(b).toHaveLength(q.b);
+    expect(new Set(b.map((l) => l.tid)).size).toBe(q.b);
+    for (const l of b) expect(l.tid).toBeGreaterThan(q.compras);
+    const a1: number[] = [], a2: number[] = [], a3: number[] = [], c: number[] = [];
+    for (const compra of cs) {
+      const xs = porCompra.get(compra.id) ?? [];
+      if (compra.status === 'negada') { expect(xs).toHaveLength(0); continue; }
+      if (xs.length === 0) { a1.push(compra.id); continue; }
+      const liquidadas = xs.filter((l) => l.status === 'liquidada');
+      const canceladas = xs.filter((l) => l.status === 'cancelada');
+      if (liquidadas.length === 0) { a3.push(compra.id); expect(compra.parcelas).toBe(1); expect(xs).toHaveLength(1); continue; }
+      if (canceladas.length > 0) {
+        // c: parcela 1 cancelada e reliquidada 2 dias depois, com o mesmo valor
+        c.push(compra.id);
+        expect(canceladas).toHaveLength(1);
+        expect(canceladas[0].parcela).toBe(1);
+        const re = liquidadas.find((l) => l.parcela === 1)!;
+        expect(re.data).toBe(addDias(canceladas[0].data, 2));
+        expect(re.valor).toBe(canceladas[0].valor);
+      }
+      const parcelas = liquidadas.map((l) => l.parcela).sort((x, y) => x - y);
+      const soma = liquidadas.reduce((s, l) => s + l.valor, 0);
+      if (parcelas.length < compra.parcelas) {
+        a2.push(compra.id);
+        expect(parcelas).toEqual(Array.from({ length: compra.parcelas - 1 }, (_, i) => i + 1));
+        expect(soma).toBeLessThan(compra.valor);
+        continue;
+      }
+      expect(parcelas).toEqual(Array.from({ length: compra.parcelas }, (_, i) => i + 1));
+      expect(soma).toBe(compra.valor);
+      // parcelas iguais em centavos; a última leva o resto
+      const base = Math.floor(compra.valor / compra.parcelas);
+      for (const l of liquidadas) if (l.parcela < compra.parcelas) expect(l.valor).toBe(base);
+      for (const l of liquidadas) if (l.status === 'liquidada' && !c.includes(compra.id)) expect(l.data).toBe(addDias(compra.data, 1 + 30 * (l.parcela - 1)));
+    }
+    expect(a1).toEqual(q.a1);
+    expect(a2).toEqual(q.a2);
+    expect(a3).toEqual(q.a3);
+    expect(c).toHaveLength(q.c);
+    expect(a1.length + a2.length + a3.length).toBeGreaterThanOrEqual(4);
+    expect(a1.length + a2.length + a3.length).toBeLessThanOrEqual(8);
+    // os padrões ficam em compras comuns (com estabelecimento, não órfãs, fora das duplicadas)
+    const especiais = new Set([...q.orfas, ...q.dups.flat()]);
+    for (const id of [...a1, ...a2, ...a3, ...c]) {
+      expect(especiais.has(id)).toBe(false);
+      expect(cs[id - 1].estab).not.toBeNull();
+    }
+  });
+
+  it('datas: compras até 2024-12-28 e liquidações até 2024-12-31', () => {
+    for (const seed of SEEDS) {
+      for (const c of compras(seed)) { expect(c.data >= '2024-01-01').toBe(true); expect(c.data <= '2024-12-28').toBe(true); }
+      for (const l of liqs(seed)) { expect(l.data >= '2024-01-02').toBe(true); expect(l.data <= '2024-12-31').toBe(true); }
+    }
+  });
+
+  describe('chefe (SQL)', () => {
+    const CHEFE = `SELECT t.id, t.valor, COALESCE(SUM(l.valor), 0) AS liquidado
+      FROM cartoes_transacoes t
+      LEFT JOIN liquidacoes l ON l.transacao_id = t.id AND l.status = 'liquidada'
+      WHERE t.status = 'aprovada'
+      GROUP BY t.id, t.valor
+      HAVING COALESCE(SUM(l.valor), 0) <> t.valor
+      ORDER BY t.id`;
+    const ARMADILHAS: Record<string, [string, number, number]> = {
+      where: [`SELECT t.id FROM cartoes_transacoes t LEFT JOIN liquidacoes l ON l.transacao_id = t.id
+        WHERE t.status = 'aprovada' AND l.status = 'liquidada' GROUP BY t.id, t.valor
+        HAVING COALESCE(SUM(l.valor), 0) <> t.valor ORDER BY t.id`, 1, 2],
+      inner: [`SELECT t.id FROM cartoes_transacoes t JOIN liquidacoes l ON l.transacao_id = t.id AND l.status = 'liquidada'
+        WHERE t.status = 'aprovada' GROUP BY t.id, t.valor HAVING COALESCE(SUM(l.valor), 0) <> t.valor ORDER BY t.id`, 1, 2],
+      semCoalesce: [`SELECT t.id FROM cartoes_transacoes t LEFT JOIN liquidacoes l ON l.transacao_id = t.id AND l.status = 'liquidada'
+        WHERE t.status = 'aprovada' GROUP BY t.id, t.valor HAVING SUM(l.valor) <> t.valor ORDER BY t.id`, 1, 2],
+      somaInflada: [`SELECT t.id FROM cartoes_transacoes t LEFT JOIN liquidacoes l ON l.transacao_id = t.id AND l.status = 'liquidada'
+        WHERE t.status = 'aprovada' GROUP BY t.id HAVING COALESCE(SUM(l.valor), 0) <> SUM(t.valor) ORDER BY t.id`, 235, 267],
+      semStatusLiq: [`SELECT t.id FROM cartoes_transacoes t LEFT JOIN liquidacoes l ON l.transacao_id = t.id
+        WHERE t.status = 'aprovada' GROUP BY t.id, t.valor HAVING COALESCE(SUM(l.valor), 0) <> t.valor ORDER BY t.id`, 8, 7],
+      semAprovada: [`SELECT t.id FROM cartoes_transacoes t LEFT JOIN liquidacoes l ON l.transacao_id = t.id AND l.status = 'liquidada'
+        GROUP BY t.id, t.valor HAVING COALESCE(SUM(l.valor), 0) <> t.valor ORDER BY t.id`, 116, 76],
+    };
+    const OFICIAL: Record<number, string[]> = {
+      1: ['41, 221.52, 0.00', '389, 4318.99, 3239.22', '568, 2307.45, 0.00', '594, 162.60, 0.00', '862, 1179.46, 0.00', '863, 276.36, 0.00'],
+      2: ['230, 120.53, 0.00', '339, 1311.16, 0.00', '347, 760.76, 380.38', '526, 788.31, 0.00', '1013, 845.91, 704.90'],
+    };
+    it.each(SEEDS)('chefe: resultado com 4 a 8 compras e armadilhas com resultado diferente (semente %i)', async (seed) => {
+      const R = await createNodeRunner(seed);
+      const oficial = (await R.run(CHEFE)).rows;
+      expect(oficial.length).toBeGreaterThanOrEqual(4);
+      expect(oficial.length).toBeLessThanOrEqual(8);
+      expect(oficial.map((r) => r.join(', '))).toEqual(OFICIAL[seed]);
+      const ids = oficial.map((r) => r[0]);
+      // o resultado do chefe é exatamente a1 + a2 + a3
+      expect(ids.map(Number)).toEqual([...Q[seed].a1, ...Q[seed].a2, ...Q[seed].a3].sort((a, b) => a - b));
+      for (const [nome, [sql, n1, n2]] of Object.entries(ARMADILHAS)) {
+        const r = (await R.run(sql)).rows.map((x) => x[0]);
+        expect(r.length, nome).toBe(seed === 1 ? n1 : n2);
+        expect(r, nome).not.toEqual(ids);
+      }
+    }, 120000);
   });
 });

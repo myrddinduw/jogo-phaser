@@ -123,7 +123,7 @@ escolhidos entre aprovadas "comuns" (com estabelecimento, não órfãs, não dup
 - **b** 2–4 liquidações de **compra que não existe** (`transacao_id` acima do último id, distintos).
 `a1 + a2 + a3` fica entre 4 e 8 (é o resultado do chefe).
 
-Quantidades (esboço conferido no DuckDB em Node; a A1 fixa os definitivos e o teste guarda os números exatos):
+Quantidades definitivas (A1: `plantarD3` reproduz o esboço sorteio a sorteio; `tests/aurora.test.ts`, `describe('ampliação do Distrito 3')`, guarda os números exatos):
 
 | | Semente 1 | Semente 2 |
 |---|---|---|

@@ -154,7 +154,8 @@ export function generateAurora(seed: number): AuroraDb {
 
   plantarAnomaliasD1(seed, clientes, contas, new Set([...negRenda, ...futuro, ...dupSrc]));
   const [campanhas, ofertas] = plantarD2(seed, clientes, contas, transacoes);
-  return [agencias, clientes, contas, cartoes, transacoes, campanhas, ofertas];
+  const [estabelecimentos, cartoesTransacoes, liquidacoes] = plantarD3(seed, cartoes);
+  return [agencias, clientes, contas, cartoes, transacoes, campanhas, ofertas, estabelecimentos, cartoesTransacoes, liquidacoes];
 }
 
 const SEGMENTOS_SUJOS = ['Varejo', 'VAREJO', 'alta renda', 'Alta_Renda', 'privado'];
@@ -308,4 +309,161 @@ function plantarD2(seed: number, clientes: Table, contas: Table, transacoes: Tab
     n++;
   }
   return [campanhas, ofertas];
+}
+
+/** ids dos dois "Posto Estrela" (mesmo nome, cidades diferentes): nome não é chave. */
+export const ESTAB_HOMONIMOS = [11, 14];
+/** 34 estabelecimentos de nomes e categorias fixos (a posição na lista é o id). */
+const ESTABELECIMENTOS: [string, string][] = [
+  ['Mercado Bom Dia', 'supermercado'], ['Supermercado Vila Nova', 'supermercado'], ['Atacado Central', 'supermercado'],
+  ['Mercadinho da Praça', 'supermercado'], ['Hortifruti Verde', 'supermercado'],
+  ['Cantina Bella', 'restaurante'], ['Restaurante Sabor Caseiro', 'restaurante'], ['Lanchonete Avenida', 'restaurante'],
+  ['Pizzaria Forno a Lenha', 'restaurante'], ['Padaria Pão Quente', 'restaurante'],
+  ['Posto Estrela', 'posto'], ['Posto Rota 10', 'posto'], ['Auto Posto Ponte', 'posto'], ['Posto Estrela', 'posto'],
+  ['Farmácia Vida Plena', 'farmacia'], ['Drogaria Bem-Estar', 'farmacia'], ['Drogaria Central', 'farmacia'],
+  ['Farmácia Saúde Já', 'farmacia'],
+  ['Loja Moda Viva', 'vestuario'], ['Calçados Passo Certo', 'vestuario'], ['Boutique Lírio', 'vestuario'], ['Malharia Serra', 'vestuario'],
+  ['Eletro Mais', 'eletronicos'], ['Casa do Celular', 'eletronicos'], ['Info Shop', 'eletronicos'], ['Tecno Center', 'eletronicos'],
+  ['Viaje Bem Turismo', 'viagem'], ['Hotel Mirante', 'viagem'], ['Companhia Aérea Horizonte', 'viagem'], ['Pousada Recanto', 'viagem'],
+  ['Loja Virtual Clique', 'online'], ['Marketplace Tudo Aqui', 'online'], ['Streaming Cine Casa', 'online'],
+  ['App Delivery Rápido', 'online'],
+];
+/** Faixa de valor (R$) de uma compra em cada categoria. */
+const FAIXA_CATEGORIA: Record<string, [number, number]> = { supermercado: [20, 900], restaurante: [15, 300], posto: [50, 400],
+  farmacia: [10, 350], vestuario: [40, 1200], eletronicos: [80, 6000], viagem: [150, 5000], online: [10, 1500] };
+
+/**
+ * Ampliação do Distrito 3 (JOIN), só com tabelas novas e sorteio próprio, depois de tudo: nenhuma linha das 7
+ * tabelas antigas muda (só lê `cartoes`). A ordem dos sorteios abaixo fixa os números do spec §3.
+ * - `estabelecimentos`: 34, nomes e categorias fixos, cidade sorteada entre as 12 limpas; os dois "Posto Estrela"
+ *   (ids 11 e 14) em cidades diferentes; depois 4–8 estabelecimentos (nunca 11 nem 14) ficam sem nenhuma compra.
+ * - `cartoes_transacoes`: 1.000–1.200 compras comuns (valor pela faixa da categoria; acima de R$ 300, 45% em 2–6
+ *   parcelas sem passar de 2024-12-31; cartão bloqueado → negada, senão 4% negada); depois 5–9 aprovadas distintas
+ *   ficam com `estabelecimento_id` NULL (compra no exterior); depois 3–6 compras aprovadas de cartões órfãos
+ *   (`cartao_id` acima do maior id de `cartoes`); depois 4–7 cobranças em duplicidade (cópia de uma aprovada com
+ *   estabelecimento, id novo).
+ * - `liquidacoes`: uma linha por parcela de toda compra aprovada (negadas não têm), em centavos iguais com o resto na
+ *   última, data = compra + 1 + 30 × (parcela − 1). Padrões, em aprovadas comuns (com estabelecimento, não órfãs,
+ *   fora das duplicadas e das originais delas): a1 2–3 compras sem liquidação; a2 1–3 parceladas sem a última
+ *   parcela; a3 1–2 à vista com a única liquidação cancelada; c 3–6 com a parcela 1 cancelada e reliquidada 2 dias
+ *   depois; b 2–4 liquidações de compras que não existem (ids distintos acima do último). a1 + a2 + a3 é o
+ *   resultado do chefe do D3 (4–8 compras).
+ */
+function plantarD3(seed: number, cartoes: Table): [Table, Table, Table] {
+  const rnd = mulberry32(seed * 130363 + 31);
+  const int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)];
+  const centavos = (a: number, b: number) => Math.round((a + rnd() * (b - a)) * 100);
+  const addDias = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+  const cidades = CIDADES.map(([c]) => c);
+
+  const estabelecimentos: Table = {
+    name: 'estabelecimentos',
+    columns: [{ name: 'id', type: 'INTEGER' }, { name: 'nome', type: 'VARCHAR' }, { name: 'categoria', type: 'VARCHAR' },
+      { name: 'cidade', type: 'VARCHAR' }],
+    rows: ESTABELECIMENTOS.map(([nome, categoria], i) => [i + 1, nome, categoria, pick(cidades)]),
+  };
+  const [h1, h2] = ESTAB_HOMONIMOS.map((id) => estabelecimentos.rows[id - 1]);
+  while (h2[3] === h1[3]) h2[3] = pick(cidades);
+  const semCompra = new Set<number>();
+  const nSem = int(4, 8);
+  while (semCompra.size < nSem) {
+    const id = int(1, ESTABELECIMENTOS.length);
+    if (!ESTAB_HOMONIMOS.includes(id)) semCompra.add(id);
+  }
+  const ativos = estabelecimentos.rows.filter((e) => !semCompra.has(e[0] as number));
+
+  const compras: Table = {
+    name: 'cartoes_transacoes',
+    columns: [{ name: 'id', type: 'INTEGER' }, { name: 'cartao_id', type: 'INTEGER' }, { name: 'estabelecimento_id', type: 'INTEGER' },
+      { name: 'data_compra', type: 'DATE' }, { name: 'valor', type: 'DECIMAL(12,2)' }, { name: 'parcelas', type: 'INTEGER' },
+      { name: 'status', type: 'VARCHAR' }],
+    rows: [],
+  };
+  const valorEmCentavos = new Map<number, number>();
+  const dia = () => addDias('2024-01-01', int(0, 362));
+  const novaCompra = (cartaoId: number, bloqueado: boolean, e: Cell[], status?: string) => {
+    const [lo, hi] = FAIXA_CATEGORIA[e[2] as string];
+    const v = centavos(lo, hi);
+    const d = dia();
+    const mesesAteFim = Math.floor(((Date.parse('2024-12-31') - Date.parse(d)) / 864e5 - 1) / 30) + 1;
+    const parcelas = v > 30000 && rnd() < 0.45 ? Math.min(int(2, 6), mesesAteFim) : 1;
+    const st = status ?? (bloqueado ? 'negada' : rnd() < 0.04 ? 'negada' : 'aprovada');
+    const id = compras.rows.length + 1;
+    valorEmCentavos.set(id, v);
+    const r: Cell[] = [id, cartaoId, e[0], d, v / 100, parcelas, st];
+    compras.rows.push(r);
+    return r;
+  };
+  const n = int(1000, 1200);
+  for (let i = 0; i < n; i++) {
+    const k = pick(cartoes.rows);
+    novaCompra(k[0] as number, k[4] === 'bloqueado', pick(ativos));
+  }
+  // Compras no exterior: estabelecimento NULL. O sorteio só vê aprovadas ainda com estabelecimento, então são distintas.
+  const aprovadasComEstab = () => compras.rows.filter((r) => r[6] === 'aprovada' && r[2] !== null);
+  const nNulos = int(5, 9);
+  for (let k = 0; k < nNulos; k++) pick(aprovadasComEstab())[2] = null;
+  // Cartões órfãos: cartao_id que não existe em `cartoes`.
+  const maxCartao = Math.max(...cartoes.rows.map((r) => r[0] as number));
+  const orfas = new Set<number>();
+  const nOrfas = int(3, 6);
+  for (let k = 0; k < nOrfas; k++) orfas.add(novaCompra(maxCartao + int(1, 40), false, pick(ativos), 'aprovada')[0] as number);
+  // Cobrança em duplicidade: cópia de uma aprovada com estabelecimento, com id novo.
+  const originais = new Set<number>(), copias = new Set<number>();
+  const nDups = int(4, 7);
+  for (let k = 0; k < nDups; k++) {
+    let o: Cell[];
+    do o = pick(aprovadasComEstab()); while (originais.has(o[0] as number) || orfas.has(o[0] as number));
+    originais.add(o[0] as number);
+    const copia = o.slice();
+    copia[0] = compras.rows.length + 1;
+    valorEmCentavos.set(copia[0] as number, valorEmCentavos.get(o[0] as number)!);
+    compras.rows.push(copia);
+    copias.add(copia[0] as number);
+  }
+
+  const liquidacoes: Table = {
+    name: 'liquidacoes',
+    columns: [{ name: 'id', type: 'INTEGER' }, { name: 'transacao_id', type: 'INTEGER' }, { name: 'parcela', type: 'INTEGER' },
+      { name: 'data_liquidacao', type: 'DATE' }, { name: 'valor', type: 'DECIMAL(12,2)' }, { name: 'status', type: 'VARCHAR' }],
+    rows: [],
+  };
+  const comuns = compras.rows.filter((r) => r[6] === 'aprovada' && r[2] !== null && !orfas.has(r[0] as number)
+    && !originais.has(r[0] as number) && !copias.has(r[0] as number));
+  const tirar = (f: (r: Cell[]) => boolean) => {
+    const r = pick(comuns.filter(f));
+    comuns.splice(comuns.indexOf(r), 1);
+    return r[0] as number;
+  };
+  const a1 = new Set<number>(), a2 = new Set<number>(), a3 = new Set<number>(), c = new Set<number>();
+  for (let k = int(2, 3); k > 0; k--) a1.add(tirar(() => true));
+  for (let k = int(1, 3); k > 0; k--) a2.add(tirar((r) => (r[5] as number) >= 2));
+  for (let k = int(1, 2); k > 0; k--) a3.add(tirar((r) => r[5] === 1));
+  for (let k = int(3, 6); k > 0; k--) c.add(tirar(() => true));
+  const liquidar = (tid: number, parcela: number, data: string, valor: number, status: string) =>
+    liquidacoes.rows.push([liquidacoes.rows.length + 1, tid, parcela, data, valor, status]);
+  for (const r of compras.rows) {
+    const id = r[0] as number;
+    if (r[6] !== 'aprovada' || a1.has(id)) continue;
+    const parcelas = r[5] as number, v = valorEmCentavos.get(id)!;
+    const base = Math.floor(v / parcelas);
+    for (let k = 1; k <= parcelas; k++) {
+      if (a2.has(id) && k === parcelas) break;
+      const vk = (k === parcelas ? v - base * (parcelas - 1) : base) / 100;
+      const d = addDias(r[3] as string, 1 + 30 * (k - 1));
+      const reliquidada = c.has(id) && k === 1;
+      if (reliquidada) liquidar(id, k, d, vk, 'cancelada');
+      liquidar(id, k, reliquidada ? addDias(d, 2) : d, vk, a3.has(id) ? 'cancelada' : 'liquidada');
+    }
+  }
+  // Liquidações de compras que não existem.
+  const usados = new Set(liquidacoes.rows.map((l) => l[1] as number));
+  for (let k = int(2, 4); k > 0; k--) {
+    let tid: number;
+    do tid = compras.rows.length + int(1, 300); while (usados.has(tid));
+    usados.add(tid);
+    liquidar(tid, 1, dia(), centavos(20, 900) / 100, 'liquidada');
+  }
+  return [estabelecimentos, compras, liquidacoes];
 }
