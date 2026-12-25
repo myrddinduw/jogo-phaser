@@ -338,6 +338,11 @@ export function masteredConcepts(p: Progress, cases: Case[]): Set<string> {
   return new Set(diaDoDominio(p, cases).keys());
 }
 
+/** Conceitos que ficaram dominados (pela primeira vez) naquele dia local, na ordem em que aparecem nos casos. */
+export function conceitosDominadosEm(p: Progress, cases: Case[], dia: string): string[] {
+  return [...diaDoDominio(p, cases)].filter(([, d]) => d === dia).map(([k]) => k);
+}
+
 /**
  * Conceitos consolidados: dominados e com pelo menos uma revisão certa (sem "Chute") de um caso do conceito feita
  * DIAS_PARA_CONSOLIDAR ou mais dias depois do primeiro domínio. Mostra que o aprendizado ficou, não só que aconteceu.

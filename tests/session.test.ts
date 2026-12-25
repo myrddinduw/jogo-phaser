@@ -117,7 +117,7 @@ describe('sessionSummary', () => {
     p = recordResult(p, 'l1', { correct: false, hintsUsed: 0 }, d(TODAY));
     p = recordResult(p, 'l1', { correct: true, hintsUsed: 0 }, d(TODAY));
     const s = todaySession(p, TODAY, false, cases);
-    expect(sessionSummary(s, p, TODAY, cases)).toEqual({ acertos: 3, total: 5, conceitoMaisErrado: 'z', proximaRevisao: TODAY });
+    expect(sessionSummary(s, p, TODAY, cases)).toMatchObject({ dePrimeira: 3, feitos: 5, total: 5, casosResolvidos: 2, conceitoMaisErrado: 'z', proximaRevisao: TODAY });
   });
 
   it('com eventos de hoje, o conceito que mais errou vem deles', () => {
