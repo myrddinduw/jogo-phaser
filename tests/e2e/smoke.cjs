@@ -168,6 +168,95 @@ async function openCase(page, id) {
   check(await niv.locator('.concept').count() === 0, 'conceito dominado no nivelamento: o caso abre sem o cartão');
   await nivCtx.close();
 
+
+  // ---------- Distrito 2 (Tesouraria) ----------
+  const D1_CONCEITOS = ['select-colunas', 'where-filtros', 'ordenacao-limite', 'null-logica', 'operadores-logicos', 'qualidade-dados'];
+  const PROGRESSO_D2 = JSON.stringify({
+    records: { 'd1-15': { caseId: 'd1-15', solved: true, hintsUsed: 0, wrongAttempts: 0, errosTolerados: 2, solvedAt: '2026-12-24T10:00:00.000Z', updatedAt: '2026-12-24T10:00:00.000Z' } },
+    reviews: {}, events: [], historias: {},
+    placement: { concepts: D1_CONCEITOS, updatedAt: '2026-12-24T10:00:00.000Z' },
+  });
+  // Entrega; se o passo da previsão abrir, escolhe a faixa e entrega com ela.
+  async function entregarPrevendo(page, faixa) {
+    await page.click('text=Entregar resposta');
+    await page.waitForTimeout(300);
+    if (await page.locator('.previsao').count()) {
+      await page.click(`.previsao .chip:text-is("${faixa}")`);
+      await page.click('text=Entregar com essa previsão');
+    }
+  }
+
+  const trancadoCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const trancado = await trancadoCtx.newPage();
+  watch(trancado);
+  await trancado.goto(BASE + '#/');
+  await trancado.waitForSelector('#distrito-1');
+  check(await trancado.locator('#distrito-2').count() === 0, 'Tesouraria (D2) trancada sem progresso');
+  await trancadoCtx.close();
+
+  const d2Ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await d2Ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, PROGRESSO_D2]);
+  const d2 = await d2Ctx.newPage();
+  watch(d2);
+  await d2.goto(BASE + '#/');
+  await d2.waitForSelector('#distrito-2');
+  check((await d2.locator('#distrito-2 h2').innerText()).includes('Tesouraria'), 'Tesouraria aberta com o D1 dominado e o chefe d1-15 resolvido');
+  check(await d2.locator('#distrito-2 .case-list li').count() === 18, 'Tesouraria lista os 18 casos');
+
+  // d2-03: o cartão group-by abre antes do caso, e a consulta digitada resolve.
+  await d2.goto(BASE + '#/caso/d2-03');
+  await d2.waitForSelector('.case');
+  const titulosCartoes = [];
+  const entendiD2 = d2.locator('text=Entendi, ir para o caso');
+  while (await entendiD2.count()) { titulosCartoes.push(await d2.locator('.concept h3').innerText()); await entendiD2.click(); await d2.waitForTimeout(50); }
+  check(titulosCartoes.includes('Um resumo por grupo com GROUP BY'), `d2-03 abre o cartão group-by (${titulosCartoes.join(' | ')})`);
+  await typeSql(d2, 'SELECT campanha_id, COUNT(*) AS ofertas FROM ofertas GROUP BY campanha_id ORDER BY campanha_id');
+  await entregarPrevendo(d2, '2–10');
+  await d2.waitForSelector('text=Caso resolvido', { timeout: 90000 });
+  check(true, 'caso d2-03 resolvido com a consulta digitada');
+
+  // d2-14 em duas etapas: cada uma corrigida pela própria consulta; a etapa 2 só aparece depois da 1.
+  const ETAPA1 = 'SELECT canal, COUNT(*) AS ofertas, ROUND(100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa FROM ofertas WHERE campanha_id = 5 GROUP BY canal ORDER BY canal';
+  const ETAPA2 = 'SELECT segmento, canal, COUNT(*) AS ofertas, ROUND(100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa FROM ofertas WHERE campanha_id = 5 GROUP BY segmento, canal ORDER BY segmento, canal';
+  await openCase(d2, 'd2-14');
+  check(await d2.locator('.question.etapa').count() === 1 && (await d2.locator('.question.etapa').innerText()).startsWith('Etapa 1 de 2'),
+    'd2-14 mostra só a etapa 1, com o enunciado dela');
+  await typeSql(d2, ETAPA2);
+  await entregarPrevendo(d2, '2–10');
+  await d2.waitForSelector('.verdict.wrong', { timeout: 90000 });
+  check(true, 'd2-14: a consulta da etapa 2 não passa na etapa 1 (corrige pela consulta da etapa 1)');
+  await typeSql(d2, ETAPA1);
+  await d2.click('text=Entregar resposta');
+  await d2.waitForSelector('text=Etapa 1 de 2 certa', { timeout: 60000 });
+  check(await d2.locator('.etapa-certa .result tbody tr').count() === 2, 'd2-14: a etapa 1 certa mostra o resultado (app e agência)');
+  check(await d2.locator('text=Caso resolvido').count() === 0, 'd2-14: acertar a etapa 1 não resolve o caso');
+  const recEtapa1 = await d2.evaluate((k) => JSON.parse(localStorage.getItem(k)).records['d2-14'], STORAGE_KEY);
+  check(!recEtapa1 || !recEtapa1.solved, 'd2-14: nada de caso resolvido no progresso depois da etapa 1');
+  await d2.click('text=Ir para a etapa 2');
+  await d2.waitForSelector('.question.etapa >> text=Etapa 2 de 2');
+  check(await d2.locator('.question.etapa').count() === 2, 'd2-14: a etapa 2 aparece depois da etapa 1 feita');
+  // Sair e voltar: o caso reabre na etapa 2.
+  await d2.reload();
+  await passConcepts(d2);
+  await d2.waitForSelector('text=Você continua de onde parou');
+  check((await d2.locator('.question.etapa').last().innerText()).startsWith('Etapa 2 de 2'), 'd2-14: ao voltar, o caso reabre na etapa 2');
+  await typeSql(d2, ETAPA2);
+  await entregarPrevendo(d2, '2–10');
+  await d2.waitForSelector('text=Caso resolvido', { timeout: 90000 });
+  check(await d2.locator('.previsao-comparacao').count() >= 1, 'd2-14: a previsão de linhas vale também na etapa 2');
+  const recD214 = await d2.evaluate((k) => JSON.parse(localStorage.getItem(k)).records['d2-14'], STORAGE_KEY);
+  check(recD214?.solved === true && recD214.wrongAttempts === 1 && recD214.errosTolerados === 4,
+    `d2-14 resolvido na etapa 2, com o erro da etapa 1 contando no caso (${JSON.stringify(recD214)})`);
+  check(await d2.evaluate(() => localStorage.getItem('detetive:etapa:d2-14')) === null, 'd2-14: resolvido, a etapa guardada é apagada');
+
+  // Nivelamento por distrito
+  await d2.goto(BASE + '#/nivelamento/2');
+  await d2.waitForSelector('text=Nivelamento: Tesouraria');
+  await d2.click('text=Começar');
+  await d2.waitForSelector('text=Pergunta 1 de');
+  check((await d2.locator('.choice h3, .bugline h3').first().innerText()).includes('Dois contatos estão sem e-mail'), '#/nivelamento/2 mostra o primeiro item do D2');
+  await d2Ctx.close();
+
   // ---------- Celular (modo leve) ----------
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const phone = await ctx.newPage();
@@ -239,6 +328,13 @@ async function openCase(page, id) {
   await phone.click('.pieces >> text=Conferir');
   const retornoPecas = await phone.locator('.pieces .error').innerText();
   check(/FROM vem antes de WHERE/.test(retornoPecas) && !/lugar certo|\d/.test(retornoPecas), `peças: retorno pela ordem lógica, sem contagem (${retornoPecas})`);
+  // d2-02 (prever-saida do D2) no modo leve, sem baixar nada pesado.
+  await openCase(phone, 'd2-02');
+  await phone.click('.option:text-is("5, 4, 2")');
+  await phone.click('text=Tenho certeza');
+  await phone.click('text=Confirmar resposta');
+  await phone.waitForSelector('text=Caso resolvido');
+  check(true, 'd2-02 resolvido no celular (modo leve)');
   await phone.goto(BASE + '#/');
   await phone.waitForSelector('.case-list');
   check(heavy.length === 0, `modo leve não baixa .wasm, DuckDB, Phaser nem editor (${heavy.length} arquivos pesados: ${heavy.join(', ')})`);
