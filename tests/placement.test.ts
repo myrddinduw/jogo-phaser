@@ -4,6 +4,10 @@ import { parsePlacement, serializeRows, type MiniTabela, type PlacementItem } fr
 import { auroraSchema } from '../src/data/schema';
 import { emptyProgress, masteredConcepts, placementMastery, recordPlacementAnswer, withPlacement } from '../src/progress/model';
 import { createNodeRunner, type NodeRunner } from './node/duckNode';
+import { rodarNasMinis } from './node/miniTabelas';
+
+/** Roda a consulta de um item prever-saida com as mini-tabelas dele (tabela e, se houver, tabela_2). */
+const rodarItem = (A: NodeRunner, it: PlacementItem) => rodarNasMinis(A, [it.tabela, it.tabela2], it.consulta!);
 
 const D1 = ['select-colunas', 'where-filtros', 'ordenacao-limite', 'null-logica', 'operadores-logicos', 'qualidade-dados'];
 
@@ -101,26 +105,37 @@ describe('nivelamento do Distrito 1', () => {
   });
 });
 
+describe('nivelamento com duas mini-tabelas', () => {
+  it('prever-saida com tabela_2: as duas tabelas são criadas e a opção certa é a saída real', async () => {
+    const p = parsePlacement(`distrito: 3
+itens:
+  - id: t-01
+    tipo: prever-saida
+    conceitos: [left-join]
+    pergunta: O que sai?
+    tabela: { nome: cartoes_mini, colunas: [id INTEGER, cliente_id INTEGER], linhas: [[10, 1], [12, 3]] }
+    tabela_2: { nome: clientes_mini, colunas: [id INTEGER, nome VARCHAR], linhas: [[1, Ana]] }
+    consulta: SELECT k.id, c.nome FROM cartoes_mini k LEFT JOIN clientes_mini c ON c.id = k.cliente_id ORDER BY k.id
+    opcoes: ["10, Ana", "10, Ana | 12, NULL"]
+    resposta: 1
+    explicacao: O LEFT guarda o cartão 12 sem par.
+`, 't.yaml');
+    const A = await createNodeRunner(1);
+    expect(await rodarItem(A, p.itens[0])).toBe('10, Ana | 12, NULL');
+  }, 60_000);
+});
+
 describe('nivelamento do Distrito 1 conferido no DuckDB', () => {
   let A: NodeRunner;
   beforeAll(async () => { A = await createNodeRunner(1); });
 
-  const lit = (v: string | number | null) => (v === null ? 'NULL' : typeof v === 'number' ? String(v) : `'${v.replace(/'/g, "''")}'`);
-  async function rodarNaMini(t: MiniTabela, sql: string, linhas = t.linhas): Promise<string> {
-    await A.exec(`CREATE OR REPLACE TEMP TABLE ${t.nome} (${t.colunas.join(', ')})`);
-    try {
-      if (linhas.length) await A.exec(`INSERT INTO ${t.nome} VALUES ${linhas.map((r) => `(${r.map(lit).join(', ')})`).join(', ')}`);
-      return serializeRows((await A.run(sql)).rows);
-    } finally {
-      await A.exec(`DROP TABLE IF EXISTS ${t.nome}`);
-    }
-  }
+  const rodarNaMini = (t: MiniTabela, sql: string, linhas?: MiniTabela['linhas']) => rodarNasMinis(A, [t], sql, linhas);
   const itens = placementItems(1);
   const byId = (id: string): PlacementItem => itens.find((i) => i.id === id)!;
   const certa = (id: string) => byId(id).opcoes[byId(id).resposta];
 
   it.each(itens.filter((i) => i.tipo === 'prever-saida').map((i) => [i.id, i] as [string, PlacementItem]))('%s: a opção certa é a saída real', async (_id, it) => {
-    expect(await rodarNaMini(it.tabela!, it.consulta!)).toBe(it.opcoes[it.resposta]);
+    expect(await rodarItem(A, it)).toBe(it.opcoes[it.resposta]);
   });
 
   it.each(itens.filter((i) => i.tipo === 'achar-erro').map((i) => [i.id, i] as [string, PlacementItem]))('%s: só a linha do erro muda, e a correção funciona', async (_id, it) => {
@@ -211,22 +226,12 @@ describe('nivelamento do Distrito 2', () => {
 describe('nivelamento do Distrito 2 conferido no DuckDB', () => {
   let A: NodeRunner;
   beforeAll(async () => { A = await createNodeRunner(1); });
-  const lit = (v: string | number | null) => (v === null ? 'NULL' : typeof v === 'number' ? String(v) : `'${v.replace(/'/g, "''")}'`);
-  async function rodarNaMini(t: MiniTabela, sql: string): Promise<string> {
-    await A.exec(`CREATE OR REPLACE TEMP TABLE ${t.nome} (${t.colunas.join(', ')})`);
-    try {
-      if (t.linhas.length) await A.exec(`INSERT INTO ${t.nome} VALUES ${t.linhas.map((r) => `(${r.map(lit).join(', ')})`).join(', ')}`);
-      return serializeRows((await A.run(sql)).rows);
-    } finally {
-      await A.exec(`DROP TABLE IF EXISTS ${t.nome}`);
-    }
-  }
   const itens = placementItems(2);
   const byId = (id: string): PlacementItem => itens.find((i) => i.id === id)!;
   const certa = (id: string) => byId(id).opcoes[byId(id).resposta];
 
   it.each(itens.filter((i) => i.tipo === 'prever-saida').map((i) => [i.id, i] as [string, PlacementItem]))('distrito 2: cada resposta de prever-saida é a saída real no DuckDB (%s)', async (_id, it) => {
-    expect(await rodarNaMini(it.tabela!, it.consulta!)).toBe(it.opcoes[it.resposta]);
+    expect(await rodarItem(A, it)).toBe(it.opcoes[it.resposta]);
   });
 
   it.each(itens.filter((i) => i.tipo === 'achar-erro').map((i) => [i.id, i] as [string, PlacementItem]))('distrito 2: consulta_certa e consulta_errada dos achar-erro rodam e diferem (%s)', async (_id, it) => {

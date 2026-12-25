@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { allCases } from '../src/content/index';
-import { serializeRows, type Case, type MiniTabela } from '../src/content/schema';
+import { parseCase, type Case, type MiniTabela } from '../src/content/schema';
 import { compareResults } from '../src/engine/compare';
 import { portabilityNotes } from '../src/engine/portability';
 import { createNodeRunner, type NodeRunner } from './node/duckNode';
+import { rodarNasMinis } from './node/miniTabelas';
 
 let A: NodeRunner, B: NodeRunner, Aembaralhada: NodeRunner;
 beforeAll(async () => {
@@ -17,17 +18,8 @@ async function resultadoEstavel(sql: string, ordem: boolean): Promise<boolean> {
   return JSON.stringify(x) === JSON.stringify(y);
 }
 
-/** Cria a tabela de exemplo como TEMP TABLE, roda a consulta e devolve a saída como texto de opção. */
-async function rodarNaMini(t: MiniTabela, sql: string): Promise<string> {
-  const lit = (v: string | number | null) => (v === null ? 'NULL' : typeof v === 'number' ? String(v) : `'${v.replace(/'/g, "''")}'`);
-  await A.exec(`CREATE OR REPLACE TEMP TABLE ${t.nome} (${t.colunas.join(', ')})`);
-  try {
-    if (t.linhas.length) await A.exec(`INSERT INTO ${t.nome} VALUES ${t.linhas.map((r) => `(${r.map(lit).join(', ')})`).join(', ')}`);
-    return serializeRows((await A.run(sql)).rows);
-  } finally {
-    await A.exec(`DROP TABLE IF EXISTS ${t.nome}`);
-  }
-}
+/** Cria a tabela de exemplo (e a tabela_2, nos casos de JOIN) como TEMP TABLE, roda a consulta e devolve a saída como texto de opção. */
+const rodarNaMini = (t: MiniTabela, sql: string, t2?: MiniTabela): Promise<string> => rodarNasMinis(A, [t, t2], sql);
 
 const cases = allCases();
 const withQuery = cases.filter((c) => c.consultaOficial);
@@ -62,13 +54,42 @@ describe('conteúdo', () => {
   });
 
   it.each(cases.filter((c) => c.tipo === 'prever-saida').map((c) => [c.id, c] as [string, Case]))('%s: a opção certa é a saída real', async (_id, c) => {
-    expect(await rodarNaMini(c.tabela!, c.consulta!)).toBe(c.opcoes![c.resposta!]);
+    expect(await rodarNaMini(c.tabela!, c.consulta!, c.tabela2)).toBe(c.opcoes![c.resposta!]);
     expect(new Set(c.opcoes).size).toBe(c.opcoes!.length);
+  });
+
+  it('prever-saida com duas tabelas: a opção certa é a saída real', async () => {
+    // Fixture com tabela e tabela_2 (d3-02 do spec): o helper cria as duas antes de rodar, no caso e na variante.
+    const c = parseCase(`
+id: x3-01
+distrito: 3
+ordem: 1
+titulo: De quem é este cartão?
+tipo: prever-saida
+area: cartoes
+conceitos: [inner-join]
+historia: h
+pergunta: O que sai?
+dicas: [d1, d2, d3]
+explicacao: e
+tabela: { nome: cartoes_mini, colunas: [id INTEGER, cliente_id INTEGER], linhas: [[10, 1], [11, 1], [12, 3]] }
+tabela_2: { nome: clientes_mini, colunas: [id INTEGER, nome VARCHAR], linhas: [[1, Ana], [2, Bia]] }
+consulta: SELECT k.id, c.nome FROM cartoes_mini k JOIN clientes_mini c ON c.id = k.cliente_id ORDER BY k.id
+opcoes: ["10, Ana | 11, Ana | 12, NULL", "10, Ana | 11, Ana"]
+resposta: 1
+variantes:
+  - consulta: SELECT k.id, c.nome FROM cartoes_mini k LEFT JOIN clientes_mini c ON c.id = k.cliente_id ORDER BY k.id
+    opcoes: ["10, Ana | 11, Ana | 12, NULL", "10, Ana | 11, Ana"]
+    resposta: 0
+`, 'x3-01.yaml');
+    expect(await rodarNaMini(c.tabela!, c.consulta!, c.tabela2)).toBe(c.opcoes![c.resposta!]);
+    const [v] = c.variantes;
+    expect(await rodarNaMini(v.tabela!, v.consulta!, v.tabela2)).toBe(v.opcoes[v.resposta]);
   });
 
   const variantes = cases.filter((c) => c.tipo === 'prever-saida').flatMap((c) => c.variantes.map((v, i) => [`${c.id} variante ${i + 1}`, v] as const));
   it.each(variantes)('%s: a variante roda e produz o texto da opção certa', async (_id, v) => {
-    expect(await rodarNaMini(v.tabela!, v.consulta!)).toBe(v.opcoes[v.resposta]);
+    expect(await rodarNaMini(v.tabela!, v.consulta!, v.tabela2)).toBe(v.opcoes[v.resposta]);
     expect(new Set(v.opcoes).size).toBe(v.opcoes.length);
   });
 
@@ -342,8 +363,8 @@ describe('cartões de conceito', () => {
   it('nomes de mini-tabelas terminam em _mini (cartões, casos e variantes) e nenhuma colide com o Banco Aurora', () => {
     const aurora = new Set(auroraSchema().map((t) => t.name));
     const nomes = [
-      ...cards.map((c) => [c.id, c.exemploResolvido.tabelaMini.nome] as const),
-      ...cases.flatMap((c) => [c.tabela?.nome, ...c.variantes.map((v) => v.tabela?.nome)].map((n) => [c.id, n] as const)),
+      ...cards.flatMap((c) => [c.exemploResolvido.tabelaMini.nome, c.exemploResolvido.tabelaMini2?.nome].map((n) => [c.id, n] as const)),
+      ...cases.flatMap((c) => [c.tabela?.nome, c.tabela2?.nome, ...c.variantes.flatMap((v) => [v.tabela?.nome, v.tabela2?.nome])].map((n) => [c.id, n] as const)),
     ].filter((x): x is readonly [string, string] => !!x[1]);
     expect(nomes.length).toBeGreaterThan(cards.length);
     for (const [dono, n] of nomes) {
@@ -353,16 +374,16 @@ describe('cartões de conceito', () => {
   });
 
   it.each(cards.map((c) => [c.id, c] as [string, ConceptCard]))('%s: o exemplo resolvido roda na tabela_mini e produz o resultado', async (_id, c) => {
-    expect(await rodarNaMini(c.exemploResolvido.tabelaMini, c.exemploResolvido.consulta)).toBe(c.exemploResolvido.resultado);
+    expect(await rodarNaMini(c.exemploResolvido.tabelaMini, c.exemploResolvido.consulta, c.exemploResolvido.tabelaMini2)).toBe(c.exemploResolvido.resultado);
   });
 
   it.each(cards.map((c) => [c.id, c] as [string, ConceptCard]))('%s: a opção certa da lacuna produz o mesmo resultado, e as erradas não', async (_id, c) => {
-    const t = c.exemploResolvido.tabelaMini;
-    expect(await rodarNaMini(t, fillGap(c, c.exemploLacuna.resposta))).toBe(c.exemploResolvido.resultado);
+    const { tabelaMini: t, tabelaMini2: t2 } = c.exemploResolvido;
+    expect(await rodarNaMini(t, fillGap(c, c.exemploLacuna.resposta), t2)).toBe(c.exemploResolvido.resultado);
     expect(new Set(c.exemploLacuna.opcoes).size).toBe(c.exemploLacuna.opcoes.length);
     for (let i = 0; i < c.exemploLacuna.opcoes.length; i++) {
       if (i === c.exemploLacuna.resposta) continue;
-      const saida = await rodarNaMini(t, fillGap(c, i)).catch(() => 'erro');
+      const saida = await rodarNaMini(t, fillGap(c, i), t2).catch(() => 'erro');
       expect(saida, `opção ${i}: ${c.exemploLacuna.opcoes[i]}`).not.toBe(c.exemploResolvido.resultado);
     }
   });

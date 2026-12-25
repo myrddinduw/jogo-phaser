@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { parseConcepts } from '../src/content/concepts';
+import { fillGap, parseConcepts } from '../src/content/concepts';
 import { conceptCard, conceptCards } from '../src/content/index';
+import { createNodeRunner } from './node/duckNode';
+import { rodarNasMinis } from './node/miniTabelas';
 
 const card = `
 distrito: 1
@@ -51,6 +53,51 @@ describe('cartões de conceito', () => {
     expect(() => parseConcepts(card.replace(/ +armadilha: .*\n/, ''), 'k.yaml')).toThrow(/armadilha/);
     expect(() => parseConcepts(card.replace(/ +comentario: .*\n/, ''), 'k.yaml')).toThrow(/comentario/);
   });
+});
+
+// Mini de JOIN do spec do Distrito 3 (§5): cartoes_mini × clientes_mini.
+const cardJoin = `
+distrito: 3
+cartoes:
+  - id: inner-join
+    titulo: INNER JOIN
+    resumo: O JOIN junta linhas das duas tabelas pela chave. Sem par, a linha some.
+    exemplo_resolvido:
+      consulta: SELECT k.id, c.nome FROM cartoes_mini k JOIN clientes_mini c ON c.id = k.cliente_id ORDER BY k.id
+      tabela_mini:
+        nome: cartoes_mini
+        colunas: [id INTEGER, cliente_id INTEGER]
+        linhas: [[10, 1], [11, 1], [12, 3]]
+      tabela_mini_2:
+        nome: clientes_mini
+        colunas: [id INTEGER, nome VARCHAR]
+        linhas: [[1, Ana], [2, Bia]]
+      resultado: "10, Ana | 11, Ana"
+      comentario: O cartão 12 aponta para o cliente 3, que não existe, e some.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT k.id, c.nome FROM cartoes_mini k JOIN clientes_mini c ON ___ ORDER BY k.id
+      opcoes: ["c.id = k.cliente_id", "c.id = k.id"]
+      resposta: 0
+    armadilha: Ligar pela coluna errada também roda, mas junta as linhas erradas.
+`;
+
+describe('cartão com duas mini-tabelas (tabela_mini_2)', () => {
+  it('lê tabela_mini_2; exige _mini e nome diferente da tabela_mini', () => {
+    const [c] = parseConcepts(cardJoin, 'k.yaml');
+    expect(c.exemploResolvido.tabelaMini2?.nome).toBe('clientes_mini');
+    expect(parseConcepts(card, 'k.yaml')[0].exemploResolvido.tabelaMini2).toBeUndefined();
+    expect(() => parseConcepts(cardJoin.replace('nome: clientes_mini', 'nome: clientes'), 'k.yaml')).toThrow(/inner-join: tabela_mini_2: .*_mini/);
+    expect(() => parseConcepts(cardJoin.replace('nome: clientes_mini', 'nome: cartoes_mini'), 'k.yaml')).toThrow(/tabela_mini_2: .*mesmo nome/);
+  });
+
+  it('cartão com tabela_mini_2 roda o exemplo resolvido e a lacuna', async () => {
+    const [c] = parseConcepts(cardJoin, 'k.yaml');
+    const db = await createNodeRunner(1);
+    const tabelas = [c.exemploResolvido.tabelaMini, c.exemploResolvido.tabelaMini2];
+    expect(await rodarNasMinis(db, tabelas, c.exemploResolvido.consulta)).toBe('10, Ana | 11, Ana');
+    expect(await rodarNasMinis(db, tabelas, fillGap(c, 0))).toBe(c.exemploResolvido.resultado);
+    expect(await rodarNasMinis(db, tabelas, fillGap(c, 1))).not.toBe(c.exemploResolvido.resultado);
+  }, 60_000);
 });
 
 describe('cartões do Distrito 1', () => {

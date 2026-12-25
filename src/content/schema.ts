@@ -13,6 +13,19 @@ export type Dificuldade = 1 | 2 | 3;
 export interface MiniTabela { nome: string; colunas: string[]; linhas: (string | number | null)[][] }
 
 /**
+ * Segunda tabela de exemplo (`tabela_2` no YAML, para casos de JOIN): mesmo formato, nome em _mini obrigatório e
+ * diferente do da primeira. Sem `tabela`, não vale.
+ */
+export function parseTabela2(v: unknown, tabela: MiniTabela | undefined, fail: (msg: string) => never, campos: [string, string] = ['tabela_2', 'tabela']): MiniTabela {
+  return conferirTabela2(parseMiniTabela(v, (m) => fail(`${campos[0]}: ${m}`), true), tabela, fail, campos);
+}
+function conferirTabela2(t2: MiniTabela, tabela: MiniTabela | undefined, fail: (msg: string) => never, [k2, k1] = ['tabela_2', 'tabela']): MiniTabela {
+  if (!tabela) return fail(`${k2} só vale junto com "${k1}"`);
+  if (t2.nome === tabela.nome) fail(`${k2}: "${t2.nome}" tem o mesmo nome da ${k1}; use outro nome`);
+  return t2;
+}
+
+/**
  * Explicação de cada opção errada, mostrada depois da resposta. No YAML:
  *   por_que:
  *     1: "NULL <> texto é desconhecido, não verdadeiro."
@@ -22,7 +35,7 @@ export type PorQue = Record<number, string>;
 
 /** Versão alternativa de um caso prever-saida/logica, usada nas revisões. Campos omitidos vêm do caso. */
 export interface Variante {
-  pergunta: string; consulta?: string; tabela?: MiniTabela;
+  pergunta: string; consulta?: string; tabela?: MiniTabela; tabela2?: MiniTabela;
   opcoes: string[]; resposta: number; porQue: PorQue;
 }
 
@@ -36,6 +49,8 @@ export interface Case {
   correcao: CompareRules & { antiDecoreba: boolean };
   consultaErrada?: string; linhaDoErro?: number;
   consulta?: string; tabela?: MiniTabela;
+  /** Segunda tabela de exemplo (`tabela_2`), mostrada abaixo da primeira. */
+  tabela2?: MiniTabela;
   opcoes?: string[]; resposta?: number;
   pecas?: string[]; respostaPecas?: number[];
   /** Área do banco (padrão 'atendimento' no Distrito 1; obrigatória do 2 em diante). */
@@ -65,6 +80,8 @@ export interface PlacementItem {
   opcoes: string[]; resposta: number; explicacao: string;
   /** prever-saida (obrigatórios) e logica (opcionais): tabela de exemplo e consulta mostradas na tela. */
   tabela?: MiniTabela; consulta?: string;
+  /** Segunda tabela de exemplo (`tabela_2`), para itens de JOIN. */
+  tabela2?: MiniTabela;
   /** achar-erro: a consulta com erro, a linha do erro (1 = primeira) e a consulta corrigida (só para o teste). */
   consultaErrada?: string; linhaDoErro?: number; consultaCerta?: string;
 }
@@ -188,6 +205,7 @@ export function parseCase(text: string, file: string): Case {
     pedirConfianca: tipo === 'prever-saida' || tipo === 'logica', porQue: {}, variantes: [], permiteDuckdb: false,
   };
   if (raw.tabela) c.tabela = parseMiniTabela(raw.tabela, (m) => fail(`tabela: ${m}`));
+  if (raw.tabela_2) c.tabela2 = parseTabela2(raw.tabela_2, c.tabela, fail);
 
   const bool = (k: string): boolean | undefined => {
     const v = raw[k];
@@ -245,6 +263,9 @@ export function parseCase(text: string, file: string): Case {
       if (tipo === 'prever-saida') {
         variante.consulta = rv.consulta !== undefined && rv.consulta !== null ? String(rv.consulta).trimEnd() : c.consulta;
         variante.tabela = rv.tabela ? parseMiniTabela(rv.tabela, (m) => vfail(`tabela: ${m}`)) : c.tabela;
+        // A tabela_2 também vem do caso quando omitida; o nome é conferido contra a tabela que a variante usa.
+        if (rv.tabela_2) variante.tabela2 = parseTabela2(rv.tabela_2, variante.tabela, vfail);
+        else if (c.tabela2) variante.tabela2 = conferirTabela2(c.tabela2, variante.tabela, vfail);
       }
       return variante;
     });
@@ -308,6 +329,7 @@ export function parsePlacement(text: string, file: string): Placement {
     } else {
       Object.assign(item, parseOpcoes(r, ifail));
       if (r.tabela) item.tabela = parseMiniTabela(r.tabela, (m) => ifail(`tabela: ${m}`), true);
+      if (r.tabela_2) item.tabela2 = parseTabela2(r.tabela_2, item.tabela, ifail);
       item.consulta = texto('consulta', false);
       if (tipo === 'prever-saida' && (!item.tabela || !item.consulta)) ifail('prever-saida exige "tabela" e "consulta"');
       if (new Set(item.opcoes).size !== item.opcoes.length) ifail('há opções repetidas');

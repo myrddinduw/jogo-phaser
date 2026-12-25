@@ -69,6 +69,11 @@ table { border-collapse: collapse; width: 100%; font-size: 0.9em; }
 th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 th { background: var(--panel2); position: sticky; top: 0; }
 td.null { color: var(--muted); font-style: italic; }
+/* Duas mini-tabelas (casos de JOIN): lado a lado quando cabem, uma abaixo da outra no celular. min-width: 0 deixa a
+   rolagem dentro de cada tabela, nunca na página. */
+.minis { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.minis > .mini { flex: 1 1 240px; min-width: 0; }
+@media (max-width: 480px) { .mini th, .mini td { padding: 5px 8px; } }
 .schema { margin-top: 12px; }
 .schema summary { cursor: pointer; color: var(--accent); }
 .schema-table ul { columns: 2; margin: 4px 0 10px; }

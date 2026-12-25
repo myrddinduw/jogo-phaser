@@ -110,12 +110,12 @@ export function errosToleradosDoDesafio(c: Pick<Case, 'tipo'> & Partial<Pick<Cas
   return 0;
 }
 
-/** O caso com a variante escolhida (0 = original) no lugar da pergunta, consulta, tabela, opções e por_que. */
+/** O caso com a variante escolhida (0 = original) no lugar da pergunta, consulta, tabelas, opções e por_que. */
 export function applyVariant(c: Case, variante: number): Case {
   const v = variante > 0 ? c.variantes[variante - 1] : undefined;
   if (!v) return c;
   return {
-    ...c, pergunta: v.pergunta, consulta: v.consulta ?? c.consulta, tabela: v.tabela ?? c.tabela,
+    ...c, pergunta: v.pergunta, consulta: v.consulta ?? c.consulta, tabela: v.tabela ?? c.tabela, tabela2: v.tabela2 ?? c.tabela2,
     opcoes: v.opcoes, resposta: v.resposta, porQue: v.porQue,
   };
 }

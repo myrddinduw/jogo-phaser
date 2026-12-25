@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { conceptCard, placementOf } from '../content/index';
-import type { MiniTabela, PlacementItem } from '../content/schema';
+import type { PlacementItem } from '../content/schema';
+import { MiniTables } from './MiniTable';
 import { ROTULOS_CONFIANCA, placementMastery, recordPlacementAnswer, withPlacement, type Confianca, type PlacementAnswer } from '../progress/model';
 import { conceitosDoNivelamento, juntarNivelamento } from '../progress/placementDistrito';
 import { inicioDoNivelamento, lerRetomada, textoMudancaNivelamento, type RetomadaGuardada } from '../progress/primeirosPassos';
@@ -159,24 +160,10 @@ function Opcoes({ it, escolha, onEscolha }: { it: PlacementItem; escolha: number
   }
   return (
     <>
-      {it.tabela && <Tabela t={it.tabela} />}
+      <MiniTables tabelas={[it.tabela, it.tabela2]} />
       {it.consulta && <pre className="code">{it.consulta}</pre>}
       <div className="options">
         {ordemDasOpcoes(it.id, it.opcoes).map((k) => [it.opcoes[k], k] as const).map(([o, k]) => <button key={k} className={cls('option', k)} aria-pressed={escolha === k} onClick={() => onEscolha(k)}>{o}</button>)}
-      </div>
-    </>
-  );
-}
-
-function Tabela({ t }: { t: MiniTabela }) {
-  return (
-    <>
-      <p className="muted">Tabela <code>{t.nome}</code>:</p>
-      <div className="table-wrap">
-        <table>
-          <thead><tr>{t.colunas.map((col) => <th key={col}>{col.split(' ')[0]}</th>)}</tr></thead>
-          <tbody>{t.linhas.map((r, k) => <tr key={k}>{r.map((v, j) => <td key={j} className={v === null ? 'null' : undefined}>{v === null ? 'NULL' : String(v)}</td>)}</tr>)}</tbody>
-        </table>
       </div>
     </>
   );
@@ -189,7 +176,7 @@ function ParaRever({ it, escolha }: { it: PlacementItem; escolha?: number }) {
   return (
     <li>
       <p><strong>{it.pergunta}</strong></p>
-      {it.tabela && <Tabela t={it.tabela} />}
+      <MiniTables tabelas={[it.tabela, it.tabela2]} />
       {it.tipo === 'achar-erro' ? <pre className="code">{it.consultaErrada}</pre> : it.consulta && <pre className="code">{it.consulta}</pre>}
       <p className="resp">Sua resposta: <code className="sua">{escolha === undefined ? '(sem resposta)' : texto(escolha)}</code></p>
       <p className="resp">Certa: <code className="certa">{texto(it.resposta)}</code></p>
