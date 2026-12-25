@@ -1,0 +1,56 @@
+id: d3-15
+distrito: 3
+ordem: 15
+titulo: Duas pontas soltas
+tipo: investigacao
+conceitos: [anti-join, left-join]
+area: cartoes
+dificuldade: 3
+minutos: 12
+historia: |
+  O Banco Aurora confere as compras no crédito com o arquivo da bandeira, liquidacoes, que tem uma linha por
+  parcela paga. Ponta solta é o que está de um lado e não do outro. Você vai procurar dos dois lados.
+pergunta: |
+  1) Compras aprovadas sem nenhuma liquidação.
+  2) Liquidações de compras que não existem.
+pistas:
+  - A coluna transacao_id de liquidacoes aponta para a coluna id de cartoes_transacoes.
+  - Compra negada não é liquidada; a etapa 1 olha só t.status = 'aprovada'.
+dicas:
+  - Em cada etapa, a tabela que você quer listar vem no FROM; a outra entra pelo LEFT JOIN.
+  - "Anti-join: LEFT JOIN e WHERE com a chave da direita IS NULL. Na etapa 1, sem o filtro de aprovada, as negadas entram."
+  - "Etapa 2: SELECT l.id, l.transacao_id, l.valor FROM liquidacoes l LEFT JOIN cartoes_transacoes t ON t.id = l.transacao_id WHERE … ORDER BY l.id"
+etapas:
+  - pergunta: "Liste id, cartao_id e valor das compras aprovadas que não têm nenhuma linha em liquidacoes, por id."
+    consulta_oficial: |
+      SELECT t.id, t.cartao_id, t.valor
+      FROM cartoes_transacoes t
+      LEFT JOIN liquidacoes l ON l.transacao_id = t.id
+      WHERE t.status = 'aprovada' AND l.id IS NULL
+      ORDER BY t.id
+    correcao:
+      ordem: true
+  - pergunta: "Agora o outro lado: liste id, transacao_id e valor das liquidações cuja compra não existe, por id."
+    consulta_oficial: |
+      SELECT l.id, l.transacao_id, l.valor
+      FROM liquidacoes l
+      LEFT JOIN cartoes_transacoes t ON t.id = l.transacao_id
+      WHERE t.id IS NULL
+      ORDER BY l.id
+    correcao:
+      ordem: true
+explicacao: |
+  De um lado, 3 compras aprovadas (41, 862 e 863) sem nenhuma liquidação: o cliente foi cobrado e o banco não
+  recebeu. Do outro, 4 liquidações (1614 a 1617) de compras que não existem: a bandeira pagou algo que o banco
+  não registrou. Sem o filtro de aprovada, a etapa 1 daria 113 linhas, porque as 110 negadas também não têm
+  liquidação. Um FULL OUTER JOIN acharia as 7 pontas numa consulta só, mas o MySQL não tem FULL JOIN; dois LEFT
+  JOIN funcionam em todo banco.
+consulta_oficial: |
+  SELECT l.id, l.transacao_id, l.valor
+  FROM liquidacoes l
+  LEFT JOIN cartoes_transacoes t ON t.id = l.transacao_id
+  WHERE t.id IS NULL
+  ORDER BY l.id
+correcao:
+  ordem: true
+reflexao: Por que, em cada etapa, a tabela que você quer listar precisa ficar à esquerda do LEFT JOIN?

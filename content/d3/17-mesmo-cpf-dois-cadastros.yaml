@@ -1,0 +1,42 @@
+id: d3-17
+distrito: 3
+ordem: 17
+titulo: O mesmo CPF, dois cadastros
+tipo: montar-pecas
+conceitos: [self-join, chaves]
+area: cadastro
+dificuldade: 2
+minutos: 6
+historia: |
+  No Distrito 2, você achou 6 CPFs com dois cadastros cada. Para unir os cadastros, o time precisa dos dois ids
+  na mesma linha. Monte a consulta; algumas peças sobram de propósito.
+pergunta: |
+  Monte a consulta com o id do primeiro cadastro, o do segundo e o cpf_mascarado de cada par de clientes com o
+  mesmo CPF, por id.
+dicas:
+  - "Junte clientes com ela mesma: a é um cadastro, b é outro com o mesmo CPF."
+  - Sem condição de id, cada cadastro casa com ele mesmo; com <>, cada par sai duas vezes.
+  - "SELECT … FROM clientes a JOIN clientes b ON b.cpf_mascarado = a.cpf_mascarado AND b.id … a.id ORDER BY a.id, b.id"
+explicacao: |
+  São 6 pares; o primeiro é o de Bruno Almeida, ids 32 e 296. O CPF devia identificar o cliente e não
+  identifica: por isso a tabela casa com ela mesma. Com AND b.id <> a.id saem 12 linhas, cada par duas vezes.
+  Com LEFT JOIN saem os 300 clientes, 294 deles com NULL no lugar do segundo id. E WHERE a.id = b.id contradiz o
+  b.id > a.id: nenhuma linha.
+pecas:
+  - "SELECT a.id AS primeiro, b.id AS segundo, a.cpf_mascarado"
+  - "FROM clientes a"
+  - "LEFT JOIN clientes b ON b.cpf_mascarado = a.cpf_mascarado"
+  - "AND b.id <> a.id"
+  - "JOIN clientes b ON b.cpf_mascarado = a.cpf_mascarado"
+  - "WHERE a.id = b.id"
+  - "AND b.id > a.id"
+  - "ORDER BY a.id, b.id"
+resposta_pecas: [0, 1, 4, 6, 7]
+consulta_oficial: |
+  SELECT a.id AS primeiro, b.id AS segundo, a.cpf_mascarado
+  FROM clientes a
+  JOIN clientes b ON b.cpf_mascarado = a.cpf_mascarado AND b.id > a.id
+  ORDER BY a.id, b.id
+correcao:
+  ordem: true
+reflexao: O que esses pares dizem sobre usar cpf_mascarado como chave de clientes?

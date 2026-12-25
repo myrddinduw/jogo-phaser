@@ -1,0 +1,36 @@
+id: d3-14
+distrito: 3
+ordem: 14
+titulo: Os dois saques, lado a lado
+tipo: investigacao
+conceitos: [self-join]
+area: fraude
+dificuldade: 2
+minutos: 10
+historia: |
+  No chefe da Tesouraria, você achou os dias em que uma conta sacou em duas cidades.
+  A equipe de fraude quer agora as duas cidades na mesma linha, para mostrar ao cliente.
+pergunta: |
+  Liste conta_id, data_transacao, cidade_1 e cidade_2 (em ordem alfabética) de cada par de saques da mesma conta,
+  no mesmo dia, em cidades diferentes; ordene por conta, data, cidade_1 e cidade_2.
+pistas:
+  - Junte transacoes com ela mesma; a e b são os dois saques do par.
+  - O filtro tipo = 'saque' vale para os dois apelidos.
+dicas:
+  - Cada linha do resultado junta dois saques da mesma conta no mesmo dia.
+  - "Self-join: transacoes a JOIN transacoes b, ligando conta e data. b.cidade > a.cidade tira a mesma cidade e não deixa o par sair duas vezes."
+  - "SELECT a.conta_id, a.data_transacao, a.cidade AS cidade_1, b.cidade AS cidade_2 FROM transacoes a JOIN transacoes b ON b.conta_id = a.conta_id AND b.data_transacao = a.data_transacao AND b.cidade > a.cidade WHERE … ORDER BY …"
+explicacao: |
+  São 6 pares, das mesmas 6 contas do chefe da Tesouraria: a conta 8, por exemplo, sacou em Curitiba e em
+  Porto Alegre em 2024-05-14. O GROUP BY dizia quantas cidades; o self-join mostra quais, lado a lado.
+  Com b.cidade <> a.cidade saem 12 linhas: cada par duas vezes, invertido. Sem o filtro de saque nos dois
+  apelidos saem 25 pares, porque PIX e compras em outra cidade entram.
+consulta_oficial: |
+  SELECT a.conta_id, a.data_transacao, a.cidade AS cidade_1, b.cidade AS cidade_2
+  FROM transacoes a
+  JOIN transacoes b ON b.conta_id = a.conta_id AND b.data_transacao = a.data_transacao AND b.cidade > a.cidade
+  WHERE a.tipo = 'saque' AND b.tipo = 'saque'
+  ORDER BY a.conta_id, a.data_transacao, a.cidade, b.cidade
+correcao:
+  ordem: true
+reflexao: Que duas coisas a condição b.cidade > a.cidade resolve de uma vez?
