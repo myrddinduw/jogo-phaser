@@ -43,3 +43,12 @@ describe('velocidade: tabela de comparação', () => {
     expect(ehComparacao({ colunas: ['Mês', 'Vendas'], linhas: [['jan', 1]] })).toBe(false);
   });
 });
+
+import { readFileSync } from 'node:fs';
+describe('simulado: número de categorias no texto', () => {
+  it('vem de CATEGORIAS.length, não de um número escrito à mão', () => {
+    const src = readFileSync('src/ui/selecao/testes/SimuladoScreen.tsx', 'utf8');
+    expect(src).not.toMatch(/das \d+ categorias/);
+    expect(src).toMatch(/\{CATEGORIAS\.length\} categorias/);
+  });
+});

@@ -3,6 +3,7 @@ import {
   CONFIG_SIMULADO, entregar, iniciarSimulado, irPara, pular, questaoDoItem, registrarSimulado, responder,
   tempoRestante, verificarTempo, voltar, type EstadoSimulado, type TipoSimulado,
 } from '../../../aptidao/simulado';
+import { CATEGORIAS } from '../../../aptidao/categorias';
 import { useProgress } from '../../../progress/useProgress';
 import { formatClock } from '../../logic';
 import { QuestaoView } from './QuestaoView';
@@ -151,7 +152,7 @@ export default function SimuladoScreen({ tipo, light = false }: { tipo: TipoSimu
         <p><a href="#/selecao/testes">← Sala de Testes</a></p>
         <h2>Simulado de {tipo} min</h2>
         <ul>
-          <li>{questoes} questões das 7 categorias, da mais fácil para a mais difícil.</li>
+          <li>{questoes} questões das {CATEGORIAS.length} categorias, da mais fácil para a mais difícil.</li>
           <li>{duracao / 60} minutos no total. Quando o tempo acabar, o simulado é entregue do jeito que estiver.</li>
           <li>Você pode pular e voltar; questão em branco conta como erro na nota.</li>
           <li>{light ? 'Tocar' : 'Escolher'} uma opção já responde e passa para a próxima; dá para voltar e trocar.</li>
