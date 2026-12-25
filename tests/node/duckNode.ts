@@ -31,7 +31,11 @@ export async function createNodeRunner(seed: number, opts: { embaralhar?: number
     const t = conn.query(sql);
     const columns: string[] = t.schema.fields.map((f: { name: string }) => f.name);
     const rows: unknown[][] = [];
-    for (let r = 0; r < t.numRows; r++) rows.push(columns.map((_, c) => t.getChildAt(c)?.get(r) ?? null));
+    // Vetores de cada lote pegos uma vez (getChildAt por célula deixava 92 mil linhas × 14 colunas em ~5 s).
+    for (const b of t.batches) {
+      const vs = columns.map((_, c) => b.getChildAt(c));
+      for (let r = 0; r < b.numRows; r++) rows.push(vs.map((v: { get(i: number): unknown } | null) => v?.get(r) ?? null));
+    }
     return { columns, rows };
   };
   const prepare: Prepare = async (sql) => { conn.prepare(sql).close(); };
