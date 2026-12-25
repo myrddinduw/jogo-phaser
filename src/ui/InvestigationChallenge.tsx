@@ -13,7 +13,8 @@ import {
   FAIXAS_LINHAS, comparacaoPrevisao, deveMostrarPrevisao, marcarPularPrevisao, pularPrevisaoNaSessao, type FaixaLinhas,
 } from './previsao';
 
-export interface InvestigationExtra { notas: string[]; previsao?: ProgressEvent['previsao'] }
+/** resultado e sql: o que foi entregue (a investigação em etapas mostra o resultado e leva a consulta para a etapa seguinte). */
+export interface InvestigationExtra { notas: string[]; previsao?: ProgressEvent['previsao']; resultado?: QueryResult; sql?: string }
 interface Props {
   c: Case;
   onResult: (correct: boolean, extra: InvestigationExtra) => void;
@@ -21,6 +22,8 @@ interface Props {
   semente?: 1 | 2;
   /** Pergunta "quantas linhas você espera?" antes da primeira execução (só em investigação e dados sujos). */
   previsaoAtiva?: boolean;
+  /** Texto inicial do editor (a etapa seguinte começa com a consulta que passou na anterior). */
+  sqlInicial?: string;
 }
 
 type Acao = 'executar' | 'entregar';
@@ -31,8 +34,8 @@ const DECOREBA = 'Funciona na base de treino, mas não numa base parecida: sua c
 
 const motor = () => import('../engine/duckBrowser');
 
-export default function InvestigationChallenge({ c, onResult, semente = 1, previsaoAtiva = false }: Props) {
-  const [sqlText, setSqlText] = useState(c.tipo === 'achar-erro' ? c.consultaErrada! : '-- escreva sua consulta aqui\n');
+export default function InvestigationChallenge({ c, onResult, semente = 1, previsaoAtiva = false, sqlInicial }: Props) {
+  const [sqlText, setSqlText] = useState(sqlInicial ?? (c.tipo === 'achar-erro' ? c.consultaErrada! : '-- escreva sua consulta aqui\n'));
   const [busy, setBusy] = useState<null | 'executando' | 'conferindo'>(null);
   const [result, setResult] = useState<QueryResult | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -132,7 +135,7 @@ export default function InvestigationChallenge({ c, onResult, semente = 1, previ
       setVeredito(v);
       const n = avaliarPortabilidade(sql);
       const previsao = previsaoDoEvento();
-      onResult(v.ok, previsao ? { notas: n, previsao } : { notas: n });
+      onResult(v.ok, { notas: n, resultado: mine, sql, ...(previsao ? { previsao } : {}) });
     } catch (e) {
       setErro((e as Error).message);
     } finally { terminar(); }

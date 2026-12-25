@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Case } from '../src/content/schema';
+import { caseById } from '../src/content/index';
+import { avancarEtapa, casoDaEtapa, etapaInicial, etapasDoCaso, guardarEtapa, esquecerEtapa, etapaGuardada } from '../src/ui/etapas';
+import { errosToleradosDoDesafio } from '../src/ui/logic';
+import { ENTREGAS_ERRADAS_TOLERADAS } from '../src/progress/model';
+
+const base = (over: Partial<Case>): Case => ({
+  id: 'x', distrito: 2, ordem: 1, titulo: 't', tipo: 'investigacao', conceitos: ['group-by'], chefe: false,
+  historia: '', pergunta: '1) A? 2) B?', pistas: [], dicas: ['a', 'b', 'c'], explicacao: '', permiteVazio: false,
+  consultaOficial: 'SELECT 2',
+  correcao: { ordem: false, tolerancia: 0.001, nomesColunas: false, antiDecoreba: true },
+  area: 'marketing', dificuldade: 1, minutos: 8, pedirConfianca: false, porQue: {}, variantes: [], permiteDuckdb: false,
+  ...over,
+});
+const duas = base({
+  etapas: [
+    { pergunta: 'A?', consultaOficial: 'SELECT 1', correcao: { ordem: true, tolerancia: 0.1, nomesColunas: false } },
+    { pergunta: 'B?', consultaOficial: 'SELECT 2', correcao: { ordem: false, tolerancia: 0.1, nomesColunas: true } },
+  ],
+});
+
+describe('etapas de uma investigação', () => {
+  it('caso sem etapas vira uma etapa só, com a pergunta e a consulta do caso', () => {
+    const c = base({});
+    expect(etapasDoCaso(c)).toEqual([{ pergunta: c.pergunta, consultaOficial: 'SELECT 2', correcao: c.correcao }]);
+    expect(casoDaEtapa(c, 0)).toBe(c);
+  });
+
+  it('casoDaEtapa troca pergunta, consulta oficial e correção pelas da etapa (anti-decoreba vem do caso)', () => {
+    const e1 = casoDaEtapa(duas, 0);
+    expect(e1.pergunta).toBe('A?');
+    expect(e1.consultaOficial).toBe('SELECT 1');
+    expect(e1.correcao).toEqual({ ordem: true, tolerancia: 0.1, nomesColunas: false, antiDecoreba: true });
+    const e2 = casoDaEtapa(duas, 1);
+    expect(e2.consultaOficial).toBe('SELECT 2');
+    expect(e2.correcao.nomesColunas).toBe(true);
+    expect(e2.id).toBe('x');
+  });
+
+  it('acerto numa etapa que não é a última libera a seguinte sem resolver o caso', () => {
+    expect(avancarEtapa(0, 2, true)).toEqual({ etapa: 1, resolvido: false, avancou: true });
+  });
+  it('erro não muda de etapa', () => {
+    expect(avancarEtapa(0, 2, false)).toEqual({ etapa: 0, resolvido: false, avancou: false });
+    expect(avancarEtapa(1, 2, false)).toEqual({ etapa: 1, resolvido: false, avancou: false });
+  });
+  it('o caso só resolve com acerto na última etapa', () => {
+    expect(avancarEtapa(1, 2, true)).toEqual({ etapa: 1, resolvido: true, avancou: false });
+    expect(avancarEtapa(0, 1, true)).toEqual({ etapa: 0, resolvido: true, avancou: false });
+  });
+
+  it('a tolerância de entregas erradas vale por etapa e soma no caso todo', () => {
+    expect(errosToleradosDoDesafio(base({}), false)).toBe(ENTREGAS_ERRADAS_TOLERADAS);
+    expect(errosToleradosDoDesafio(duas, false)).toBe(2 * ENTREGAS_ERRADAS_TOLERADAS);
+    expect(errosToleradosDoDesafio(duas, true)).toBe(2 * ENTREGAS_ERRADAS_TOLERADAS);
+  });
+
+  it('d2-14 tem duas etapas: por canal e depois por segmento e canal', () => {
+    const c = caseById('d2-14')!;
+    const es = etapasDoCaso(c);
+    expect(es).toHaveLength(2);
+    expect(casoDaEtapa(c, 0).consultaOficial).toMatch(/GROUP BY canal\b/);
+    expect(casoDaEtapa(c, 1).consultaOficial).toMatch(/GROUP BY segmento, canal/);
+  });
+});
+
+describe('retomar na etapa em que parou', () => {
+  beforeEach(() => { esquecerEtapa('x'); });
+  it('sem nada guardado começa na etapa 1', () => {
+    expect(etapaGuardada('x')).toBeUndefined();
+    expect(etapaInicial(undefined, 2)).toBe(0);
+  });
+  it('guarda e devolve a etapa; esquecer volta ao começo', () => {
+    guardarEtapa('x', 1);
+    expect(etapaGuardada('x')).toBe(1);
+    esquecerEtapa('x');
+    expect(etapaGuardada('x')).toBeUndefined();
+  });
+  it('etapa guardada fora da faixa (o caso mudou) é ajustada', () => {
+    expect(etapaInicial(1, 2)).toBe(1);
+    expect(etapaInicial(5, 2)).toBe(1);
+    expect(etapaInicial(-1, 2)).toBe(0);
+    expect(etapaInicial(1, 1)).toBe(0);
+  });
+});

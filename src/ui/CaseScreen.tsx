@@ -14,12 +14,18 @@ import { Stars } from './Stars';
 import { applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, correctedLines, deferredConcepts, errosToleradosDoDesafio, nextPlayableCase, reviewPlan } from './logic';
 import { loadSeenConcepts, markConceptSeen } from './seenConcepts';
 import { comparacaoPrevisao } from './previsao';
+import { avancarEtapa, casoDaEtapa, esquecerEtapa, etapaGuardada, etapaInicial, etapasDoCaso, guardarEtapa } from './etapas';
+import { ResultTable } from './ResultTable';
+import type { QueryResult } from '../engine/types';
 
 const InvestigationChallenge = lazy(() => import('./InvestigationChallenge'));
 
 interface Props { id: string; light: boolean; review?: { onDone: (correct: boolean) => void } }
 
-interface Extra extends ChoiceExtra { notas?: string[]; previsao?: ProgressEvent['previsao'] }
+interface Extra extends ChoiceExtra { notas?: string[]; previsao?: ProgressEvent['previsao']; resultado?: QueryResult; sql?: string }
+
+/** Etapa acertada que ainda não é a última: o resultado fica na tela até você liberar a seguinte. */
+interface EtapaFeita { resultado?: QueryResult; sql?: string; previsao: string | null; notas: string[] }
 
 export function CaseScreen(props: Props) {
   const c = caseById(props.id);
@@ -87,7 +93,35 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
 
   const rec = progress.records[c.id];
 
+  // Investigação em etapas: uma por vez, corrigida pela consulta oficial dela; o caso só resolve na última.
+  // Fora da revisão, a etapa em que você parou fica guardada no aparelho (etapas.ts) e o caso reabre nela.
+  const etapas = useMemo(() => etapasDoCaso(c), [c]);
+  const multi = c.tipo === 'investigacao' && etapas.length > 1;
+  const [etapa, setEtapa] = useState(() => (multi && !review ? etapaInicial(etapaGuardada(original.id), etapas.length) : 0));
+  const [retomada] = useState(() => etapa > 0);
+  const [etapaFeita, setEtapaFeita] = useState<EtapaFeita | null>(null);
+  const [sqlEtapa, setSqlEtapa] = useState<string | undefined>(undefined);
+  const cEtapa = useMemo(() => casoDaEtapa(c, etapa), [c, etapa]);
+  const liberarEtapa = () => {
+    setSqlEtapa(etapaFeita?.sql);
+    setEtapaFeita(null);
+    setEtapa((e) => Math.min(e + 1, etapas.length - 1));
+  };
+
   const onResult = (correct: boolean, extra: Extra = {}) => {
+    if (multi && correct) {
+      const passo = avancarEtapa(etapa, etapas.length, true);
+      if (passo.avancou) {
+        // Acerto de etapa intermediária: não grava nada no progresso (o caso ainda não está resolvido).
+        if (!review) guardarEtapa(original.id, passo.etapa);
+        setEtapaFeita({
+          resultado: extra.resultado, sql: extra.sql, notas: extra.notas ?? [],
+          previsao: extra.previsao ? comparacaoPrevisao(extra.previsao, extra.previsao.linhas) : null,
+        });
+        return;
+      }
+      if (!review) esquecerEtapa(original.id);
+    }
     const evento: ProgressEvent = {
       at: new Date().toISOString(), caseId: c.id, tipo: c.tipo, conceitos: c.conceitos, modo: review ? 'revisao' : 'caso',
       correto: correct, dicas: hints, segundos: Math.round((Date.now() - inicio.current) / 1000),
@@ -180,7 +214,13 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
       <div className="case-grid">
         <section className="briefing">
           <p className="story">{c.historia}</p>
-          <p className="question"><strong>Pergunta:</strong> {c.pergunta}</p>
+          {multi ? etapas.map((e, j) => {
+            const feita = fim || j < etapa || (!!etapaFeita && j === etapa);
+            if (j > etapa && !fim) return null;
+            return <p key={j} className={feita ? 'question etapa feita' : 'question etapa'}>
+              <strong>Etapa {j + 1} de {etapas.length}{feita ? ' ✅' : ''}:</strong> {e.pergunta}</p>;
+          }) : <p className="question"><strong>Pergunta:</strong> {c.pergunta}</p>}
+          {multi && retomada && !fim && <p className="muted">Você continua de onde parou: {etapa === 1 ? 'a etapa 1 já está feita' : `as etapas 1 a ${etapa} já estão feitas`}.</p>}
           {c.pistas.length > 0 && (<><h3>Pistas</h3><ul>{c.pistas.map((p) => <li key={p}>{p}</li>)}</ul></>)}
           {cartoes.length > 0 && (
             <p className="concept-buttons">
@@ -206,7 +246,16 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
           }} />}
         </section>
         {(!needsDesktop || review) && <section className="play">
-          {solvedNow ? (
+          {etapaFeita && !solvedNow ? (
+            <div className="verdict right etapa-certa" role="status">
+              <h3>✅ Etapa {etapa + 1} de {etapas.length} certa</h3>
+              {etapaFeita.previsao && <p className="previsao-comparacao">🔎 {etapaFeita.previsao}</p>}
+              {etapaFeita.notas.length > 0 && <aside className="portability">{etapaFeita.notas.map((n) => <p key={n}>ℹ️ {n}</p>)}</aside>}
+              {etapaFeita.resultado && <ResultTable result={etapaFeita.resultado} />}
+              <p>Olhe o resultado com calma. A etapa {etapa + 2} pergunta: {etapas[etapa + 1]?.pergunta}</p>
+              <button className="primary" onClick={liberarEtapa}>Ir para a etapa {etapa + 2} →</button>
+            </div>
+          ) : solvedNow ? (
             <div className="verdict right" role="status">
               <h3>Caso resolvido! {!review && <Stars n={estrelasAgora} />}</h3>
               {calib && <p className="calib">{calib}</p>}
@@ -220,7 +269,8 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
                 </>
               )}
               {c.alternativa && (<><h4>Outra forma de resolver</h4><pre className="code">{c.alternativa}</pre></>)}
-              {c.consultaOficial && c.tipo !== 'achar-erro' && (<><h4>Solução oficial</h4><pre className="code">{c.consultaOficial}</pre></>)}
+              {multi ? (<><h4>Solução oficial</h4>{etapas.map((e, j) => <div key={j}><p className="muted">Etapa {j + 1}</p><pre className="code">{e.consultaOficial}</pre></div>)}</>)
+                : c.consultaOficial && c.tipo !== 'achar-erro' && (<><h4>Solução oficial</h4><pre className="code">{c.consultaOficial}</pre></>)}
               {notas.length > 0 && <aside className="portability">{notas.map((n) => <p key={n}>ℹ️ {n}</p>)}</aside>}
               {pedeReflexao && c.reflexao && <Reflection pergunta={c.reflexao} onDone={gravarReflexao} />}
               {review ? <button className="primary" onClick={() => review.onDone(true)}>Próxima revisão</button>
@@ -259,7 +309,8 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
             <BugLineChallenge key={c.id} c={c} onResult={(ok) => onResult(ok)} />
           ) : (
             <Suspense fallback={<p className="muted">Abrindo o editor…</p>}>
-              <InvestigationChallenge key={c.id} c={c} semente={plano?.semente ?? 1} onResult={onResult} previsaoAtiva={!light} />
+              <InvestigationChallenge key={`${c.id}-${etapa}`} c={cEtapa} semente={plano?.semente ?? 1} onResult={onResult} previsaoAtiva={!light}
+                sqlInicial={sqlEtapa} />
             </Suspense>
           )}
           {review && !fim && <button className="ghost" onClick={() => { if (!reviewRecorded.current) update((p) => recordReview(p, c.id, false, new Date(), plano?.variante ?? 0)); review.onDone(false); }}>Pular (conta como erro)</button>}
