@@ -212,7 +212,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
           {solvedNow ? (
             <div className="verdict right" role="status">
               <h3>Caso resolvido! {!review && <Stars n={estrelasAgora} />}</h3>
-              {!review && <p className="dominio-linha">{c.conceitos.map((k) => textoProgressoDominio(conceptCard(k)?.titulo ?? k, progressoDominio(progress, allCases(), k))).join(' · ')}</p>}
+              {!review && <p className="dominio-linha">{c.conceitos.map((k) => <span key={k}>{textoProgressoDominio(conceptCard(k)?.titulo ?? k, progressoDominio(progress, allCases(), k))}</span>)}</p>}
               {calib && <p className="calib">{calib}</p>}
               {previsaoMsg && <p className="previsao-comparacao">🔎 {previsaoMsg}</p>}
               <p>{c.explicacao}</p>

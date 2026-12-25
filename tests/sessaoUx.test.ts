@@ -107,6 +107,7 @@ describe('motivação: dias seguidos e meta da semana', () => {
     expect(textoMotivacao(3, { feitos: 2, meta: 5 })).toBe('🔥 3 dias seguidos · meta da semana 2/5 sessões');
     expect(textoMotivacao(1, { feitos: 1, meta: 5 })).toBe('🔥 1 dia seguido · meta da semana 1/5 sessões');
     expect(textoMotivacao(0, { feitos: 5, meta: 5 })).toBe('meta da semana 5/5 sessões ✓');
+    expect(textoMotivacao(0, { feitos: 0, meta: 5 })).toBeNull(); // primeira visita: nada a mostrar
   });
 });
 

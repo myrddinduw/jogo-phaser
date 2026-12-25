@@ -97,13 +97,13 @@ export function PlacementScreen({ distrito = 1 }: { distrito?: number }) {
         <h2>Resultado: {acertos} de {itens.length}</h2>
         <p>Conceitos validados: {ok.length ? ok.map((c) => <span key={c} className="tag">{tituloConceito(c)}</span>) : 'nenhum ainda. Sem problema: os casos vão ensinar.'}</p>
         {noChute.length > 0 && <p className="muted">Você acertou {noChute.length === 1 ? '1 pergunta' : `${noChute.length} perguntas`} no chute; esses conceitos ficam para os casos confirmarem.</p>}
+        <button className="primary" onClick={salvar}>Salvar resultado</button>
         {erradas.length > 0 && (
           <>
             <h3>Para rever</h3>
             <ul className="nivel-rever">{erradas.map(({ it, r }) => <ParaRever key={it.id} it={it} escolha={r?.escolha} />)}</ul>
           </>
         )}
-        <button className="primary" onClick={salvar}>Salvar resultado</button>
       </section>
     );
   }

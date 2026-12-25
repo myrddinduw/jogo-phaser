@@ -34,7 +34,9 @@ export function metaDaSemana(p: Progress, today: string): { feitos: number; meta
   return { feitos, meta: META_SEMANAL };
 }
 
-export function textoMotivacao(seguidos: number, semana: { feitos: number; meta: number }): string {
+/** Linha curta da Sessão de hoje; null sem nenhum dia de estudo recente (primeira visita: nada a mostrar). */
+export function textoMotivacao(seguidos: number, semana: { feitos: number; meta: number }): string | null {
+  if (seguidos <= 0 && semana.feitos <= 0) return null;
   const meta = `meta da semana ${semana.feitos}/${semana.meta} sessões${semana.feitos >= semana.meta ? ' ✓' : ''}`;
   if (seguidos <= 0) return meta;
   return `🔥 ${seguidos} ${seguidos === 1 ? 'dia seguido' : 'dias seguidos'} · ${meta}`;

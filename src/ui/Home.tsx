@@ -105,7 +105,7 @@ function TodayPanel({ light, progress, cases }: { light: boolean; progress: Prog
     <section className="today">
       {boasVindas && <BoasVindas fechar={fecharBoasVindas} />}
       <h2>Sessão de hoje <span className="muted">· 20 a 30 minutos</span></h2>
-      <p className="motivacao">{motivacao}</p>
+      {motivacao && <p className="motivacao">{motivacao}</p>}
       {s.itens.length === 0 ? <p>Você resolveu todos os casos disponíveis e não há revisões para hoje. Novos distritos chegam em breve!</p> : (
         <>
           <p className="muted" role="status">{s.concluida ? 'Tudo feito por hoje.' : `Faltam ${s.faltam} de ${s.itens.length} ${s.itens.length === 1 ? 'item' : 'itens'}.`}</p>
