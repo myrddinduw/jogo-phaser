@@ -42,8 +42,8 @@ etapas:
     correcao:
       tolerancia: 0.1
 explicacao: |
-  Por canal, o app converte 22.6% e a agência 13.1%. Por segmento, a agência vence nos dois: 37.5% × 31.0% na
-  alta renda e 10.5% × 5.0% no varejo. É o paradoxo de Simpson: o app recebeu quase só alta renda (42 de 62
+  Por canal, o app converte 22,6% e a agência 13,1%. Por segmento, a agência vence nos dois: 37,5% × 31,0% na
+  alta renda e 10,5% × 5,0% no varejo. É o paradoxo de Simpson: o app recebeu quase só alta renda (42 de 62
   ofertas), que aceita muito mais, e a agência quase só varejo (76 de 84). O total do canal mede a mistura de
   clientes, não o canal. Cortar a agência pelo número da primeira parte seria cortar o canal que converte mais.
 consulta_oficial: |

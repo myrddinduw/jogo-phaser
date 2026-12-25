@@ -123,7 +123,7 @@ describe('d2-14: o canal que parecia pior (Simpson)', () => {
       ['varejo', 'agencia', '76', '10.5'], ['varejo', 'app', '20', '5.0'],
     ]);
     const t = texto(c);
-    for (const n of ['146', '13.1', '22.6', '37.5', '31.0', '10.5', '5.0', '42 de 62', '76 de 84']) expect(t, n).toContain(n);
+    for (const n of ['146', '13,1%', '22,6%', '37,5%', '31,0%', '10,5%', '5,0%', '42 de 62', '76 de 84']) expect(t, n).toContain(n);
   });
 });
 

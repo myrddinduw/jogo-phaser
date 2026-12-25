@@ -9,7 +9,7 @@ dificuldade: 2
 minutos: 8
 historia: |
   A diretoria quer um quadro com todas as campanhas lado a lado.
-  O Pix Parcelado (campanha 8) foi a que mais ofereceu: 245 ofertas, mas só 14 aceitas, 5.7%.
+  O Pix Parcelado (campanha 8) foi a que mais ofereceu: 245 ofertas, mas só 14 aceitas, 5,7%.
 pergunta: |
   Para cada campanha, mostre campanha_id, ofertas (quantas), aceitas (quantas) e taxa
   (% de aceitas, com 1 casa), por campanha_id.

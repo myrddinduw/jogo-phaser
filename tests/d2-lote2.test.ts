@@ -101,7 +101,7 @@ describe('Distrito 2, lote 2: números e padrões (sementes 1 e 2)', () => {
     const a = await linhas(A, c.consultaOficial!);
     expect(a.find((r) => r[0] === '8')).toEqual(['8', '245', '14', '5.7']);
     expect(a.find((r) => r[0] === '7')).toEqual(['7', '139', '20', '14.4']);
-    for (const n of ['245', '14', '5.7', '12 ofertas', '50%']) expect(texto(c)).toContain(n);
+    for (const n of ['245', '14', '5,7%', '12 ofertas', '50%']) expect(texto(c)).toContain(n);
     expect(a.find((r) => r[0] === '6')).toEqual(['6', '12', '6', '50.0']);
     expect(await linhas(A, 'SELECT nome FROM campanhas WHERE id = 8')).toEqual([['Pix Parcelado']]);
     // "No Postgres, 14 / 245 dá 0": o // do DuckDB faz a mesma divisão inteira.

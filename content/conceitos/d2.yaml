@@ -189,7 +189,7 @@ cartoes:
           - [B, 1000, 50]
       resultado: "27.5, 5.4"
       comentario: >-
-        As taxas são 50% e 5%, e a média delas dá 27.5%. Mas das 1.010 ofertas só 55 foram aceitas: 5.4%.
+        As taxas são 50% e 5%, e a média delas dá 27,5%. Mas das 1.010 ofertas só 55 foram aceitas: 5,4%.
         A campanha pequena puxou a média para cima.
     exemplo_lacuna:
       consulta_com_lacuna: >-
