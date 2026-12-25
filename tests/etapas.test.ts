@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Case } from '../src/content/schema';
 import { caseById } from '../src/content/index';
-import { avancarEtapa, casoDaEtapa, etapaInicial, etapasDoCaso, guardarEtapa, esquecerEtapa, etapaGuardada } from '../src/ui/etapas';
+import { avancarEtapa, casoDaEtapa, dicasGuardadas, etapaInicial, lerEtapaGuardada, etapasDoCaso, guardarEtapa, esquecerEtapa, etapaGuardada } from '../src/ui/etapas';
 import { errosToleradosDoDesafio } from '../src/ui/logic';
 import { ENTREGAS_ERRADAS_TOLERADAS } from '../src/progress/model';
 
@@ -82,5 +82,26 @@ describe('retomar na etapa em que parou', () => {
     expect(etapaInicial(5, 2)).toBe(1);
     expect(etapaInicial(-1, 2)).toBe(0);
     expect(etapaInicial(1, 1)).toBe(0);
+  });
+});
+
+describe('I-4: as dicas ficam guardadas junto com a etapa', () => {
+  beforeEach(() => { esquecerEtapa('x'); });
+  it('sair depois de abrir as dicas e voltar: as dicas continuam', () => {
+    guardarEtapa('x', 1, 3);
+    expect(etapaGuardada('x')).toBe(1);
+    expect(dicasGuardadas('x')).toBe(3);
+  });
+  it('sem nada guardado, ou guardado no formato antigo (só a etapa): 0 dicas', () => {
+    expect(dicasGuardadas('x')).toBe(0);
+    expect(lerEtapaGuardada('1')).toEqual({ etapa: 1, dicas: 0 });
+    expect(lerEtapaGuardada('{"etapa":1,"dicas":2}')).toEqual({ etapa: 1, dicas: 2 });
+    expect(lerEtapaGuardada('lixo')).toBeUndefined();
+  });
+  it('dicas fora da faixa são ajustadas (0 a 3); esquecer zera', () => {
+    guardarEtapa('x', 0, 9);
+    expect(dicasGuardadas('x')).toBe(3);
+    esquecerEtapa('x');
+    expect(dicasGuardadas('x')).toBe(0);
   });
 });

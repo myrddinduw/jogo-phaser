@@ -32,21 +32,46 @@ export function etapaInicial(guardada: number | undefined, total: number): numbe
   return Math.max(0, Math.min(guardada, total - 1));
 }
 
-// Etapa em que quem joga parou, só neste aparelho (localStorage, fora do progresso sincronizado), com cópia em memória.
+// Etapa em que quem joga parou e quantas dicas já tinha aberto, só neste aparelho (localStorage, fora do progresso
+// sincronizado), com cópia em memória. As dicas vão junto porque o acerto de etapa intermediária não grava nada no
+// progresso: sem elas, sair e voltar zeraria as dicas e o caso valeria 3 estrelas.
 const KEY = (id: string) => `detetive:etapa:${id}`;
-const memoria = new Map<string, number>();
+interface Guardado { etapa: number; dicas: number }
+const memoria = new Map<string, Guardado>();
 
-export function etapaGuardada(id: string): number | undefined {
+/** Lê o valor guardado: JSON {etapa, dicas} ou, no formato antigo, só o número da etapa. */
+export function lerEtapaGuardada(raw: string | null): Guardado | undefined {
+  if (raw === null) return undefined;
+  if (/^\d+$/.test(raw)) return { etapa: Number(raw), dicas: 0 };
   try {
-    const v = localStorage.getItem(KEY(id));
-    if (v !== null) return Number(v);
+    const v = JSON.parse(raw) as Partial<Guardado>;
+    if (typeof v?.etapa !== 'number') return undefined;
+    return { etapa: v.etapa, dicas: typeof v.dicas === 'number' ? v.dicas : 0 };
+  } catch { return undefined; }
+}
+
+function guardado(id: string): Guardado | undefined {
+  try {
+    const v = lerEtapaGuardada(localStorage.getItem(KEY(id)));
+    if (v) return v;
   } catch { /* sem armazenamento */ }
   return memoria.get(id);
 }
 
-export function guardarEtapa(id: string, etapa: number): void {
-  memoria.set(id, etapa);
-  try { localStorage.setItem(KEY(id), String(etapa)); } catch { /* sem armazenamento: fica só na memória */ }
+export function etapaGuardada(id: string): number | undefined {
+  return guardado(id)?.etapa;
+}
+
+/** Dicas já abertas no caso (0 a 3). */
+export function dicasGuardadas(id: string): number {
+  const d = guardado(id)?.dicas ?? 0;
+  return Number.isFinite(d) ? Math.max(0, Math.min(3, Math.floor(d))) : 0;
+}
+
+export function guardarEtapa(id: string, etapa: number, dicas = 0): void {
+  const v = { etapa, dicas };
+  memoria.set(id, v);
+  try { localStorage.setItem(KEY(id), JSON.stringify(v)); } catch { /* sem armazenamento: fica só na memória */ }
 }
 
 export function esquecerEtapa(id: string): void {

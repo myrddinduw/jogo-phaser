@@ -15,7 +15,7 @@ import { Stars } from './Stars';
 import { applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, correctedLines, deferredConcepts, errosToleradosDoDesafio, nextPlayableCase, reviewPlan } from './logic';
 import { loadSeenConcepts, markConceptSeen } from './seenConcepts';
 import { comparacaoPrevisao } from './previsao';
-import { avancarEtapa, casoDaEtapa, esquecerEtapa, etapaGuardada, etapaInicial, etapasDoCaso, guardarEtapa } from './etapas';
+import { avancarEtapa, casoDaEtapa, dicasGuardadas, esquecerEtapa, etapaGuardada, etapaInicial, etapasDoCaso, guardarEtapa } from './etapas';
 import { ResultTable } from './ResultTable';
 import type { QueryResult } from '../engine/types';
 import { usePreaquecerBanco } from './usePreaquecerBanco';
@@ -69,7 +69,6 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   useEffect(() => {
     if (abertoSozinho) cartaoRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   }, [abertoSozinho, conceitoAberto]);
-  const [hints, setHints] = useState(0);
   const [solvedNow, setSolvedNow] = useState(false);
   const [tempoEsgotado, setTempoEsgotado] = useState(false);
   const [revelado, setRevelado] = useState(false);
@@ -102,6 +101,8 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const multi = c.tipo === 'investigacao' && etapas.length > 1;
   const [etapa, setEtapa] = useState(() => (multi && !review ? etapaInicial(etapaGuardada(original.id), etapas.length) : 0));
   const [retomada] = useState(() => etapa > 0);
+  // As dicas abertas voltam junto com a etapa (sair e voltar não as zera).
+  const [hints, setHints] = useState(() => (multi && !review ? dicasGuardadas(original.id) : 0));
   const [etapaFeita, setEtapaFeita] = useState<EtapaFeita | null>(null);
   const [sqlEtapa, setSqlEtapa] = useState<string | undefined>(undefined);
   const cEtapa = useMemo(() => casoDaEtapa(c, etapa), [c, etapa]);
@@ -116,7 +117,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
       const passo = avancarEtapa(etapa, etapas.length, true);
       if (passo.avancou) {
         // Acerto de etapa intermediária: não grava nada no progresso (o caso ainda não está resolvido).
-        if (!review) guardarEtapa(original.id, passo.etapa);
+        if (!review) guardarEtapa(original.id, passo.etapa, hints);
         setEtapaFeita({
           resultado: extra.resultado, sql: extra.sql, notas: extra.notas ?? [],
           previsao: extra.previsao ? comparacaoPrevisao(extra.previsao, extra.previsao.linhas) : null,
@@ -245,6 +246,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
           {!fim && !needsDesktop && <HintPanel dicas={c.dicas} shown={hints} onShow={() => {
             const h = Math.min(3, hints + 1);
             setHints(h);
+            if (multi && !review) guardarEtapa(original.id, etapa, h);
             if (!review) abrirSeTropecar(h);
           }} />}
         </section>
