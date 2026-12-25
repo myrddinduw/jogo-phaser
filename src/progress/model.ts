@@ -49,10 +49,22 @@ export interface ProgressEvent {
 export interface Progress {
   records: Record<string, CaseRecord>;
   reviews: Record<string, ReviewItem>;
-  placement: { concepts: string[]; updatedAt: string } | null;
+  placement: Nivelamento | null;
   events: ProgressEvent[];
   /** Banco de histórias STAR da Sala de Entrevista, por id. Apagar só marca `apagada` (ver apagarHistoria). */
   historias: Record<string, Historia>;
+}
+
+/**
+ * Conceitos validados pelos nivelamentos (de todos os distritos). `desde`: dia local em que cada conceito foi
+ * validado pela primeira vez; nivelamento salvo antes desse campo não o tem, e aí vale o dia de `updatedAt`.
+ */
+export interface Nivelamento { concepts: string[]; updatedAt: string; desde?: Record<string, string> }
+
+/** Dia local em que o nivelamento validou o conceito (undefined se não validou). */
+export function diaDoNivelamento(n: Nivelamento | null | undefined, conceito: string): string | undefined {
+  if (!n || !n.concepts.includes(conceito)) return undefined;
+  return n.desde?.[conceito] ?? localDay(new Date(n.updatedAt));
 }
 
 /**
@@ -313,8 +325,12 @@ export function recordPlacementAnswer(
   });
 }
 
+/** Grava os conceitos validados; quem continua validado mantém o dia em que foi validado (`desde`). */
 export function withPlacement(p: Progress, concepts: string[], now: Date): Progress {
-  return { ...p, placement: { concepts: [...concepts], updatedAt: now.toISOString() } };
+  const hoje = localDay(now);
+  const desde: Record<string, string> = {};
+  for (const k of concepts) desde[k] = diaDoNivelamento(p.placement, k) ?? hoje;
+  return { ...p, placement: { concepts: [...concepts], updatedAt: now.toISOString(), desde } };
 }
 
 /** Dia em que cada conceito ficou dominado pela primeira vez (o ACERTOS_PARA_DOMINAR-ésimo caso limpo, ou o nivelamento). */
@@ -328,9 +344,9 @@ function diaDoDominio(p: Progress, cases: Case[]): Map<string, string> {
   }
   const out = new Map<string, string>();
   for (const [k, ds] of dias) if (ds.length >= ACERTOS_PARA_DOMINAR) out.set(k, ds.sort()[ACERTOS_PARA_DOMINAR - 1]);
-  if (p.placement) {
-    const dia = localDay(new Date(p.placement.updatedAt));
-    for (const k of p.placement.concepts) if (!out.has(k) || dia < out.get(k)!) out.set(k, dia);
+  for (const k of p.placement?.concepts ?? []) {
+    const dia = diaDoNivelamento(p.placement, k)!;
+    if (!out.has(k) || dia < out.get(k)!) out.set(k, dia);
   }
   return out;
 }

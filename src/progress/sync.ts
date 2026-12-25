@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { emptyProgress, eventId, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, type CaseRecord, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
+import { emptyProgress, eventId, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, diaDoNivelamento, type CaseRecord, type Nivelamento, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
 
 export { eventId };
@@ -74,6 +74,23 @@ export function mergeHistoria(a: Historia | undefined, b: Historia | undefined):
 }
 
 /**
+ * Nivelamento: os conceitos e o updatedAt são os do mais recente; o dia de cada conceito (`desde`) é o mais antigo
+ * entre os dois lados que o validaram (diaDoNivelamento), então um aparelho com a versão antiga, que salva sem
+ * `desde`, não puxa para hoje a data dos conceitos validados antes. Comutativo e idempotente.
+ */
+export function mergeNivelamento(a: Nivelamento | null | undefined, b: Nivelamento | null | undefined): Nivelamento | null {
+  if (!a || !b) return a ?? b ?? null;
+  // No empate de data, a lista de maior texto, para dar o mesmo resultado nos dois sentidos.
+  const venc = a.updatedAt !== b.updatedAt ? newest(a, b)! : JSON.stringify(b.concepts) > JSON.stringify(a.concepts) ? b : a;
+  const desde: Record<string, string> = {};
+  for (const k of venc.concepts) {
+    const dias = [diaDoNivelamento(a, k), diaDoNivelamento(b, k)].filter((x): x is string => !!x).sort();
+    desde[k] = dias[0];
+  }
+  return { concepts: [...venc.concepts], updatedAt: venc.updatedAt, desde };
+}
+
+/**
  * Junta o progresso de dois aparelhos: registros de caso campo a campo (mergeRecord), revisões e nivelamento pelo
  * mais recente; eventos se somam (união); histórias pela versão mais recente (mergeHistoria). Nada se perde.
  */
@@ -88,7 +105,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   return {
     records,
     reviews,
-    placement: newest(a.placement ?? undefined, b.placement ?? undefined) ?? null,
+    placement: mergeNivelamento(a.placement, b.placement),
     events: mergeEvents(a.events ?? [], b.events ?? []),
     historias,
   };

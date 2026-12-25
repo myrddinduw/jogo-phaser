@@ -500,3 +500,55 @@ describe('selo de distrito consolidado (mapa e início)', () => {
     expect([...consolidatedDistricts(p, cs)]).toEqual([1]);
   });
 });
+
+import { conceitosDominadosEm, type Progress } from '../src/progress/model';
+import { mergeProgress } from '../src/progress/sync';
+
+describe('I-3: data do domínio pelo nivelamento, por conceito', () => {
+  const cs = [mk('a', 1, ['x']), mk('b', 1, ['y']), mk('c', 2, ['z'])];
+  it('salvar o nivelamento do D2 não muda a data dos conceitos do D1 que continuam validados', () => {
+    let p = withPlacement(emptyProgress(), ['x', 'y'], d('2026-12-01'));
+    p = withPlacement(p, ['x', 'y', 'z'], d('2026-12-25'));
+    expect(conceitosDominadosEm(p, cs, '2026-12-25')).toEqual(['z']);
+    expect(conceitosDominadosEm(p, cs, '2026-12-01')).toEqual(['x', 'y']);
+    expect(p.placement?.desde).toEqual({ x: '2026-12-01', y: '2026-12-01', z: '2026-12-25' });
+  });
+  it('conceito que deixou de estar validado sai; se voltar depois, tem a data nova', () => {
+    let p = withPlacement(emptyProgress(), ['x', 'y'], d('2026-12-01'));
+    p = withPlacement(p, ['x'], d('2026-12-10'));
+    expect(p.placement?.desde).toEqual({ x: '2026-12-01' });
+    p = withPlacement(p, ['x', 'y'], d('2026-12-20'));
+    expect(p.placement?.desde).toEqual({ x: '2026-12-01', y: '2026-12-20' });
+  });
+  it('nivelamento antigo, sem desde: usa updatedAt', () => {
+    const p: Progress = { ...emptyProgress(), placement: { concepts: ['x'], updatedAt: d('2026-12-05').toISOString() } };
+    expect(conceitosDominadosEm(p, cs, '2026-12-05')).toEqual(['x']);
+    const q = withPlacement(p, ['x', 'z'], d('2026-12-25'));
+    expect(q.placement?.desde).toEqual({ x: '2026-12-05', z: '2026-12-25' });
+  });
+  it('sync: vence o mais recente nos conceitos; a data de cada conceito é a mais antiga dos dois lados (comutativo e idempotente)', () => {
+    const pc = withPlacement(withPlacement(emptyProgress(), ['x', 'y'], d('2026-12-01')), ['x', 'y', 'z'], d('2026-12-25'));
+    // aparelho com a versão antiga: salvou o D2 depois, sem desde
+    const velho: Progress = { ...emptyProgress(), placement: { concepts: ['x', 'y', 'z'], updatedAt: d('2026-12-26').toISOString() } };
+    const m = mergeProgress(pc, velho);
+    expect(m).toEqual(mergeProgress(velho, pc));
+    expect(mergeProgress(m, m)).toEqual(m);
+    expect(mergeProgress(m, velho)).toEqual(m);
+    expect(m.placement?.updatedAt).toBe(d('2026-12-26').toISOString());
+    expect(m.placement?.desde).toEqual({ x: '2026-12-01', y: '2026-12-01', z: '2026-12-25' });
+    expect(conceitosDominadosEm(m, cs, '2026-12-26')).toEqual([]);
+  });
+  it('sync: só os conceitos do lado vencedor ficam, com data', () => {
+    const a = withPlacement(emptyProgress(), ['x', 'y'], d('2026-12-01'));
+    const b = withPlacement(emptyProgress(), ['x'], d('2026-12-10'));
+    const m = mergeProgress(a, b);
+    expect(m.placement).toEqual({ concepts: ['x'], updatedAt: d('2026-12-10').toISOString(), desde: { x: '2026-12-01' } });
+  });
+});
+describe('I-3: empate de data no nivelamento', () => {
+  it('mesma data, listas diferentes: mesmo resultado nos dois sentidos', () => {
+    const a = withPlacement(emptyProgress(), ['x'], d('2026-12-10'));
+    const b = withPlacement(emptyProgress(), ['y'], d('2026-12-10'));
+    expect(mergeProgress(a, b)).toEqual(mergeProgress(b, a));
+  });
+});
