@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { casesOfDistrict, placementItems, placementOf } from '../src/content/index';
+import { casesOfDistrict, conceptCards, placementItems, placementOf } from '../src/content/index';
 import { parsePlacement, serializeRows, type MiniTabela, type PlacementItem } from '../src/content/schema';
 import { auroraSchema } from '../src/data/schema';
 import { emptyProgress, masteredConcepts, placementMastery, recordPlacementAnswer, withPlacement } from '../src/progress/model';
@@ -313,5 +313,117 @@ describe('registro das respostas do nivelamento', () => {
     p = recordPlacementAnswer(p, item, { escolha: 0, confianca: 2, segundos: 5 }, new Date('2026-12-21T12:01:00Z'));
     expect(p.events.map((e) => [e.correto, e.confianca])).toEqual([[false, 0], [true, 2]]);
     expect(p.records).toEqual({});
+  });
+});
+
+// Conceitos do Distrito 3 (lista fixa enquanto os casos do D3 não existem; a C1 troca por casesOfDistrict(3)).
+const D3 = ['chaves', 'inner-join', 'cardinalidade', 'left-join', 'anti-join', 'self-join'];
+
+describe('nivelamento do Distrito 3', () => {
+  const itens = placementItems(3);
+  const n = (k: string) => itens.filter((i) => i.conceitos.includes(k)).length;
+  it('distrito 3: 14 itens, ids únicos, cada conceito com ≥ 2 itens e cardinalidade e anti-join com ≥ 3', () => {
+    expect(placementOf(3)?.nome).toBeTruthy();
+    expect(itens).toHaveLength(14);
+    expect(new Set(itens.map((i) => i.id)).size).toBe(itens.length);
+    for (const it of itens) for (const k of it.conceitos) expect(D3, `${it.id}: ${k}`).toContain(k);
+    for (const k of D3) expect(n(k), k).toBeGreaterThanOrEqual(2);
+    expect(n('cardinalidade')).toBeGreaterThanOrEqual(3);
+    expect(n('anti-join')).toBeGreaterThanOrEqual(3);
+  });
+  it('distrito 3: mistura os três tipos; mini-tabelas em _mini, sem colidir com o Aurora, e JOIN com tabela_2', () => {
+    expect(new Set(itens.map((i) => i.tipo))).toEqual(new Set(['prever-saida', 'achar-erro', 'logica']));
+    const aurora = new Set(auroraSchema().map((t) => t.name));
+    for (const it of itens) for (const t of [it.tabela, it.tabela2]) if (t) {
+      expect(t.nome).toMatch(/_mini$/);
+      expect(aurora.has(t.nome), t.nome).toBe(false);
+    }
+    for (const it of itens.filter((i) => i.tipo === 'prever-saida')) {
+      const nomes = new Set([...it.consulta!.matchAll(/\b(\w+_mini)\b/g)].map((m) => m[1]));
+      if (nomes.size > 1) expect(it.tabela2, it.id).toBeDefined();
+    }
+  });
+  it('distrito 3: só cobra o que o D3 ensina (sem CTE; subconsulta só no NOT IN, que é a armadilha) e o JOIN tem ON', () => {
+    for (const it of itens) for (const sql of [it.consulta, it.consultaCerta, it.consultaErrada]) if (sql) {
+      expect(sql, it.id).not.toMatch(/\bWITH\b/i);
+      expect(sql.replace(/NOT IN \(SELECT/gi, ''), it.id).not.toMatch(/\(\s*SELECT\b/i);
+      if (/\bJOIN\b/i.test(sql)) expect(sql, it.id).toMatch(/\bON\b/i);
+      expect(sql, it.id).not.toMatch(/\b(USING|NATURAL|RIGHT|FULL|SEMI|ANTI)\b/i);
+    }
+  });
+  it('distrito 3: nenhum item repete a consulta de um cartão ou de um caso do D3', () => {
+    const norma = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+    const usadas = new Set([
+      ...conceptCards(3).flatMap((c) => [c.exemploResolvido.consulta, c.exemploLacuna.consultaComLacuna]),
+      ...casesOfDistrict(3).flatMap((c) => [c.consulta, c.consultaOficial, c.consultaErrada, ...c.variantes.map((v) => v.consulta)]),
+    ].filter((s): s is string => !!s).map(norma));
+    for (const it of itens) for (const sql of [it.consulta, it.consultaCerta, it.consultaErrada]) if (sql) expect(usadas.has(norma(sql)), it.id).toBe(false);
+    const nomesCartoes = new Set(conceptCards(3).flatMap((c) => [c.exemploResolvido.tabelaMini, c.exemploResolvido.tabelaMini2]).map((t) => t && JSON.stringify(t.linhas)));
+    for (const it of itens) for (const t of [it.tabela, it.tabela2]) if (t) expect(nomesCartoes.has(JSON.stringify(t.linhas)), `${it.id}: ${t.nome}`).toBe(false);
+  });
+});
+
+describe('nivelamento do Distrito 3 conferido no DuckDB', () => {
+  let A: NodeRunner, B: NodeRunner;
+  beforeAll(async () => { [A, B] = [await createNodeRunner(1), await createNodeRunner(2)]; });
+  const itens = placementItems(3);
+  const byId = (id: string): PlacementItem => itens.find((i) => i.id === id)!;
+  const certa = (id: string) => byId(id).opcoes[byId(id).resposta];
+
+  it.each(itens.filter((i) => i.tipo === 'prever-saida').map((i) => [i.id, i] as [string, PlacementItem]))('distrito 3: cada resposta de prever-saida é a saída real no DuckDB (%s)', async (_id, it) => {
+    expect(await rodarItem(A, it)).toBe(it.opcoes[it.resposta]);
+  });
+
+  it('distrito 3: o NOT IN com NULL na lista devolve (nenhuma linha)', () => {
+    const notIn = itens.filter((i) => /NOT IN \(SELECT/i.test(i.consulta ?? ''));
+    expect(notIn.length).toBeGreaterThanOrEqual(1);
+    for (const it of notIn) expect(certa(it.id), it.id).toBe('(nenhuma linha)');
+  });
+
+  it.each(itens.filter((i) => i.tipo === 'achar-erro').map((i) => [i.id, i] as [string, PlacementItem]))('distrito 3: consulta_certa e consulta_errada dos achar-erro rodam e diferem (%s)', async (_id, it) => {
+    const errada = it.consultaErrada!.split('\n'), boa = it.consultaCerta!.split('\n');
+    expect(boa).toHaveLength(errada.length);
+    expect(boa[it.linhaDoErro! - 1]).not.toBe(errada[it.linhaDoErro! - 1]);
+    // No máximo uma outra linha muda (o filtro que sai do WHERE e vai para o ON).
+    expect(errada.filter((l, k) => boa[k] !== l).length).toBeLessThanOrEqual(2);
+    for (const db of [A, B]) {
+      const [rc, re] = [await db.run(it.consultaCerta!), await db.run(it.consultaErrada!)];
+      expect(rc.rows.length).toBeGreaterThan(0);
+      expect(serializeRows(re.rows)).not.toBe(serializeRows(rc.rows));
+    }
+  });
+
+  it('distrito 3: os números citados nos achar-erro (296 × 300; 0 × 19 e 28)', async () => {
+    const chaves = itens.find((i) => i.tipo === 'achar-erro' && i.conceitos.includes('chaves'))!;
+    const left = itens.find((i) => i.tipo === 'achar-erro' && i.conceitos.includes('left-join'))!;
+    for (const db of [A, B]) {
+      expect((await db.run(chaves.consultaErrada!)).rows).toEqual([['296']]);
+      expect((await db.run(chaves.consultaCerta!)).rows).toEqual([['300']]);
+      expect((await db.run(left.consultaErrada!)).rows).toEqual([]);
+    }
+    expect((await A.run(left.consultaCerta!)).rows).toHaveLength(19);
+    expect((await B.run(left.consultaCerta!)).rows).toHaveLength(28);
+    expect(chaves.explicacao).toMatch(/296/);
+    expect(left.explicacao).toMatch(/19/);
+  });
+
+  it('distrito 3: n3-12, só o LEFT JOIN … IS NULL acha quem não tem cartão quando cliente_id tem NULL', async () => {
+    const cli: MiniTabela = { nome: 'cli_mini', colunas: ['id INTEGER', 'nome VARCHAR'], linhas: [[1, 'A'], [2, 'B'], [3, 'C']] };
+    const car: MiniTabela = { nome: 'car_mini', colunas: ['id INTEGER', 'cliente_id INTEGER'], linhas: [[10, 1], [11, null]] };
+    const it = byId('n3-12');
+    const r: string[] = [];
+    for (const o of it.opcoes) {
+      const sql = `SELECT c.nome ${o.replace(/\bclientes\b/g, 'cli_mini').replace(/\bcartoes\b/g, 'car_mini')} ORDER BY c.nome`;
+      r.push(await rodarNasMinis(A, [cli, car], sql).catch(() => 'erro'));
+    }
+    expect(r[it.resposta]).toBe('B | C');
+    r.forEach((s, k) => { if (k !== it.resposta) expect(s, it.opcoes[k]).toBe('(nenhuma linha)'); });
+  });
+
+  it('distrito 3: a lógica de self-join (<> em vez de <) dá o dobro dos pares', async () => {
+    const t = (a: string) => `(VALUES (1, 'A'), (2, 'A'), (3, 'A'), (4, 'B'), (5, 'B')) ${a}(id, cpf)`;
+    const pares = async (cond: string) => (await A.run(`SELECT COUNT(*) FROM ${t('a')} JOIN ${t('b')} ON b.cpf = a.cpf${cond}`)).rows[0][0];
+    expect([await pares(' AND b.id > a.id'), await pares(' AND b.id <> a.id'), await pares('')]).toEqual(['4', '8', '13']);
+    expect(certa('n3-14')).toBe('4 e 8');
   });
 });

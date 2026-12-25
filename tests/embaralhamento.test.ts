@@ -39,7 +39,7 @@ function confereConjunto(nome: string, itens: ItemEscolha[]) {
 }
 
 describe('embaralhamento das opções na exibição', () => {
-  for (const d of [1, 2]) {
+  for (const d of [1, 2, 3]) {
     const p = placementOf(d);
     if (!p) continue;
     // achar-erro: as opções são as linhas da consulta, que não se embaralham.

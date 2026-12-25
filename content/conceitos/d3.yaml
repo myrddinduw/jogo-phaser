@@ -1,0 +1,202 @@
+# Cartões de conceito do Distrito 3, Câmara de Compensação (JOINs). Mesmo formato do d1.yaml (src/content/concepts.ts).
+# Cartões de JOIN têm duas mini-tabelas: tabela_mini e tabela_mini_2 (a tela mostra a 2ª abaixo da 1ª).
+# Mini-tabelas próprias, diferentes das dos casos (o cartão abre antes do caso e não pode entregar a resposta dele).
+# npm test roda cada exemplo resolvido e cada opção da lacuna no DuckDB (tests/content.test.ts e tests/concepts.test.ts).
+# Notas sobre outros bancos (NOT EXISTS, ANTI JOIN só no DuckDB) vêm do spec §1: não conferidas em doc (duckdb.org e
+# postgresql.org não abrem na rede da nuvem); o comportamento do DuckDB foi conferido no DuckDB local.
+distrito: 3
+cartoes:
+  - id: chaves
+    titulo: Chave primária e chave estrangeira
+    resumo: >-
+      A chave primária identifica cada linha e nunca se repete, como o id de clientes.
+      A chave estrangeira aponta para a chave de outra tabela, como o cliente_id de cartoes.
+      Um id que se repete não serve de chave.
+      Confira com GROUP BY id HAVING COUNT(*) > 1.
+    exemplo_resolvido:
+      consulta: SELECT id, COUNT(*) AS vezes FROM contas_mini GROUP BY id HAVING COUNT(*) > 1
+      tabela_mini:
+        nome: contas_mini
+        colunas: [id INTEGER, cliente_id INTEGER]
+        linhas:
+          - [1, 10]
+          - [2, 10]
+          - [3, 11]
+          - [3, 12]
+      resultado: "3, 2"
+      comentario: >-
+        O id 3 aparece duas vezes: ele não identifica uma conta só, então não é chave.
+        Já o cliente_id pode repetir: um cliente tem várias contas.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT id, COUNT(*) AS vezes FROM contas_mini GROUP BY id ___ COUNT(*) > 1
+      opcoes: ["WHERE", "HAVING", "AND"]
+      resposta: 1
+    armadilha: >-
+      Ligar tabelas por texto (nome, cidade) em vez da chave. Há dois "Posto Estrela" em cidades diferentes: pelo
+      nome, cada compra de um casa com os dois. E uma cidade escrita de outro jeito não casa com nada.
+
+  - id: inner-join
+    titulo: INNER JOIN, só os pares
+    resumo: >-
+      O JOIN junta cada linha de uma tabela com as linhas da outra que têm a mesma chave.
+      Escreva a ligação no ON, como ON c.id = k.cliente_id.
+      Quem não tem par some do resultado.
+      NULL na chave nunca casa, nem com outro NULL.
+    exemplo_resolvido:
+      consulta: SELECT c.nome, k.id FROM cartoes_mini k JOIN clientes_mini c ON c.id = k.cliente_id ORDER BY k.id
+      tabela_mini:
+        nome: cartoes_mini
+        colunas: [id INTEGER, cliente_id INTEGER]
+        linhas:
+          - [20, 2]
+          - [21, null]
+          - [22, 2]
+          - [23, 4]
+      tabela_mini_2:
+        nome: clientes_mini
+        colunas: [id INTEGER, nome VARCHAR]
+        linhas:
+          - [2, Caio]
+          - [3, Lia]
+      resultado: "Caio, 20 | Caio, 22"
+      comentario: >-
+        O cartão 21 não tem cliente (NULL) e o 23 aponta para o cliente 4, que não existe: os dois somem.
+        Lia não tem cartão e também some.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT c.nome, k.id FROM cartoes_mini k JOIN clientes_mini c ON ___ ORDER BY k.id
+      opcoes: ["c.id = k.cliente_id", "c.nome = k.id", "c.id = k.id"]
+      resposta: 0
+    armadilha: >-
+      O JOIN some com as linhas sem par sem avisar. Compare o COUNT(*) da tabela antes e depois do JOIN: se caiu,
+      há linhas com chave NULL ou que não existe do outro lado.
+
+  - id: cardinalidade
+    titulo: Quantas linhas saem (1:1, 1:N, N:N)
+    resumo: >-
+      A relação entre as tabelas diz quantas linhas o JOIN devolve: 1:1, 1:N (um para muitos) ou N:N.
+      Depois de um JOIN 1:N, cada linha do lado "1" se repete uma vez por par.
+      Por isso SUM de uma coluna do lado "1" sai multiplicado.
+      Para contar o lado "1", use COUNT(DISTINCT).
+    exemplo_resolvido:
+      consulta: SELECT COUNT(*), COUNT(DISTINCT f.id), SUM(f.valor) FROM faturas_mini f JOIN pagamentos_mini p ON p.fatura_id = f.id
+      tabela_mini:
+        nome: faturas_mini
+        colunas: [id INTEGER, valor INTEGER]
+        linhas:
+          - [1, 200]
+          - [2, 90]
+      tabela_mini_2:
+        nome: pagamentos_mini
+        colunas: [fatura_id INTEGER, parcela INTEGER]
+        linhas:
+          - [1, 1]
+          - [1, 2]
+          - [2, 1]
+          - [2, 2]
+          - [2, 3]
+      resultado: "5, 2, 670"
+      comentario: >-
+        As 2 faturas viraram 5 linhas, uma por pagamento. As faturas somam 290, mas a 1 conta 2 vezes e a 2 conta
+        3 vezes: 200 × 2 + 90 × 3 = 670.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT COUNT(*), COUNT(___ f.id), SUM(f.valor) FROM faturas_mini f JOIN pagamentos_mini p ON p.fatura_id = f.id
+      opcoes: ["DISTINCT", "ALL", "UNIQUE"]
+      resposta: 0
+    armadilha: >-
+      SUM(DISTINCT f.valor) parece consertar a soma, mas junta valores iguais, não faturas: duas faturas de R$ 90
+      viram uma. Para somar o lado "1", some na própria tabela, sem o JOIN.
+
+  - id: left-join
+    titulo: LEFT JOIN, ninguém fica de fora
+    resumo: >-
+      O LEFT JOIN guarda todas as linhas da tabela da esquerda, com ou sem par.
+      Onde não há par, as colunas da direita vêm NULL.
+      COUNT(coluna da direita) dá 0 para quem não tem par, e COUNT(*) daria 1.
+      Filtro da tabela da direita vai no ON, não no WHERE.
+    exemplo_resolvido:
+      consulta: SELECT l.nome, COUNT(v.id) AS vendas FROM lojas_mini l LEFT JOIN vendas_mini v ON v.loja_id = l.id GROUP BY l.nome ORDER BY l.nome
+      tabela_mini:
+        nome: lojas_mini
+        colunas: [id INTEGER, nome VARCHAR]
+        linhas:
+          - [1, Centro]
+          - [2, Praia]
+          - [3, Serra]
+      tabela_mini_2:
+        nome: vendas_mini
+        colunas: [id INTEGER, loja_id INTEGER, valor INTEGER]
+        linhas:
+          - [10, 1, 50]
+          - [11, 1, 70]
+          - [12, 3, 20]
+      resultado: "Centro, 2 | Praia, 0 | Serra, 1"
+      comentario: >-
+        A Praia não vendeu nada e continua no resultado, com 0. Com INNER JOIN ela sumiria.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT l.nome, COUNT(v.id) AS vendas FROM lojas_mini l ___ JOIN vendas_mini v ON v.loja_id = l.id GROUP BY l.nome ORDER BY l.nome
+      opcoes: ["INNER", "CROSS", "LEFT"]
+      resposta: 2
+    armadilha: >-
+      Um filtro da direita no WHERE (WHERE v.valor > 30) apaga as linhas com NULL e transforma o LEFT em INNER.
+      Ponha o filtro no ON: LEFT JOIN vendas_mini v ON v.loja_id = l.id AND v.valor > 30.
+
+  - id: anti-join
+    titulo: Anti-join, quem não tem par
+    resumo: >-
+      O anti-join acha as linhas da esquerda que não têm nenhum par na direita, como clientes sem cartão.
+      Faça um LEFT JOIN e guarde só as linhas em que a chave da direita veio NULL.
+      Teste a chave da direita (k.id), que nunca é NULL quando o par existe.
+    exemplo_resolvido:
+      consulta: SELECT c.nome FROM clientes_mini c LEFT JOIN cartoes_mini k ON k.cliente_id = c.id WHERE k.id IS NULL ORDER BY c.nome
+      tabela_mini:
+        nome: clientes_mini
+        colunas: [id INTEGER, nome VARCHAR]
+        linhas:
+          - [1, Bia]
+          - [2, Davi]
+          - [3, Gil]
+      tabela_mini_2:
+        nome: cartoes_mini
+        colunas: [id INTEGER, cliente_id INTEGER]
+        linhas:
+          - [30, 1]
+          - [31, 1]
+          - [32, null]
+      resultado: "Davi | Gil"
+      comentario: >-
+        Bia tem dois cartões e sai. Davi e Gil não têm nenhum: o LEFT traz k.id NULL e o WHERE guarda só esses.
+        O cartão 32, sem cliente, não atrapalha.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT c.nome FROM clientes_mini c LEFT JOIN cartoes_mini k ON k.cliente_id = c.id WHERE k.id ___ ORDER BY c.nome
+      opcoes: ["= NULL", "IS NOT NULL", "IS NULL"]
+      resposta: 2
+    armadilha: >-
+      NOT IN (SELECT cliente_id …) com um NULL na lista não devolve nada: 7 NOT IN (1, 2, NULL) é NULL, não true.
+      NOT EXISTS (no Distrito 5) e o ANTI JOIN do DuckDB não têm esse problema.
+
+  - id: self-join
+    titulo: Self-join, a tabela com ela mesma
+    resumo: >-
+      O self-join liga a tabela a ela mesma, com dois apelidos, como se fossem duas cópias.
+      Serve para gestor e funcionário na mesma tabela, ou para comparar linhas entre si.
+      Para listar pares sem repetir, use a.id < b.id.
+    exemplo_resolvido:
+      consulta: SELECT f.nome AS funcionario, g.nome AS gestor FROM func_mini f LEFT JOIN func_mini g ON g.id = f.gestor_id ORDER BY f.id
+      tabela_mini:
+        nome: func_mini
+        colunas: [id INTEGER, nome VARCHAR, gestor_id INTEGER]
+        linhas:
+          - [1, Rita, null]
+          - [2, Caio, 1]
+          - [3, Duda, 1]
+          - [4, Enzo, 2]
+      resultado: "Rita, NULL | Caio, Rita | Duda, Rita | Enzo, Caio"
+      comentario: >-
+        f é o funcionário e g, o gestor. Rita não tem gestor: com LEFT ela fica, com NULL; com JOIN ela sumiria.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT f.nome AS funcionario, g.nome AS gestor FROM func_mini f LEFT JOIN func_mini g ON g.id = ___ ORDER BY f.id
+      opcoes: ["f.gestor_id", "f.id", "g.gestor_id"]
+      resposta: 0
+    armadilha: >-
+      Para achar pares (dois cadastros com o mesmo CPF), use a.id < b.id. Com a.id <> b.id cada par sai duas
+      vezes (A-B e B-A), e sem condição de id cada linha casa com ela mesma.

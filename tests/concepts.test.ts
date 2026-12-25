@@ -119,3 +119,40 @@ describe('cartões do Distrito 2', () => {
     }
   });
 });
+
+describe('cartões do Distrito 3', () => {
+  const cards = conceptCards(3);
+  const COM_JOIN = ['inner-join', 'cardinalidade', 'left-join', 'anti-join', 'self-join'];
+
+  it('distrito 3 tem os 6 cartões na ordem do spec', () => {
+    expect(cards.map((c) => c.id)).toEqual(['chaves', 'inner-join', 'cardinalidade', 'left-join', 'anti-join', 'self-join']);
+    for (const c of cards) {
+      expect(c.titulo, c.id).toBeTruthy();
+      expect(c.armadilha.length, `${c.id}: armadilha curta para o celular`).toBeLessThanOrEqual(260);
+    }
+  });
+
+  it('cartões de JOIN usam duas mini-tabelas; consultas sem subconsulta nem CTE (D5)', () => {
+    for (const c of cards) {
+      if (COM_JOIN.includes(c.id) && c.id !== 'self-join') expect(c.exemploResolvido.tabelaMini2, c.id).toBeDefined();
+      for (const sql of [c.exemploResolvido.consulta, c.exemploLacuna.consultaComLacuna]) {
+        expect(sql, c.id).not.toMatch(/\(\s*SELECT\b|\bWITH\b/i);
+        if (/\bJOIN\b/i.test(sql)) expect(sql, `${c.id}: JOIN com ON`).toMatch(/\bON\b/i);
+      }
+    }
+  });
+
+  it('distrito 3: exemplo resolvido e lacuna rodam com as duas mini-tabelas', async () => {
+    const db = await createNodeRunner(1);
+    for (const c of cards) {
+      const tabelas = [c.exemploResolvido.tabelaMini, c.exemploResolvido.tabelaMini2];
+      expect(await rodarNasMinis(db, tabelas, c.exemploResolvido.consulta), c.id).toBe(c.exemploResolvido.resultado);
+      expect(await rodarNasMinis(db, tabelas, fillGap(c, c.exemploLacuna.resposta)), c.id).toBe(c.exemploResolvido.resultado);
+    }
+  }, 60_000);
+
+  it('distrito 3: as respostas das lacunas não ficam todas na mesma posição do YAML', () => {
+    const pos = cards.map((c) => c.exemploLacuna.resposta);
+    expect(new Set(pos).size, JSON.stringify(pos)).toBeGreaterThanOrEqual(3);
+  });
+});
