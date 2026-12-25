@@ -1,0 +1,48 @@
+id: d3-18
+distrito: 3
+ordem: 18
+titulo: Conciliação de duas fontes que não batem
+tipo: investigacao
+chefe: true
+conceitos: [left-join, cardinalidade, chaves]
+area: cartoes
+dificuldade: 3
+minutos: 15
+historia: |
+  🎯 Caso-chefe da Câmara de Compensação.
+  Para fechar o ano, o valor que a bandeira liquidou em cada compra aprovada tem de bater com o valor da compra.
+  Só conta liquidação com status 'liquidada': a cancelada não é dinheiro recebido. A regra vai rodar todo mês,
+  com qualquer base.
+pergunta: |
+  Liste id, valor e o total liquidado (0 se não houver nada) das compras aprovadas em que o liquidado não bate
+  com o valor, por id.
+pistas:
+  - Não escreva ids na consulta; ela será conferida numa outra base, com outras compras.
+  - Em liquidacoes há uma linha por parcela, ligada à compra por transacao_id, com valor e status.
+dicas:
+  - Comece pelas compras aprovadas e traga as liquidações de cada uma, sem perder quem não tem nenhuma.
+  - "Uma compra parcelada aparece uma vez por parcela: compare t.valor (do GROUP BY) com SUM(l.valor). O filtro da liquidação vai no ON, e a soma de nada é NULL."
+  - "SELECT t.id, t.valor, COALESCE(SUM(l.valor), 0) AS liquidado FROM cartoes_transacoes t LEFT JOIN liquidacoes l ON l.transacao_id = t.id AND … WHERE t.status = 'aprovada' GROUP BY t.id, t.valor HAVING … ORDER BY t.id"
+explicacao: |
+  Na base de treino são 6 compras: 41, 862 e 863 sem nenhuma liquidação; 568 e 594 só com a liquidação
+  cancelada; e a 389, de R$ 4.318,99 em 4 parcelas, com só 3 liquidadas (R$ 3.239,22). Cada armadilha falha
+  de um jeito:
+  - Filtro l.status = 'liquidada' no WHERE: quem não tem liquidação traz l.status NULL e sai; o LEFT vira
+    INNER e sobra só a 389 (1 linha). INNER JOIN dá o mesmo.
+  - Sem COALESCE: na 41 (R$ 221,52), SUM(l.valor) é NULL, e NULL <> t.valor não é verdadeiro; de novo, só a 389.
+  - SUM(t.valor) no HAVING: a compra 1, de R$ 4.939,83 em 3 parcelas, vira R$ 14.819,49 contra R$ 4.939,83
+    liquidados; saem 235 compras parceladas que estão em dia.
+  - Sem o filtro de status: a 568 e a 594 contam a cancelada como paga e somem, e a compra 1, com uma parcela
+    cancelada e paga de novo, soma R$ 6.586,44; saem 8 linhas, erradas.
+consulta_oficial: |
+  SELECT t.id, t.valor, COALESCE(SUM(l.valor), 0) AS liquidado
+  FROM cartoes_transacoes t
+  LEFT JOIN liquidacoes l ON l.transacao_id = t.id AND l.status = 'liquidada'
+  WHERE t.status = 'aprovada'
+  GROUP BY t.id, t.valor
+  HAVING COALESCE(SUM(l.valor), 0) <> t.valor
+  ORDER BY t.id
+correcao:
+  ordem: true
+  anti_decoreba: true
+reflexao: Por que o filtro da liquidação vai no ON e o da compra (aprovada) vai no WHERE?

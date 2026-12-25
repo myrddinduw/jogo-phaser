@@ -1,0 +1,33 @@
+id: d3-13
+distrito: 3
+ordem: 13
+titulo: Cartões que ninguém emitiu
+tipo: dados-sujos
+conceitos: [anti-join, chaves]
+area: cartoes
+dificuldade: 2
+minutos: 8
+historia: |
+  A bandeira mandou compras no crédito feitas com cartões que o Banco Aurora diz nunca ter emitido.
+  Toda compra de cartoes_transacoes devia apontar para um dos 323 cartões da tabela cartoes.
+pergunta: Liste id, cartao_id e valor das compras cujo cartao_id não existe em cartoes, por id da compra.
+pistas:
+  - A coluna cartao_id de cartoes_transacoes aponta para a coluna id de cartoes.
+dicas:
+  - Comece pelas compras e procure o cartão de cada uma; ficam as que não acham nenhum.
+  - O LEFT JOIN guarda a compra mesmo sem cartão, e aí as colunas de cartoes vêm NULL. Teste a chave da direita.
+  - "SELECT t.id, t.cartao_id, t.valor FROM cartoes_transacoes t LEFT JOIN cartoes k ON k.id = t.cartao_id WHERE … IS NULL ORDER BY t.id"
+explicacao: |
+  São 3 compras, que somam R$ 3.066,60, com os cartões 326, 338 e 333: ids acima de 323, que o banco nunca
+  emitiu. O LEFT JOIN guarda cada compra; a que não acha cartão fica com k.id NULL, e o WHERE guarda só essas.
+  Com JOIN comum elas sumiriam sem aviso: o JOIN com cartoes tem 3 linhas a menos que a tabela de compras.
+  Chave estrangeira sem par é dado sujo; vale conferir assim toda tabela que chega de fora.
+consulta_oficial: |
+  SELECT t.id, t.cartao_id, t.valor
+  FROM cartoes_transacoes t
+  LEFT JOIN cartoes k ON k.id = t.cartao_id
+  WHERE k.id IS NULL
+  ORDER BY t.id
+correcao:
+  ordem: true
+reflexao: Por que o teste é k.id IS NULL, e não t.cartao_id IS NULL?
