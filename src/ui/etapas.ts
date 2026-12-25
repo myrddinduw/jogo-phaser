@@ -1,7 +1,7 @@
 /**
  * Investigação em etapas (como o d2-14, paradoxo de Simpson): a tela mostra uma etapa por vez, corrige pela consulta
  * oficial dela e só libera a seguinte depois do acerto; o caso só fica resolvido na última. Dicas e entregas erradas
- * contam no caso todo (a tolerância de entregas erradas soma uma cota por etapa: errosToleradosDoDesafio).
+ * contam no caso todo (a tolerância de entregas erradas é um total de 2 por etapa, somado no caso: errosToleradosDoDesafio).
  * Regras puras, testadas em tests/etapas.test.ts.
  */
 import type { Case, Etapa } from '../content/schema';

@@ -100,7 +100,8 @@ export const MAX_TENTATIVAS_ESCOLHA = 2;
 /**
  * Entregas erradas que ainda valem a estrela máxima e o domínio: só no editor de SQL (investigação, dados sujos e
  * achar-erro no computador), onde errar faz parte. Escolhas, peças e achar-erro tocando na linha: 0.
- * Investigação em etapas: uma cota por etapa, somada no caso todo (cada etapa é uma consulta nova para escrever).
+ * Investigação em etapas: um total de 2 por etapa, somado no caso, e não uma cota de cada etapa (cada etapa é uma
+ * consulta nova para escrever).
  */
 export function errosToleradosDoDesafio(c: Pick<Case, 'tipo'> & Partial<Pick<Case, 'etapas'>>, light: boolean): number {
   if (c.tipo === 'investigacao') return ENTREGAS_ERRADAS_TOLERADAS * Math.max(1, c.etapas?.length ?? 1);

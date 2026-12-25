@@ -49,8 +49,9 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
      `anti_decoreba`); `permite_vazio: true` se o resultado certo pode ser vazio; investigacao pode ter `etapas`
      (cada uma com `pergunta`, `consulta_oficial`, `correcao`): a tela mostra uma etapa por vez, corrige pela
      consulta dela e só libera a seguinte depois do acerto (`src/ui/etapas.ts`); o caso resolve na última, dicas e
-     erros contam no caso todo e a tolerância de entregas erradas é uma cota por etapa. A `pergunta` do caso fica
-     como resumo (a tela mostra a das etapas) e o `anti_decoreba` do caso vale em todas as etapas.
+     erros contam no caso todo e a tolerância de entregas erradas é um total de 2 por etapa, somado no caso (no
+     d2-14, 4 erros na etapa 1 e nenhum na 2 ainda valem 3 ★). A `pergunta` do caso fica como resumo (a tela mostra a das etapas) e o
+     `anti_decoreba` do caso vale em todas as etapas.
    - achar-erro: `consulta_errada`, `linha_do_erro` (1 = primeira) e `consulta_oficial`.
    - prever-saida: `tabela` (nome terminado em `_mini`), `consulta`, `opcoes`, `resposta` (índice, 0 = primeira).
    - logica: `opcoes`, `resposta`; `tempo_limite` (segundos; no D1 os de lógica têm 90).
