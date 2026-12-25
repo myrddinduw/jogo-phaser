@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { emptyProgress, eventId, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, type CaseRecord, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
+import { emptyProgress, eventId, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, type CaseRecord, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
 
 export { eventId };
@@ -15,10 +15,14 @@ function newest<T extends { updatedAt: string }>(a: T | undefined, b: T | undefi
 /**
  * Registro de caso: resolvido nunca volta a não resolvido (um aparelho desatualizado que erra depois não desfaz
  * o acerto do outro). solved = a || b; solvedAt = o mais antigo; dicas e erros = o maior; updatedAt = o mais
- * recente. Regra nova (ver CaseRecord): revelado e chute vêm de qualquer lado resolvido; errosTolerados = o menor,
- * mas um registro resolvido antes da regra nova (sem errosTolerados) continua congelado na regra antiga.
+ * recente. Regra nova (ver CaseRecord): revelado e chute vêm de qualquer lado resolvido; errosTolerados = o menor;
+ * versaoRegra = a maior. Um registro resolvido antes da regra nova (sem versaoRegra nem errosTolerados) continua
+ * congelado na regra antiga, a não ser que o outro lado também esteja resolvido e seja da regra nova: assim um
+ * aparelho com a versão antiga, que devolve o registro só com os campos antigos, não desfaz a regra nova.
  * Campo a campo, então a mescla é comutativa e idempotente.
  */
+const daRegraNova = (r: CaseRecord): boolean => r.versaoRegra !== undefined || r.errosTolerados !== undefined;
+
 export function mergeRecord(a: CaseRecord | undefined, b: CaseRecord | undefined): CaseRecord | undefined {
   if (!a) return b;
   if (!b) return a;
@@ -29,9 +33,13 @@ export function mergeRecord(a: CaseRecord | undefined, b: CaseRecord | undefined
   };
   const datas = [a.solved ? a.solvedAt : undefined, b.solved ? b.solvedAt : undefined].filter((x): x is string => !!x).sort();
   if (datas.length) out.solvedAt = datas[0];
-  const congelado = [a, b].some((r) => r.solved && r.errosTolerados === undefined);
-  const tolerancias = [a.errosTolerados, b.errosTolerados].filter((x): x is number => x !== undefined);
-  if (!congelado && tolerancias.length) out.errosTolerados = Math.min(...tolerancias);
+  const resolvidoNovo = [a, b].some((r) => r.solved && daRegraNova(r));
+  const congelado = !resolvidoNovo && [a, b].some((r) => r.solved && !daRegraNova(r));
+  if (!congelado && [a, b].some(daRegraNova)) {
+    const tolerancias = [a.errosTolerados, b.errosTolerados].filter((x): x is number => x !== undefined);
+    out.errosTolerados = tolerancias.length ? Math.min(...tolerancias) : 0;
+    out.versaoRegra = Math.max(REGRA_ATUAL, ...[a.versaoRegra, b.versaoRegra].filter((x): x is number => x !== undefined));
+  }
   if ([a, b].some((r) => r.solved && r.revelado)) out.revelado = true;
   if ([a, b].some((r) => r.solved && r.chute)) out.chute = true;
   return out;

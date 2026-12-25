@@ -201,7 +201,7 @@ describe('registros de caso: resolvido nunca volta', () => {
     for (const m of [mergeProgress(pc, celular), mergeProgress(celular, pc)]) {
       expect(m.records['d1-01']).toEqual({
         caseId: 'd1-01', solved: true, solvedAt: '2026-12-20T10:00:00.000Z', hintsUsed: 2, wrongAttempts: 1,
-        updatedAt: '2026-12-20T11:00:00.000Z', errosTolerados: 0,
+        updatedAt: '2026-12-20T11:00:00.000Z', errosTolerados: 0, versaoRegra: 2,
       });
     }
   });
@@ -327,5 +327,62 @@ describe('histórias STAR na sincronização', () => {
     const p = apagarHistoria(salvarHistoria(salvarHistoria(emptyProgress(), h, t('1')), { ...h, id: 'h2' }, t('1')), 'h2', t('2'));
     saveLocal(p, s);
     expect(loadLocal(s)).toEqual(p);
+  });
+});
+
+import { resolvidoLimpo } from '../src/progress/model';
+
+describe('I-1: aparelho com a versão antiga não devolve um registro da regra nova para a regra antiga', () => {
+  /** O que o mergeRecord da versão antiga (main) faz: só os campos antigos sobrevivem. */
+  const mergeAntigo = (r: CaseRecord): CaseRecord => ({
+    caseId: r.caseId, solved: r.solved, hintsUsed: r.hintsUsed, wrongAttempts: r.wrongAttempts,
+    ...(r.solvedAt ? { solvedAt: r.solvedAt } : {}), updatedAt: r.updatedAt,
+  });
+  const comRec = (r: CaseRecord) => ({ ...emptyProgress(), records: { c: r } });
+
+  it('resolução nova grava versaoRegra 2', () => {
+    const p = recordResult(emptyProgress(), 'c', { correct: true, hintsUsed: 0 }, d('2026-12-25T10:00:00Z'));
+    expect(p.records.c.versaoRegra).toBe(2);
+  });
+
+  it('revelado no computador, ida e volta pelo celular antigo: continua 1 ★ e não limpo', () => {
+    let pc = recordResult(emptyProgress(), 'c', { correct: false, hintsUsed: 0 }, d('2026-12-25T10:00:00Z'));
+    pc = recordResult(pc, 'c', { correct: false, hintsUsed: 0, revelado: true }, d('2026-12-25T10:01:00Z'));
+    expect(stars(pc.records.c)).toBe(1);
+    // o celular antigo junta e devolve só os campos antigos
+    const remoto = comRec(mergeAntigo(pc.records.c));
+    for (const m of [mergeProgress(pc, remoto), mergeProgress(remoto, pc)]) {
+      expect(m.records.c).toMatchObject({ revelado: true, versaoRegra: 2, errosTolerados: 0 });
+      expect(stars(m.records.c)).toBe(1);
+      expect(resolvidoLimpo(m.records.c)).toBe(false);
+      expect(mergeProgress(m, m)).toEqual(m);
+      expect(mergeProgress(m, remoto)).toEqual(m);
+    }
+  });
+
+  it('chute também sobrevive à ida e volta', () => {
+    const pc = recordResult(emptyProgress(), 'c', { correct: true, hintsUsed: 0, confianca: 0 }, d('2026-12-25T10:00:00Z'));
+    const m = mergeProgress(pc, comRec(mergeAntigo(pc.records.c)));
+    expect(m.records.c.chute).toBe(true);
+    expect(resolvidoLimpo(m.records.c)).toBe(false);
+  });
+
+  it('versaoRegra: vale a maior; comutativo e idempotente', () => {
+    const rec = (over: Partial<CaseRecord>): CaseRecord => ({ caseId: 'c', solved: true, hintsUsed: 0, wrongAttempts: 1, solvedAt: '2026-12-25T10:00:00.000Z', updatedAt: '2026-12-25T10:00:00.000Z', ...over });
+    const a = comRec(rec({ versaoRegra: 2, errosTolerados: 2 }));
+    const b = comRec(rec({ versaoRegra: 3, errosTolerados: 0, updatedAt: '2026-12-25T11:00:00.000Z' }));
+    const m = mergeProgress(a, b);
+    expect(m).toEqual(mergeProgress(b, a));
+    expect(m.records.c).toMatchObject({ versaoRegra: 3, errosTolerados: 0 });
+    expect(mergeProgress(m, m)).toEqual(m);
+    expect(mergeProgress(m, a)).toEqual(m);
+  });
+
+  it('só fica congelado quando nenhum lado resolvido tem a regra nova', () => {
+    const rec = (over: Partial<CaseRecord>): CaseRecord => ({ caseId: 'c', solved: true, hintsUsed: 0, wrongAttempts: 3, solvedAt: '2026-12-20T10:00:00.000Z', updatedAt: '2026-12-20T10:00:00.000Z', ...over });
+    const m = mergeProgress(comRec(rec({})), comRec(rec({})));
+    expect(m.records.c.errosTolerados).toBeUndefined();
+    expect(m.records.c.versaoRegra).toBeUndefined();
+    expect(stars(m.records.c)).toBe(3);
   });
 });

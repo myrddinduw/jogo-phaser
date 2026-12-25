@@ -7,11 +7,16 @@ import { isMobileFriendly, type Case, type PlacementItem, type Tipo } from '../c
  *   fica congelado com a regra antiga (estrelas e domínio só pelas dicas), para ninguém perder o que já conquistou.
  * - revelado: a resposta foi mostrada depois de errar o limite de tentativas (conta como erro; 1 estrela).
  * - chute: acertou dizendo "Chute" (não conta para o domínio).
+ * - versaoRegra: REGRA_ATUAL em todo registro gravado pela regra nova. Marca para a sincronização: um aparelho com a
+ *   versão antiga devolve o registro sem os campos novos, e a mescla não pode tomá-lo por um registro antigo.
  */
 export interface CaseRecord {
   caseId: string; solved: boolean; hintsUsed: number; wrongAttempts: number; solvedAt?: string; updatedAt: string;
-  errosTolerados?: number; revelado?: boolean; chute?: boolean;
+  errosTolerados?: number; revelado?: boolean; chute?: boolean; versaoRegra?: number;
 }
+
+/** Versão da regra de estrelas e domínio gravada em CaseRecord.versaoRegra (1 = antiga, sem o campo). */
+export const REGRA_ATUAL = 2;
 /**
  * done=true é uma "lápide": a revisão acabou, mas fica registrada para a sincronização não ressuscitá-la.
  * ultimaVariante: qual versão do item foi usada na última revisão (0 = original), para não repetir.
@@ -122,7 +127,7 @@ export function recordResult(p: Progress, caseId: string, r: CaseAttempt, now: D
   const rec: CaseRecord = {
     caseId, solved: resolvido, hintsUsed: Math.max(old?.hintsUsed ?? 0, r.hintsUsed),
     wrongAttempts: (old?.wrongAttempts ?? 0) + (r.correct ? 0 : 1), updatedAt: ts,
-    errosTolerados: r.errosTolerados ?? 0,
+    errosTolerados: r.errosTolerados ?? 0, versaoRegra: REGRA_ATUAL,
   };
   if (resolvido) rec.solvedAt = ts;
   if (r.revelado && !r.correct) rec.revelado = true;
