@@ -1,5 +1,6 @@
 import type { GraficoBarras, Questao, TabelaDados } from '../../../aptidao/types';
 import { fmtNum } from '../../../aptidao/comum';
+import { ehComparacao } from '../../../aptidao/velocidade';
 
 /** Tabela simples (sem banco) dos itens de tabela e de velocidade. */
 export function TabelaSimples({ t }: { t: TabelaDados }) {
@@ -11,6 +12,27 @@ export function TabelaSimples({ t }: { t: TabelaDados }) {
           <tr key={i}>{l.map((v, j) => <td key={j} className={typeof v === 'number' ? 'num' : undefined}>{typeof v === 'number' ? fmtNum(v) : v}</td>)}</tr>
         ))}</tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * Comparação Sistema × Planilha (velocidade) como grade: três colunas no computador; no celular a Planilha desce para
+ * baixo do Sistema em cada linha (testes.css), e os códigos cabem em 390 px sem rolar nem cortar dígitos.
+ */
+export function TabelaComparacao({ t }: { t: TabelaDados }) {
+  return (
+    <div className="apt-comparacao" role="table" aria-label="Sistema e planilha">
+      <div className="cmp-linha cmp-cab" role="row">
+        {t.colunas.map((c, j) => <span key={c} role="columnheader" className={['cmp-n', 'cmp-s', 'cmp-p'][j]}>{c}</span>)}
+      </div>
+      {t.linhas.map(([n, a, b]) => (
+        <div key={n} className="cmp-linha" role="row">
+          <span role="rowheader" className="cmp-n">{n}</span>
+          <span role="cell" className="cmp-s"><span className="rot" aria-hidden="true">S</span>{a}</span>
+          <span role="cell" className="cmp-p"><span className="rot" aria-hidden="true">P</span>{b}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -60,7 +82,7 @@ export function QuestaoView({ q, escolha, onEscolher, revelar = false, desativad
   return (
     <div className="apt-questao">
       <p className="apt-enunciado">{q.enunciado}</p>
-      {q.tabela && <TabelaSimples t={q.tabela} />}
+      {q.tabela && (ehComparacao(q.tabela) ? <TabelaComparacao t={q.tabela} /> : <TabelaSimples t={q.tabela} />)}
       {q.grafico && <GraficoBarrasView g={q.grafico} />}
       {q.figuraSvg && <div className="apt-figura" dangerouslySetInnerHTML={{ __html: q.figuraSvg }} />}
       <div className={q.opcoesSvg ? 'options apt-opcoes grade' : 'options apt-opcoes'} role="radiogroup" aria-label="Opções">

@@ -12,11 +12,69 @@ import './testes.css';
 
 const AVISO_FINAL = 60;
 
+/** Hora atual, atualizada a cada `ms` enquanto `ativo` (e ao voltar para a aba). Só re-renderiza quem usa. */
+function useAgora(ativo: boolean, ms = 250): number {
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    if (!ativo) return;
+    const tick = () => setAgora(Date.now());
+    tick();
+    const id = window.setInterval(tick, ms);
+    document.addEventListener('visibilitychange', tick);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [ativo, ms]);
+  return agora;
+}
+
+/** O relógio do topo: o único pedaço da tela que muda 4 vezes por segundo. */
+function Relogio({ estado }: { estado: EstadoSimulado }) {
+  const resta = tempoRestante(estado, useAgora(!estado.entregue));
+  return (
+    <p className={resta <= AVISO_FINAL ? 'timer low sim-relogio' : 'timer sim-relogio'} role="timer"
+      aria-label={`Tempo restante: ${formatClock(resta)}`}>⏱ {formatClock(resta)}</p>
+  );
+}
+
+/** Aviso do último minuto (verifica a cada segundo). */
+function AvisoFinal({ estado }: { estado: EstadoSimulado }) {
+  const resta = tempoRestante(estado, useAgora(!estado.entregue, 1000));
+  if (resta > AVISO_FINAL || resta <= 0) return null;
+  return <p className="sim-aviso" role="alert">Falta menos de 1 minuto. Questões em branco contam como erro.</p>;
+}
+
+/**
+ * Confirmação de entrega num <dialog> modal nativo: prende o foco, começa em "Continuar respondendo" (a opção segura),
+ * Esc cancela e, ao fechar, o foco volta ao botão que abriu.
+ */
+function ConfirmarEntrega({ respondidas, total, onEntregar, onCancelar }: {
+  respondidas: number; total: number; onEntregar: () => void; onCancelar: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (d && !d.open && typeof d.showModal === 'function') d.showModal();
+    return () => {
+      if (d?.open) d.close();
+      antes?.focus();
+    };
+  }, []);
+  const emBranco = total - respondidas;
+  return (
+    <dialog ref={ref} className="sim-confirmar" aria-labelledby="sim-confirmar-titulo"
+      onCancel={(e) => { e.preventDefault(); onCancelar(); }}>
+      <h3 id="sim-confirmar-titulo">Entregar o simulado?</h3>
+      <p>Você respondeu {respondidas} de {total}.{emBranco > 0 ? ` ${emBranco} em branco contam como erro.` : ''}</p>
+      <button type="button" autoFocus onClick={onCancelar}>Continuar respondendo</button>
+      <button type="button" className="primary" onClick={onEntregar}>Entregar agora</button>
+    </dialog>
+  );
+}
+
 /** Simulado cronometrado (#/selecao/simulado/10 ou /20). O estado vai para o sessionStorage a cada mudança. */
-export default function SimuladoScreen({ tipo }: { tipo: TipoSimulado }) {
+export default function SimuladoScreen({ tipo, light = false }: { tipo: TipoSimulado; light?: boolean }) {
   const { update } = useProgress();
   const [estado, setEstado] = useState<EstadoSimulado | null>(() => carregarSimulado());
-  const [agora, setAgora] = useState(() => Date.now());
   const [confirmando, setConfirmando] = useState(false);
 
   const mudar = useCallback((f: (e: EstadoSimulado) => EstadoSimulado) => {
@@ -30,10 +88,11 @@ export default function SimuladoScreen({ tipo }: { tipo: TipoSimulado }) {
 
   const emAndamento = !!estado && !estado.entregue;
 
-  // Relógio: o tempo que sobra sai de `inicio` e de agora; ao zerar, entrega sozinho.
+  // Ao zerar o tempo, entrega sozinho. Sem mudança, verificarTempo devolve o mesmo estado e a tela não re-renderiza
+  // (o relógio visível é o componente Relogio).
   useEffect(() => {
     if (!emAndamento) return;
-    const tick = () => { const t = Date.now(); setAgora(t); mudar((e) => verificarTempo(e, t)); };
+    const tick = () => { const t = Date.now(); mudar((e) => verificarTempo(e, t)); };
     tick();
     const id = window.setInterval(tick, 250);
     document.addEventListener('visibilitychange', tick);
@@ -65,7 +124,6 @@ export default function SimuladoScreen({ tipo }: { tipo: TipoSimulado }) {
     const t = Date.now();
     const e = iniciarSimulado(tipo, t % 1_000_000_007, t);
     salvarSimulado(e);
-    setAgora(t);
     setEstado(e);
   };
   const descartar = () => { apagarSimulado(); setEstado(null); };
@@ -76,7 +134,7 @@ export default function SimuladoScreen({ tipo }: { tipo: TipoSimulado }) {
     return (
       <section className="apt-painel">
         <h2>Simulado em andamento</h2>
-        <p>Você tem um simulado de {estado.tipo} min em andamento, com {formatClock(tempoRestante(estado, agora))} sobrando.</p>
+        <p>Você tem um simulado de {estado.tipo} min em andamento, com {formatClock(tempoRestante(estado, Date.now()))} sobrando.</p>
         <a className="button primary" href={`#/selecao/simulado/${estado.tipo}`}>Continuar o de {estado.tipo} min</a>
         <button type="button" className="danger" onClick={descartar}>Descartar e começar o de {tipo} min</button>
       </section>
@@ -96,23 +154,20 @@ export default function SimuladoScreen({ tipo }: { tipo: TipoSimulado }) {
           <li>{questoes} questões das 7 categorias, da mais fácil para a mais difícil.</li>
           <li>{duracao / 60} minutos no total. Quando o tempo acabar, o simulado é entregue do jeito que estiver.</li>
           <li>Você pode pular e voltar; questão em branco conta como erro na nota.</li>
-          <li>Tocar numa opção já responde e passa para a próxima; dá para voltar e trocar.</li>
+          <li>{light ? 'Tocar' : 'Escolher'} uma opção já responde e passa para a próxima; dá para voltar e trocar.</li>
         </ul>
         <button type="button" className="primary" onClick={comecar}>Começar agora</button>
       </section>
     );
   }
 
-  const resta = tempoRestante(estado, agora);
   const q = questaoDoItem(estado.itens[estado.atual]);
   const respondidas = estado.respostas.filter((r) => r !== null).length;
-  const emBranco = estado.itens.length - respondidas;
 
   return (
     <section className="simulado">
       <header className="sim-topo">
-        <p className={resta <= AVISO_FINAL ? 'timer low sim-relogio' : 'timer sim-relogio'} role="timer"
-          aria-label={`Tempo restante: ${formatClock(resta)}`}>⏱ {formatClock(resta)}</p>
+        <Relogio estado={estado} />
         <p className="sim-contagem">Questão {estado.atual + 1} de {estado.itens.length} · {respondidas} respondidas</p>
         <nav className="sim-numeros" aria-label="Questões" ref={numeros}>
           {estado.itens.map((_, i) => {
@@ -125,9 +180,7 @@ export default function SimuladoScreen({ tipo }: { tipo: TipoSimulado }) {
           })}
         </nav>
       </header>
-      {resta <= AVISO_FINAL && resta > 0 && (
-        <p className="sim-aviso" role="alert">Falta menos de 1 minuto. Questões em branco contam como erro.</p>
-      )}
+      <AvisoFinal estado={estado} />
       <QuestaoView key={estado.atual} q={q} escolha={estado.respostas[estado.atual]}
         onEscolher={(i) => mudar((e) => responder(e, i, Date.now()))} />
       <div className="actions sim-acoes">
@@ -136,14 +189,8 @@ export default function SimuladoScreen({ tipo }: { tipo: TipoSimulado }) {
         <button type="button" className="primary" onClick={() => setConfirmando(true)}>Entregar</button>
       </div>
       {confirmando && (
-        <div className="sim-confirmar" role="dialog" aria-modal="true" aria-labelledby="sim-confirmar-titulo">
-          <div className="caixa">
-            <h3 id="sim-confirmar-titulo">Entregar o simulado?</h3>
-            <p>Você respondeu {respondidas} de {estado.itens.length}.{emBranco > 0 ? ` ${emBranco} em branco contam como erro.` : ''}</p>
-            <button type="button" className="primary" onClick={() => mudar((e) => entregar(e, Date.now()))}>Entregar agora</button>
-            <button type="button" onClick={() => setConfirmando(false)}>Continuar respondendo</button>
-          </div>
-        </div>
+        <ConfirmarEntrega respondidas={respondidas} total={estado.itens.length}
+          onEntregar={() => mudar((e) => entregar(e, Date.now()))} onCancelar={() => setConfirmando(false)} />
       )}
     </section>
   );

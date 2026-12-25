@@ -9,6 +9,7 @@ import { ProfileScreen } from '../ui/ProfileScreen';
 import { ReviewScreen } from '../ui/ReviewScreen';
 import { parseRoute, type Route } from './router';
 import { useLightMode } from './useMobile';
+import { TituloDaTela } from './TituloDaTela';
 
 const CentroScreen = lazy(() => import('../ui/selecao/CentroScreen'));
 const EntrevistaScreen = lazy(() => import('../ui/selecao/entrevista/EntrevistaScreen'));
@@ -43,6 +44,7 @@ function Shell() {
         <a href="#/perfil">Perfil</a>
       </nav>
       <main>
+        <TituloDaTela route={route} />
         {route.name === 'inicio' && <Home light={light} />}
         {route.name === 'caso' && <CaseScreen key={route.id} id={route.id} light={light} />}
         {route.name === 'revisao' && <ReviewScreen key={route.item ?? ''} light={light} item={route.item} />}
@@ -56,8 +58,8 @@ function Shell() {
           {route.name === 'selecao-cases' && <CasesScreen light={light} />}
           {route.name === 'selecao-case' && <SelecaoCaseScreen key={route.id} id={route.id} light={light} />}
           {route.name === 'selecao-testes' && <TestesScreen />}
-          {route.name === 'selecao-treino' && <TestesScreen key={route.categoria} categoria={route.categoria} />}
-          {route.name === 'selecao-simulado' && <SimuladoScreen key={route.tipo} tipo={route.tipo} />}
+          {route.name === 'selecao-treino' && <TestesScreen key={`${route.categoria}${route.sessao ? '/sessao' : ''}`} categoria={route.categoria} sessao={route.sessao} />}
+          {route.name === 'selecao-simulado' && <SimuladoScreen key={route.tipo} tipo={route.tipo} light={light} />}
         </Suspense>
       </main>
     </div>

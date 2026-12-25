@@ -6,6 +6,7 @@ import {
   treinoInicial, type EstadoTreino,
 } from '../../../aptidao/simulado';
 import { localDay, recordEvent, type Confianca, type Progress } from '../../../progress/model';
+import { progressoTreinoSessao } from '../../../aptidao/treinoSessao';
 import { useProgress } from '../../../progress/useProgress';
 import { Confidence } from '../../Confidence';
 import { formatClock } from '../../logic';
@@ -15,9 +16,12 @@ import './testes.css';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/** Sala de Testes (#/selecao/testes) e, com `categoria`, o treino livre (#/selecao/treino/<categoria>). */
-export default function TestesScreen({ categoria }: { categoria?: CategoriaAptidao }) {
-  return categoria ? <Treino key={categoria} categoria={categoria} /> : <Sala />;
+/**
+ * Sala de Testes (#/selecao/testes) e, com `categoria`, o treino livre (#/selecao/treino/<categoria>). Com `sessao`
+ * (aberto pela Sessão de hoje), o treino termina quando o item da Trilha fica feito e volta à Sessão.
+ */
+export default function TestesScreen({ categoria, sessao }: { categoria?: CategoriaAptidao; sessao?: boolean }) {
+  return categoria ? <Treino key={categoria} categoria={categoria} sessao={!!sessao} /> : <Sala />;
 }
 
 function Sala() {
@@ -89,7 +93,7 @@ function novaQuestao(p: Progress, c: CategoriaAptidao, base: string, d: Dificuld
 }
 
 /** Treino livre: uma questão por vez, explicação logo depois de responder, cronômetro só informativo. */
-function Treino({ categoria }: { categoria: CategoriaAptidao }) {
+function Treino({ categoria, sessao }: { categoria: CategoriaAptidao; sessao: boolean }) {
   const { progress, update } = useProgress();
   const [base] = useState(() => String(Date.now()));
   const [n, setN] = useState(0);
@@ -132,14 +136,17 @@ function Treino({ categoria }: { categoria: CategoriaAptidao }) {
     window.scrollTo(0, 0);
   };
 
+  const daSessao = sessao ? progressoTreinoSessao(progress, categoria, localDay(new Date())) : null;
+
   const decorrido = Math.max(0, Math.floor(((respondida ? inicio + respondida.segundos * 1000 : agora) - inicio) / 1000));
 
   return (
     <section className="apt-treino">
-      <p><a href="#/selecao/testes">← Sala de Testes</a></p>
+      <p>{sessao ? <a href="#/">← Sessão de hoje</a> : <a href="#/selecao/testes">← Sala de Testes</a>}</p>
       <h2>Treino: {ROTULOS[categoria]}</h2>
       <p className="muted">
-        Nível {ROTULO_NIVEL[q.dificuldade]} · {placar.total ? `${placar.acertos} de ${placar.total} nesta sessão · ` : ''}
+        {daSessao && <>Sessão de hoje: {daSessao.feitas} de {daSessao.meta} · </>}
+        Nível {ROTULO_NIVEL[q.dificuldade]} · {placar.total ? `${placar.acertos} de ${placar.total} ${daSessao ? 'certas' : 'nesta sessão'} · ` : ''}
         <span className="timer-info" aria-label={`Tempo nesta questão: ${formatClock(decorrido)}`}>⏱ {formatClock(decorrido)}</span>
       </p>
       <QuestaoView key={q.id} q={q} escolha={sel} revelar={!!respondida}
@@ -155,7 +162,12 @@ function Treino({ categoria }: { categoria: CategoriaAptidao }) {
           <h3>{respondida.correto ? 'Certo!' : `Não é essa. A certa é a ${String.fromCharCode(65 + q.resposta)}.`}</h3>
           <p>{q.explicacao}</p>
           {respondida.aviso && <p><strong>{respondida.aviso}</strong></p>}
-          <button type="button" className="primary" onClick={proxima}>Próxima questão</button>
+          {daSessao?.fim ? (
+            <p className="apt-fim-sessao">
+              <strong>{daSessao.meta} de {daSessao.meta} ✓</strong>{' '}
+              <a className="button primary" href="#/">Voltar à Sessão de hoje</a>
+            </p>
+          ) : <button type="button" className="primary" onClick={proxima}>Próxima questão</button>}
         </div>
       )}
     </section>

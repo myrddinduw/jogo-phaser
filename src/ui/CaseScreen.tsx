@@ -17,6 +17,7 @@ import { comparacaoPrevisao } from './previsao';
 import { avancarEtapa, casoDaEtapa, esquecerEtapa, etapaGuardada, etapaInicial, etapasDoCaso, guardarEtapa } from './etapas';
 import { ResultTable } from './ResultTable';
 import type { QueryResult } from '../engine/types';
+import { usePreaquecerBanco } from './usePreaquecerBanco';
 
 const InvestigationChallenge = lazy(() => import('./InvestigationChallenge'));
 
@@ -39,6 +40,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const [plano] = useState(() => (review ? reviewPlan(original, progress.reviews[original.id], light) : null));
   const c = useMemo(() => (plano ? applyVariant(original, plano.variante) : original), [original, plano]);
   const cartoes = useMemo(() => c.conceitos.map((k) => conceptCard(k)).filter((x) => !!x), [c.conceitos]);
+  usePreaquecerBanco(c, light, plano?.semente ?? 1);
   // PRIMM: na primeira vez que um conceito aparece, o cartão abre antes do caso (fora da revisão).
   // Tentar primeiro: conceito dominado no nivelamento, ou em que você tocou "Tentar sem o cartão", não abre antes; fica
   // adiado e abre sozinho no primeiro erro ou na dica 2 (cardOnStruggle).
