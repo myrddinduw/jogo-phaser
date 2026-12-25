@@ -82,7 +82,7 @@ describe('trava de linhas e erros de JOIN (Distrito 3)', () => {
     const e = await db.run('SELECT id FROM clientes c JOIN contas k ON k.cliente_id = c.id').catch((x: Error) => x);
     expect(e).toBeInstanceOf(Error);
     const msg = (e as Error).message;
-    expect(msg).toContain('A coluna id existe em mais de uma tabela da consulta');
+    expect(msg).toContain('Erro na consulta (coluna ambígua): a coluna id existe em mais de uma tabela da consulta');
     expect(msg).toMatch(/escreva o apelido antes dela, como (c|k)\.id\./);
     expect(msg).not.toMatch(/Ambiguous/);
   });

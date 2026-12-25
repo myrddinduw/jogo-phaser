@@ -34,6 +34,8 @@ explicacao: |
     liquidados; saem 235 compras parceladas que estão em dia.
   - Sem o filtro de status: a 568 e a 594 contam a cancelada como paga e somem, e a compra 1, com uma parcela
     cancelada e paga de novo, soma R$ 6.586,44; saem 8 linhas, erradas.
+  Nesta base nenhuma compra foi liquidada a mais, então HAVING … < t.valor daria as mesmas linhas. Mas a regra
+  vai rodar todo mês: com <>, ela também pega a compra liquidada a mais, que < deixaria passar.
 consulta_oficial: |
   SELECT t.id, t.valor, COALESCE(SUM(l.valor), 0) AS liquidado
   FROM cartoes_transacoes t

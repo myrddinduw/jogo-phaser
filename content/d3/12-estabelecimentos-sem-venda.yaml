@@ -10,7 +10,7 @@ minutos: 8
 historia: |
   O comercial quer visitar os estabelecimentos credenciados que não tiveram nenhuma compra no cartão.
   A consulta abaixo diz que não há nenhum, mas na base de treino são 6.
-pergunta: "Toque na linha com o erro e corrija com LEFT JOIN: id, nome e categoria dos estabelecimentos sem compra, por id."
+pergunta: "Toque na linha com o erro e corrija a consulta: id, nome e categoria dos estabelecimentos sem compra, por id."
 dicas:
   - Há compras sem estabelecimento (compras no exterior). O que um NULL dentro da lista faz com o NOT IN?
   - "e.id NOT IN (…, NULL) nunca é true: dá false ou NULL, e nenhuma linha passa. O anti-join com LEFT JOIN não tem esse problema."

@@ -270,3 +270,30 @@ describe('emptyResultHint (resultado vazio com texto entre aspas no WHERE)', () 
     expect(emptyResultHint("SELECT nowhere, 'a' FROM t", 0)).toBeNull();
   });
 });
+
+describe('emptyResultHint (comparação com NULL)', () => {
+  const NULO = 'Resultado vazio: comparar com = NULL (ou <> NULL) nunca é verdadeiro, porque o resultado é NULL. Use IS NULL (ou IS NOT NULL).';
+  it('= NULL e <> NULL, no WHERE ou no ON, apontam IS NULL', () => {
+    expect(emptyResultHint('SELECT c.id FROM clientes c LEFT JOIN cartoes k ON k.cliente_id = c.id WHERE k.id = NULL', 0)).toBe(NULO);
+    expect(emptyResultHint('SELECT c.id FROM clientes c JOIN cartoes k ON k.cliente_id = NULL', 0)).toBe(NULO);
+    expect(emptyResultHint('select * from t where x <> null', 0)).toBe(NULO);
+    expect(emptyResultHint('SELECT * FROM t WHERE x != NULL', 0)).toBe(NULO);
+    expect(emptyResultHint('SELECT * FROM t WHERE x=NULL', 0)).toBe(NULO);
+    expect(emptyResultHint('SELECT * FROM t WHERE NULL = x', 0)).toBe(NULO);
+  });
+  it('vence a dica do texto quando as duas cabem', () => {
+    expect(emptyResultHint("SELECT * FROM t WHERE segmento = 'private' AND k.id = NULL", 0)).toBe(NULO);
+  });
+  it('com linhas, nada', () => {
+    expect(emptyResultHint('SELECT * FROM t WHERE x = NULL', 2)).toBeNull();
+  });
+  it("não dispara com IS NULL, com 'NULL' entre aspas, em comentário nem em nome parecido", () => {
+    expect(emptyResultHint('SELECT * FROM t WHERE x IS NULL AND id < 0', 0)).toBeNull();
+    expect(emptyResultHint('SELECT * FROM t WHERE x IS NOT NULL AND id < 0', 0)).toBeNull();
+    expect(emptyResultHint("SELECT * FROM t WHERE x = 'NULL'", 0)).toBe('Resultado vazio: confira se o texto está escrito igual ao da base (maiúsculas, acentos).');
+    expect(emptyResultHint('SELECT * FROM t WHERE id < 0 -- x = NULL', 0)).toBeNull();
+    expect(emptyResultHint('SELECT * FROM t /* x = NULL */ WHERE id < 0', 0)).toBeNull();
+    expect(emptyResultHint('SELECT * FROM t WHERE x = NULLIF(y, 0) AND id < 0', 0)).toBeNull();
+    expect(emptyResultHint('SELECT * FROM t WHERE x = "null" AND id < 0', 0)).toBeNull();
+  });
+});

@@ -20,7 +20,7 @@ export function translateDuckError(msg: string, sql = ''): string {
   const ambigua = /Ambiguous reference to column name "([^"]+)"(?: \(use: "([^"]+)")?/i.exec(first);
   if (ambigua) {
     const exemplo = ambigua[2] ?? `a.${ambigua[1]}`;
-    return `Erro na consulta (coluna ambígua): A coluna ${ambigua[1]} existe em mais de uma tabela da consulta; escreva o apelido antes dela, como ${exemplo}.`;
+    return `Erro na consulta (coluna ambígua): a coluna ${ambigua[1]} existe em mais de uma tabela da consulta; escreva o apelido antes dela, como ${exemplo}.`;
   }
   if (/Parser Error/i.test(first)) {
     const codigo = maskNonCode(sql);

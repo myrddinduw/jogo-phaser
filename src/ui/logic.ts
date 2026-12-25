@@ -1,6 +1,7 @@
 /** Regras puras das telas de caso (testadas em tests/uiLogic.test.ts). Sem React e sem imports pesados. */
 import { isMobileFriendly, type Case } from '../content/schema';
 import { ENTREGAS_ERRADAS_TOLERADAS, pickReviewVariant, ROTULOS_CONFIANCA, type Confianca, type ReviewItem, type ReviewVariant } from '../progress/model';
+import { maskNonCode } from '../engine/portability';
 
 /** Hash de texto (FNV-1a) para semente determinística. */
 function hash(s: string): number {
@@ -233,8 +234,21 @@ function whereComTexto(sql: string): boolean {
   return false;
 }
 
-/** Dica para resultado vazio quando o filtro compara com um texto (erro comum: maiúsculas, acentos). */
+/** `= NULL`, `<> NULL` ou `!= NULL` (dos dois lados) fora de strings e comentários. */
+function comparaComNull(sql: string): boolean {
+  const codigo = maskNonCode(sql);
+  return /(=|<>|!=)\s*NULL\b/i.test(codigo) || /\bNULL\s*(=|<>|!=)/i.test(codigo);
+}
+
+/**
+ * Dica para resultado vazio: comparação com NULL (nunca verdadeira; use IS NULL) ou filtro que compara com um
+ * texto (erro comum: maiúsculas, acentos). A do NULL vem antes, porque explica o vazio com certeza.
+ */
 export function emptyResultHint(sql: string, linhas: number): string | null {
-  if (linhas !== 0 || !whereComTexto(sql)) return null;
+  if (linhas !== 0) return null;
+  if (comparaComNull(sql)) {
+    return 'Resultado vazio: comparar com = NULL (ou <> NULL) nunca é verdadeiro, porque o resultado é NULL. Use IS NULL (ou IS NOT NULL).';
+  }
+  if (!whereComTexto(sql)) return null;
   return 'Resultado vazio: confira se o texto está escrito igual ao da base (maiúsculas, acentos).';
 }

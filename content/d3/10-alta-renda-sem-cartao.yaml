@@ -29,4 +29,5 @@ consulta_oficial: |
   ORDER BY c.id
 correcao:
   ordem: true
+  anti_decoreba: true
 reflexao: Por que aqui o teste da tabela da direita vai no WHERE, se no caso anterior ele foi para o ON?

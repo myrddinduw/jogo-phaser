@@ -293,4 +293,16 @@ describe('d3-18 chefe: conciliação de duas fontes que não batem', () => {
       'R$ 221,52', 'compra 1', 'R$ 4.939,83', 'R$ 14.819,49', '235', 'R$ 6.586,44', '8 linhas',
     ]) expect(t, n).toContain(n);
   });
+
+  it('< no lugar de <> dá o mesmo resultado nas duas bases (nada liquidado a mais), e a explicação avisa', async () => {
+    const c = caso('d3-18');
+    const menor = c.consultaOficial!.replace('<> t.valor', '< t.valor');
+    expect(menor).not.toBe(c.consultaOficial);
+    for (const db of [A, B]) {
+      // A correção compara só o resultado: sem compra liquidada a mais, não tem como recusar o <.
+      expect(await linhas(db, menor)).toEqual(await linhas(db, c.consultaOficial!));
+    }
+    expect(c.explicacao).toMatch(/liquidad[ao] a mais/);
+    expect(c.explicacao).toContain('<>');
+  });
 });

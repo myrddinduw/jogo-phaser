@@ -8,22 +8,24 @@ area: cartoes
 dificuldade: 2
 minutos: 6
 historia: |
-  Agora o time quer os cartões ativos de cada cliente private, com 0 para quem não tem nenhum.
-  A consulta usa LEFT JOIN, mas devolve 17 linhas. São 19 clientes private.
-pergunta: Toque na linha com o erro e corrija a consulta para listar id, nome e ativos de todos os clientes private.
+  Agora o time quer os cartões ativos de cada cliente com segmento 'alta_renda', com 0 para quem não tem
+  nenhum cartão ativo. A consulta usa LEFT JOIN, mas devolve 74 linhas. São 85 clientes alta_renda.
+pergunta: Toque na linha com o erro e corrija a consulta para listar id, nome e ativos de todos os clientes alta_renda.
 dicas:
-  - Os clientes que somem são justamente os que ficariam com 0. Que filtro apaga uma linha em que k veio NULL?
-  - "O WHERE roda depois do JOIN: NULL = 'ativo' não é verdadeiro, e a linha sai. Filtro da tabela da direita vai no ON."
+  - Os clientes que somem são justamente os que ficariam com 0. Que filtro apaga a linha de quem não tem cartão ativo?
+  - "O WHERE roda depois do JOIN: NULL = 'ativo' e 'bloqueado' = 'ativo' não são verdadeiros, e a linha sai. Filtro da tabela da direita vai no ON."
   - "LEFT JOIN cartoes k ON k.cliente_id = c.id AND k.status = 'ativo'"
 explicacao: |
-  O LEFT JOIN traz quem não tem cartão com k.status NULL. Depois o WHERE testa k.status = 'ativo', que não é
-  verdadeiro para NULL, e essas linhas somem: o LEFT virou INNER e os 19 viraram 17. No ON, o filtro só escolhe
-  quais cartões casam; o cliente fica, com 0 ativos. O filtro de clientes (segmento) continua no WHERE.
+  O LEFT JOIN traz quem não tem cartão com k.status NULL, e quem só tem cartão bloqueado com k.status
+  'bloqueado'. O WHERE k.status = 'ativo' apaga as duas linhas: o LEFT virou INNER e os 85 viraram 74.
+  Trocar por (k.status = 'ativo' OR k.status IS NULL) não resolve: volta quem não tem cartão, mas quem só
+  tem bloqueado continua fora, e saem 78. No ON, o filtro só escolhe quais cartões casam; o cliente fica, com
+  0 ativos. O filtro de clientes (segmento) continua no WHERE.
 consulta_errada: |
   SELECT c.id, c.nome, COUNT(k.id) AS ativos
   FROM clientes c
   LEFT JOIN cartoes k ON k.cliente_id = c.id
-  WHERE c.segmento = 'private' AND k.status = 'ativo'
+  WHERE c.segmento = 'alta_renda' AND k.status = 'ativo'
   GROUP BY c.id, c.nome
   ORDER BY c.id
 linha_do_erro: 4
@@ -31,7 +33,7 @@ consulta_oficial: |
   SELECT c.id, c.nome, COUNT(k.id) AS ativos
   FROM clientes c
   LEFT JOIN cartoes k ON k.cliente_id = c.id AND k.status = 'ativo'
-  WHERE c.segmento = 'private'
+  WHERE c.segmento = 'alta_renda'
   GROUP BY c.id, c.nome
   ORDER BY c.id
 correcao:

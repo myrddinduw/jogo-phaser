@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { casesOfDistrict } from '../src/content/index';
 import { serializeRows, type Case } from '../src/content/schema';
 import { createNodeRunner, type NodeRunner } from './node/duckNode';
+import { compareResults } from '../src/engine/compare';
 
 let A: NodeRunner, B: NodeRunner;
 beforeAll(async () => {
@@ -123,7 +124,7 @@ describe('Distrito 3, lote 2: números e padrões (sementes 1 e 2)', () => {
 
   it('d3-09: a errada perde exatamente os clientes sem cartão ativo', async () => {
     const c = caso('d3-09');
-    const tam: Record<number, [number, number]> = { 1: [17, 19], 2: [26, 28] };
+    const tam: Record<number, [number, number]> = { 1: [74, 85], 2: [56, 64] };
     for (const [s, db] of [[1, A], [2, B]] as const) {
       const errada = await linhas(db, c.consultaErrada!);
       const certa = await linhas(db, c.consultaOficial!);
@@ -136,11 +137,32 @@ describe('Distrito 3, lote 2: números e padrões (sementes 1 e 2)', () => {
     }
     expect(c.consultaErrada!.split('\n')[c.linhaDoErro! - 1]).toMatch(/WHERE .*k\.status = 'ativo'/);
     expect(c.consultaOficial).toMatch(/LEFT JOIN cartoes k ON k\.cliente_id = c\.id AND k\.status = 'ativo'/);
-    for (const x of ['17', '19']) expect(texto(c)).toContain(x);
+    expect(c.consultaOficial).toMatch(/WHERE c\.segmento = 'alta_renda'/);
+    for (const x of ['74', '85', '78']) expect(texto(c)).toContain(x);
+  });
+
+  it('d3-09: o conserto errado (OR k.status IS NULL) é recusado nas duas sementes', async () => {
+    const c = caso('d3-09');
+    const consertos = [
+      c.consultaErrada!.replace("AND k.status = 'ativo'", "AND (k.status = 'ativo' OR k.status IS NULL)"),
+      c.consultaErrada!.replace("AND k.status = 'ativo'", "AND (k.status = 'ativo' OR k.id IS NULL)"),
+    ];
+    // Tamanho do conserto errado: some quem só tem cartão bloqueado (7 na semente 1, 2 na semente 2).
+    const tam: Record<number, number> = { 1: 78, 2: 62 };
+    for (const q of consertos) {
+      expect(q).not.toBe(c.consultaErrada);
+      for (const [s, db] of [[1, A], [2, B]] as const) {
+        const r = await db.run(q);
+        expect(r.rows, `semente ${s}`).toHaveLength(tam[s]);
+        expect(compareResults(r, await db.run(c.consultaOficial!), c.correcao).ok, `semente ${s}`).toBe(false);
+      }
+    }
   });
 
   it('d3-10: os clientes listados não têm cartão e são alta_renda; ids diferem entre as sementes', async () => {
     const c = caso('d3-10');
+    // A cópia decorada (a lista da base A) falha na B: ids e tamanho mudam (o teste anti-decoreba de content.test.ts roda nele).
+    expect(c.correcao.antiDecoreba).toBe(true);
     const ids = async (db: NodeRunner) => (await linhas(db, c.consultaOficial!)).map((r) => r[0]);
     const a = await ids(A);
     const b = await ids(B);
@@ -191,6 +213,8 @@ describe('Distrito 3, lote 2: números e padrões (sementes 1 e 2)', () => {
       expect(await linhas(db, semNull)).toEqual(await linhas(db, c.consultaOficial!));
     }
     expect(c.consultaErrada!.split('\n')[c.linhaDoErro! - 1]).toMatch(/NOT IN/);
+    // Tirar os NULL da lista também conserta, e a correção aceita; então a pergunta não exige LEFT JOIN.
+    expect(c.pergunta).not.toMatch(/com LEFT JOIN/);
     for (const x of ['6', '7']) expect(texto(c)).toContain(x);
   });
 });
