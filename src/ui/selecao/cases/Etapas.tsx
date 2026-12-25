@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   contarFrases, corrigirEstimativa, corrigirIndicadores, type Escolha, type EtapaEstimativa, type EtapaGrafico,
   type EtapaIndicadores, type EtapaRecomendacao,
 } from '../../../selecao/cases';
 import { criterioAutomatico, lerNumero, marcasComAutomaticos, type RespostaEtapa } from '../../../selecao/casesUi';
+import { ordemDasOpcoes } from '../../logic';
 
 /** O que toda etapa recebe da tela do case. */
 export interface EtapaProps<E> {
@@ -35,6 +36,7 @@ export function EscolhaUnica({ e, feita, erradas, onErrada, onCerta, compacta }:
 }) {
   const [sel, setSel] = useState<number | null>(null);
   const [ultima, setUltima] = useState<number | null>(null);
+  const ordem = useMemo(() => ordemDasOpcoes(e.pergunta, e.opcoes), [e.pergunta, e.opcoes]);
   const confirmar = () => {
     if (sel === null) return;
     if (sel === e.resposta) { setUltima(null); onCerta(); }
@@ -43,7 +45,8 @@ export function EscolhaUnica({ e, feita, erradas, onErrada, onCerta, compacta }:
   return (
     <div className={compacta ? 'escolha compacta' : 'escolha'}>
       <div className="options" role="radiogroup" aria-label={e.pergunta}>
-        {e.opcoes.map((o, i) => {
+        {ordem.map((i) => {
+          const o = e.opcoes[i];
           const certa = feita && i === e.resposta;
           const cls = certa ? 'option right' : erradas.includes(i) ? 'option crossed' : sel === i ? 'option selected' : 'option';
           return (
@@ -128,6 +131,7 @@ export function EtapaEstimativaView({ etapa, feita, resposta, salvar, tentativa 
 export function EtapaIndicadoresView({ etapa, feita, resposta, salvar, tentativa }: EtapaProps<EtapaIndicadores>) {
   const [marcados, setMarcados] = useState<number[]>(resposta.escolhidos ?? []);
   const [retorno, setRetorno] = useState<string[] | null>(null);
+  const ordem = useMemo(() => ordemDasOpcoes(etapa.pergunta, etapa.opcoes), [etapa.pergunta, etapa.opcoes]);
   const alternar = (i: number) => {
     if (feita) return;
     const n = marcados.includes(i) ? marcados.filter((x) => x !== i) : marcados.length >= 3 ? marcados : [...marcados, i];
@@ -145,7 +149,8 @@ export function EtapaIndicadoresView({ etapa, feita, resposta, salvar, tentativa
       <p className="question">{etapa.pergunta}</p>
       <p className="muted">Marque de 2 a 3 ({marcados.length} marcado{marcados.length === 1 ? '' : 's'}).</p>
       <div className="options" role="group" aria-label="Indicadores">
-        {etapa.opcoes.map((o, i) => {
+        {ordem.map((i) => {
+          const o = etapa.opcoes[i];
           const on = marcados.includes(i);
           const cls = feita ? (etapa.certos.includes(i) ? 'option right' : etapa.aceitaveis.includes(i) ? 'option ok-too' : 'option')
             : on ? 'option selected' : 'option';

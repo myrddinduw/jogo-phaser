@@ -3,7 +3,8 @@ import type { CategoriaAptidao } from '../aptidao/types';
 import { categoriaDeAptId, itemDaTrilha } from '../aptidao/trilha';
 import { routeToHash } from '../app/router';
 import {
-  addDays, isAnswerEvent, isDistrictUnlocked, localDay, reviewQueue, revisadoEm, tipoDoItemDeRevisao, type Progress, type ProgressEvent,
+  addDays, conceitosDominadosEm, isAnswerEvent, isDistrictUnlocked, localDay, reviewQueue, revisadoEm, stars, tipoDoItemDeRevisao,
+  type Progress, type ProgressEvent,
 } from './model';
 
 export const MAX_REVISOES_SESSAO = 3;
@@ -122,11 +123,33 @@ export function itemTrilhaDoDia(p: Progress, today: string): SessionItem {
   };
 }
 
-export interface SessionSummary { acertos: number; total: number; conceitoMaisErrado: string | null; proximaRevisao: string | null }
+/**
+ * Como um item aparece na lista da Sessão de hoje. Caso resolvido é sempre ✓ (com as estrelas), e acertar de primeira
+ * é um selo à parte: resolver depois de errar não vira ✗. Revisão errada volta amanhã (↻), sem ✗.
+ */
+export interface StatusItem { icone: '✓' | '↻' | '○'; rotulo: string; estrelas: 0 | 1 | 2 | 3; dePrimeira: boolean }
+export function statusDoItem(i: SessionItem, p: Progress): StatusItem {
+  if (!i.done) return { icone: '○', rotulo: 'a fazer', estrelas: 0, dePrimeira: false };
+  if (i.kind === 'novo' || i.kind === 'enigma') return { icone: '✓', rotulo: 'resolvido', estrelas: stars(p.records[i.caseId]), dePrimeira: i.correct === true };
+  if (i.trilha?.tipo === 'treino') return { icone: '✓', rotulo: 'feito', estrelas: 0, dePrimeira: false };
+  return i.correct
+    ? { icone: '✓', rotulo: 'lembrou', estrelas: 0, dePrimeira: true }
+    : { icone: '↻', rotulo: 'volta amanhã', estrelas: 0, dePrimeira: false };
+}
+
+export interface SessionSummary {
+  feitos: number; total: number;
+  /** Casos novos e enigmas resolvidos na sessão, as estrelas deles e quantos itens saíram certos de primeira. */
+  casosResolvidos: number; estrelas: number; dePrimeira: number;
+  /** Conceitos que ficaram dominados hoje. */
+  conceitosDominados: string[];
+  conceitoMaisErrado: string | null; proximaRevisao: string | null;
+}
 
 /**
- * Resumo do fim da sessão. O conceito que mais errou vem dos eventos de hoje; sem eventos, das revisões erradas
- * e das tentativas erradas dos casos da sessão. Próxima revisão: o vencimento mais cedo ainda aberto (pode ser hoje).
+ * Resumo do fim da sessão: conquistas (itens feitos, casos resolvidos, estrelas, conceitos dominados hoje) e o que
+ * rever. O conceito que mais errou vem dos eventos de hoje; sem eventos, das revisões erradas e das tentativas erradas
+ * dos casos da sessão. Próxima revisão: o vencimento mais cedo ainda aberto (pode ser hoje).
  */
 export function sessionSummary(s: TodaySession, p: Progress, today: string, cases: Case[]): SessionSummary {
   const feitos = s.itens.filter((i) => i.done);
@@ -146,16 +169,28 @@ export function sessionSummary(s: TodaySession, p: Progress, today: string, case
   let conceitoMaisErrado: string | null = null;
   for (const [k, n] of erros) if (n > 0 && (conceitoMaisErrado === null || n > erros.get(conceitoMaisErrado)!)) conceitoMaisErrado = k;
   const abertas = Object.values(p.reviews).filter((r) => !r.done).map((r) => r.due).sort();
-  return { acertos: feitos.filter((i) => i.correct).length, total: s.itens.length, conceitoMaisErrado, proximaRevisao: abertas[0] ?? null };
+  const status = feitos.map((i) => statusDoItem(i, p));
+  const casos = feitos.filter((i) => i.kind === 'novo' || i.kind === 'enigma');
+  return {
+    feitos: feitos.length, total: s.itens.length,
+    casosResolvidos: casos.length,
+    estrelas: casos.reduce((t, i) => t + stars(p.records[i.caseId]), 0),
+    dePrimeira: status.filter((x) => x.dePrimeira).length,
+    conceitosDominados: conceitosDominadosEm(p, cases, today),
+    conceitoMaisErrado, proximaRevisao: abertas[0] ?? null,
+  };
 }
 
-/** Casos distintos com atividade (resolvido, revisado ou tentado) em cada um dos últimos `dias` dias, até hoje. */
+/**
+ * Casos distintos com atividade (resolvido, revisado ou tentado) em cada um dos últimos `dias` dias, até hoje.
+ * Só casos: eventos de modo caso ou revisão (as perguntas do nivelamento e as salas da Trilha não contam).
+ */
 export function casesPerDay(p: Progress, today: string, dias = 7): { dia: string; casos: number }[] {
   const porDia = new Map<string, Set<string>>();
   const marca = (dia: string | undefined, caseId: string) => { if (!dia) return; if (!porDia.has(dia)) porDia.set(dia, new Set()); porDia.get(dia)!.add(caseId); };
   for (const r of Object.values(p.records)) if (r.solved) marca(dayOf(r.solvedAt), r.caseId);
   for (const r of Object.values(p.reviews)) if (tipoDoItemDeRevisao(r.caseId) === 'caso') marca(dayOf(revisadoEm(r)), r.caseId);
-  for (const e of p.events) if (eventoDeCaso(e)) marca(dayOf(e.at), e.caseId);
+  for (const e of p.events) if (e.modo === 'caso' || e.modo === 'revisao') marca(dayOf(e.at), e.caseId);
   return Array.from({ length: dias }, (_, i) => {
     const dia = addDays(today, i - dias + 1);
     return { dia, casos: porDia.get(dia)?.size ?? 0 };

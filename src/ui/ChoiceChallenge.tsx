@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Case } from '../content/schema';
 import type { Confianca } from '../progress/model';
 import { Confidence } from './Confidence';
-import { calibrationMessage, MAX_TENTATIVAS_ESCOLHA } from './logic';
+import { calibrationMessage, MAX_TENTATIVAS_ESCOLHA, ordemDasOpcoes } from './logic';
 import { MiniTable } from './MiniTable';
 import { Timer } from './Timer';
 
@@ -21,6 +21,8 @@ export function ChoiceChallenge({ c, onResult }: Props) {
   const [wrong, setWrong] = useState<number[]>([]);
   const [retorno, setRetorno] = useState<{ porQue?: string; calib: string | null } | null>(null);
   const [fim, setFim] = useState(false);
+  // Opções embaralhadas na exibição (semente fixa por item); sel guarda o índice original.
+  const ordem = useMemo(() => ordemDasOpcoes(c.id, c.opcoes!), [c.id, c.opcoes]);
   const pronto = sel !== null && (!c.pedirConfianca || conf !== undefined);
 
   const confirmar = () => {
@@ -44,7 +46,7 @@ export function ChoiceChallenge({ c, onResult }: Props) {
       {c.consulta && <pre className="code">{c.consulta}</pre>}
       <p><strong>{c.tipo === 'prever-saida' ? 'O que essa consulta retorna?' : 'Qual é a resposta?'}</strong></p>
       <div className="options" role="radiogroup">
-        {c.opcoes!.map((o, i) => (
+        {ordem.map((i) => [c.opcoes![i], i] as const).map(([o, i]) => (
           <button key={i} role="radio" aria-checked={sel === i}
             className={wrong.includes(i) ? 'option crossed' : sel === i ? 'option selected' : 'option'}
             disabled={wrong.includes(i) || fim} onClick={() => { setSel(i); setRetorno(null); }}>

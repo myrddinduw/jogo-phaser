@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ConceptCard as Card } from '../content/concepts';
+import { ordemDasOpcoes } from './logic';
 import { MiniTable } from './MiniTable';
 
 interface Props {
@@ -14,6 +15,7 @@ export function ConceptCard({ card, onClose, fechar, onTentar }: Props) {
   const [erradas, setErradas] = useState<number[]>([]);
   const { exemploResolvido: er, exemploLacuna: el } = card;
   const acertou = escolha === el.resposta;
+  const ordem = useMemo(() => ordemDasOpcoes(card.id, el.opcoes), [card.id, el.opcoes]);
   const [antes, depois] = el.consultaComLacuna.split('___');
   return (
     <section className="concept" aria-label={`Conceito: ${card.titulo}`}>
@@ -34,7 +36,7 @@ export function ConceptCard({ card, onClose, fechar, onTentar }: Props) {
       <h4>Agora você: o que completa a lacuna para dar o mesmo resultado?</h4>
       <pre className="code">{antes}<mark>{acertou ? el.opcoes[el.resposta] : '___'}</mark>{depois}</pre>
       <div className="options">
-        {el.opcoes.map((o, i) => (
+        {ordem.map((i) => [el.opcoes[i], i] as const).map(([o, i]) => (
           <button key={i} className={erradas.includes(i) ? 'option crossed' : 'option'} disabled={erradas.includes(i) || acertou}
             onClick={() => { setEscolha(i); if (i !== el.resposta) setErradas((w) => [...w, i]); }}>{o}</button>
         ))}

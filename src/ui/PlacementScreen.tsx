@@ -1,11 +1,21 @@
 import { useMemo, useRef, useState } from 'react';
-import { placementOf } from '../content/index';
-import type { PlacementItem } from '../content/schema';
+import { conceptCard, placementOf } from '../content/index';
+import type { MiniTabela, PlacementItem } from '../content/schema';
 import { ROTULOS_CONFIANCA, placementMastery, recordPlacementAnswer, withPlacement, type Confianca, type PlacementAnswer } from '../progress/model';
 import { conceitosDoNivelamento, juntarNivelamento } from '../progress/placementDistrito';
+import { lerRetomada, textoMudancaNivelamento, type RetomadaGuardada } from '../progress/primeirosPassos';
 import { useProgress } from '../progress/useProgress';
+import { ordemDasOpcoes } from './logic';
 
 interface Resposta extends PlacementAnswer { escolha: number }
+
+/** Nivelamento interrompido fica guardado por distrito, para retomar de onde parou (sem armazenamento, não retoma). */
+const chaveRetomada = (distrito: number) => `detetive-nivelamento-d${distrito}`;
+function lerGuardado(distrito: number): string | null { try { return localStorage.getItem(chaveRetomada(distrito)); } catch { return null; } }
+function guardar(distrito: number, g: RetomadaGuardada | null) {
+  try { if (g) localStorage.setItem(chaveRetomada(distrito), JSON.stringify(g)); else localStorage.removeItem(chaveRetomada(distrito)); } catch { /* sem armazenamento */ }
+}
+const tituloConceito = (id: string) => conceptCard(id)?.titulo ?? id;
 
 /**
  * Nivelamento de um distrito: uma pergunta por vez; antes de confirmar, quem joga diz a confiança.
@@ -20,6 +30,8 @@ export function PlacementScreen({ distrito = 1 }: { distrito?: number }) {
   const [escolha, setEscolha] = useState<number | null>(null);
   const [confianca, setConfianca] = useState<Confianca | null>(null);
   const inicio = useRef(Date.now());
+  const retomada = useMemo(() => lerRetomada(lerGuardado(distrito), itens), [distrito, itens]);
+  const [salvo, setSalvo] = useState<string | null>(null);
 
   if (!nivelamento || itens.length === 0) {
     return (
@@ -33,7 +45,18 @@ export function PlacementScreen({ distrito = 1 }: { distrito?: number }) {
 
   const doDistrito = new Set(conceitosDoNivelamento(itens));
   const jaValidados = (progress.placement?.concepts ?? []).filter((c) => doDistrito.has(c)).length;
-  const comecar = () => { setRespostas([]); setEscolha(null); setConfianca(null); inicio.current = Date.now(); setI(0); };
+  const comecar = () => { guardar(distrito, null); setRespostas([]); setEscolha(null); setConfianca(null); inicio.current = Date.now(); setI(0); };
+  const retomar = () => { if (!retomada) return; setRespostas(retomada); setEscolha(null); setConfianca(null); inicio.current = Date.now(); setI(retomada.length); };
+
+  if (salvo !== null) {
+    return (
+      <section className="today">
+        <h2>Nivelamento salvo ✓</h2>
+        <p>{salvo}</p>
+        <a className="button primary" href="#/">Ir para os casos</a>
+      </section>
+    );
+  }
 
   if (i === -1) {
     return (
@@ -45,8 +68,14 @@ export function PlacementScreen({ distrito = 1 }: { distrito?: number }) {
           diga quanta certeza você tem. Um conceito só conta como dominado se você acertar todas as perguntas dele sem
           marcar "Chute". Os casos continuam disponíveis para treinar.
         </p>
+        {retomada && (
+          <div className="verdict">
+            <p>Você parou na pergunta {Math.min(retomada.length + 1, itens.length)} de {itens.length}.</p>
+            <button className="primary" onClick={retomar}>Continuar de onde parou</button>
+          </div>
+        )}
         {jaValidados > 0 && <p className="muted">Você já fez o nivelamento ({jaValidados} {jaValidados === 1 ? 'conceito validado' : 'conceitos validados'} neste distrito). Refazer substitui o resultado deste distrito.</p>}
-        <button className="primary" onClick={comecar}>Começar</button>
+        <button className={retomada ? 'ghost' : 'primary'} onClick={comecar}>{retomada ? 'Recomeçar do zero' : 'Começar'}</button>
       </section>
     );
   }
@@ -55,19 +84,26 @@ export function PlacementScreen({ distrito = 1 }: { distrito?: number }) {
     const ok = placementMastery(itens, respostas);
     const acertos = respostas.filter((r) => r.correto).length;
     const noChute = itens.filter((_, k) => respostas[k]?.correto && respostas[k]?.confianca === 0);
-    const erradas = itens.filter((_, k) => !respostas[k]?.correto);
+    const erradas = itens.map((it, k) => ({ it, r: respostas[k] })).filter(({ r }) => !r?.correto);
+    const salvar = () => {
+      const antes = progress.placement?.concepts ?? [];
+      const depois = juntarNivelamento(antes, itens, ok);
+      update((p) => withPlacement(p, juntarNivelamento(p.placement?.concepts ?? [], itens, ok), new Date()));
+      guardar(distrito, null);
+      setSalvo(textoMudancaNivelamento(antes, depois));
+    };
     return (
       <section className="today">
         <h2>Resultado: {acertos} de {itens.length}</h2>
-        <p>Conceitos validados: {ok.length ? ok.map((c) => <span key={c} className="tag">{c}</span>) : 'nenhum ainda. Sem problema: os casos vão ensinar.'}</p>
+        <p>Conceitos validados: {ok.length ? ok.map((c) => <span key={c} className="tag">{tituloConceito(c)}</span>) : 'nenhum ainda. Sem problema: os casos vão ensinar.'}</p>
         {noChute.length > 0 && <p className="muted">Você acertou {noChute.length === 1 ? '1 pergunta' : `${noChute.length} perguntas`} no chute; esses conceitos ficam para os casos confirmarem.</p>}
+        <button className="primary" onClick={salvar}>Salvar resultado</button>
         {erradas.length > 0 && (
           <>
             <h3>Para rever</h3>
-            <ul>{erradas.map((it) => <li key={it.id}><strong>{it.pergunta}</strong> {it.explicacao}</li>)}</ul>
+            <ul className="nivel-rever">{erradas.map(({ it, r }) => <ParaRever key={it.id} it={it} escolha={r?.escolha} />)}</ul>
           </>
         )}
-        <button className="primary" onClick={() => { update((p) => withPlacement(p, juntarNivelamento(p.placement?.concepts ?? [], itens, ok), new Date())); location.hash = '#/'; }}>Salvar e ir para os casos</button>
       </section>
     );
   }
@@ -77,7 +113,9 @@ export function PlacementScreen({ distrito = 1 }: { distrito?: number }) {
     if (escolha === null || confianca === null) return;
     const segundos = Math.round((Date.now() - inicio.current) / 1000);
     update((p) => recordPlacementAnswer(p, it, { escolha, confianca, segundos }, new Date()));
-    setRespostas((r) => [...r, { escolha, confianca, correto: escolha === it.resposta }]);
+    const novas = [...respostas, { escolha, confianca, correto: escolha === it.resposta }];
+    setRespostas(novas);
+    guardar(distrito, { ids: itens.map((x) => x.id), respostas: novas });
     setEscolha(null); setConfianca(null); inicio.current = Date.now();
     setI(i + 1);
   };
@@ -117,24 +155,43 @@ function Opcoes({ it, escolha, onEscolha }: { it: PlacementItem; escolha: number
       </>
     );
   }
-  const t = it.tabela;
   return (
     <>
-      {t && (
-        <>
-          <p className="muted">Tabela <code>{t.nome}</code>:</p>
-          <div className="table-wrap">
-            <table>
-              <thead><tr>{t.colunas.map((col) => <th key={col}>{col.split(' ')[0]}</th>)}</tr></thead>
-              <tbody>{t.linhas.map((r, k) => <tr key={k}>{r.map((v, j) => <td key={j} className={v === null ? 'null' : undefined}>{v === null ? 'NULL' : String(v)}</td>)}</tr>)}</tbody>
-            </table>
-          </div>
-        </>
-      )}
+      {it.tabela && <Tabela t={it.tabela} />}
       {it.consulta && <pre className="code">{it.consulta}</pre>}
       <div className="options">
-        {it.opcoes.map((o, k) => <button key={k} className={cls('option', k)} aria-pressed={escolha === k} onClick={() => onEscolha(k)}>{o}</button>)}
+        {ordemDasOpcoes(it.id, it.opcoes).map((k) => [it.opcoes[k], k] as const).map(([o, k]) => <button key={k} className={cls('option', k)} aria-pressed={escolha === k} onClick={() => onEscolha(k)}>{o}</button>)}
       </div>
     </>
+  );
+}
+
+function Tabela({ t }: { t: MiniTabela }) {
+  return (
+    <>
+      <p className="muted">Tabela <code>{t.nome}</code>:</p>
+      <div className="table-wrap">
+        <table>
+          <thead><tr>{t.colunas.map((col) => <th key={col}>{col.split(' ')[0]}</th>)}</tr></thead>
+          <tbody>{t.linhas.map((r, k) => <tr key={k}>{r.map((v, j) => <td key={j} className={v === null ? 'null' : undefined}>{v === null ? 'NULL' : String(v)}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+/** Uma pergunta errada no resultado: a tabela, a consulta, a sua resposta, a certa e a explicação. */
+function ParaRever({ it, escolha }: { it: PlacementItem; escolha?: number }) {
+  const linha = (k: number) => `linha ${k + 1}: ${it.opcoes[k].trim()}`;
+  const texto = (k: number) => (it.tipo === 'achar-erro' ? linha(k) : it.opcoes[k]);
+  return (
+    <li>
+      <p><strong>{it.pergunta}</strong></p>
+      {it.tabela && <Tabela t={it.tabela} />}
+      {it.tipo === 'achar-erro' ? <pre className="code">{it.consultaErrada}</pre> : it.consulta && <pre className="code">{it.consulta}</pre>}
+      <p className="resp">Sua resposta: <code className="sua">{escolha === undefined ? '(sem resposta)' : texto(escolha)}</code></p>
+      <p className="resp">Certa: <code className="certa">{texto(it.resposta)}</code></p>
+      <p>{it.explicacao}</p>
+    </li>
   );
 }
