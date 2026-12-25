@@ -249,8 +249,9 @@ uma com resposta conferida no motor ou por `SELECT` de tabelas geradas no teste.
 - **Mini-tabela dupla:** `tabela_2` (YAML) → `tabela2?: MiniTabela` em caso, variante e item de nivelamento;
   `tabela_mini_2` → `tabelaMini2` no cartão; mesmo formato e `_mini` obrigatório. A tela mostra as duas (uma abaixo
   da outra no celular); os testes criam as duas antes de rodar. Modo leve continua sem DuckDB.
-- **Runner:** trava de linhas (`SELECT COUNT(*) FROM _r` depois do `CREATE`; acima de `LIMITE_RESULTADO = 100000`,
-  erro "Sua consulta gerou N linhas. Um JOIN sem a condição completa multiplica linhas: confira o ON."), e
+- **Runner:** trava de linhas (o `CREATE … _r` guarda no máximo `LIMITE_RESULTADO + 1 = 100001` linhas e
+  `SELECT COUNT(*) FROM _r` confere; acima de `LIMITE_RESULTADO = 100000`, erro "Sua consulta gerou N linhas. Um JOIN
+  sem a condição completa multiplica linhas: confira o ON.", com N contado até 10 milhões), e
   `translateDuckError` com dica para "Ambiguous reference" ("a coluna existe nas duas tabelas: escreva o apelido,
   como a.id") e para JOIN sem `ON`.
 - **Teste anti-decoreba:** `copiaDecorada` usa o caminho VALUES quando a consulta tem JOIN (não só com GROUP BY).
@@ -290,4 +291,10 @@ mini-tabelas sem baixar `.wasm`; `#/caso/d3-15` em duas etapas; `#/nivelamento/3
   6.289. `clientes JOIN agencias` por cidade 296 × por `agencia_id` 300 (sementes 1 e 2); LEFT de private com
   contas bloqueadas: filtro no WHERE 0 × no ON 19 / 28.
 - **Não conferido em doc:** a coluna "outros bancos" da §1 e as notas de portabilidade (rede fechada para
-  duckdb.org e postgresql.org; a A4 tenta de novo e registra aqui).
+  duckdb.org e postgresql.org; a A4 tentou de novo em 25/12/2026 e o proxy da sessão recusou as duas páginas com
+  HTTP 403, então as 5 notas de `portability.ts` seguem marcadas "não conferido em doc").
+- **Trava de linhas (A4), DuckDB v1.5.4 em Node:** antes, `transacoes × clientes` (1.801.500 linhas) passava 1,4 s
+  no `CREATE` e a conversão para texto não terminava (teste morto em 300 s); `transacoes × transacoes` (36 milhões)
+  estourava a memória (3,1 GiB) no próprio `CREATE`. Por isso a trava guarda no máximo `LIMITE_RESULTADO + 1` linhas
+  já no `CREATE` (`SELECT * FROM (consulta) LIMIT 100001`) e, se passou, conta até 10 milhões sem materializar para
+  dizer o total.

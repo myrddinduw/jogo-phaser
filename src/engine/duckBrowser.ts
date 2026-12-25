@@ -46,7 +46,9 @@ async function create(seed: 1 | 2, base: Setor | undefined, descartar: () => voi
     let columns: string[] | null = null;
     for await (const batch of reader) {
       columns ??= batch.schema.fields.map((f) => f.name);
-      for (let r = 0; r < batch.numRows; r++) rows.push(columns.map((_, c) => batch.getChildAt(c)?.get(r) ?? null));
+      // Vetores do lote pegos uma vez, não a cada célula (resultado grande, perto de LIMITE_RESULTADO, não trava a aba).
+      const vs = columns.map((_, c) => batch.getChildAt(c));
+      for (let r = 0; r < batch.numRows; r++) rows.push(vs.map((v) => v?.get(r) ?? null));
     }
     return { columns: columns ?? reader.schema.fields.map((f) => f.name), rows };
   };

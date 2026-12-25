@@ -83,4 +83,27 @@ describe('portabilityNotes', () => {
     expect(PORTABILITY_NOTES.countIf).toContain('SUM(CASE WHEN … THEN 1 ELSE 0 END)');
     expect(PORTABILITY_NOTES.divInteira).toContain('em outros bancos, divisão de inteiros já trunca; aqui / dá decimal');
   });
+  it('marca USING, NATURAL, SEMI/ANTI, FULL, ASOF e POSITIONAL, ignorando strings e comentários', () => {
+    const N = PORTABILITY_NOTES;
+    expect(portabilityNotes('SELECT * FROM a JOIN b USING (k)')).toEqual([N.using]);
+    expect(portabilityNotes('SELECT * FROM a JOIN b using(k)')).toEqual([N.using]);
+    expect(portabilityNotes('SELECT * FROM a NATURAL JOIN b')).toEqual([N.natural]);
+    expect(portabilityNotes('SELECT * FROM a natural left outer join b')).toEqual([N.natural]);
+    expect(portabilityNotes('SELECT * FROM a SEMI JOIN b ON a.k = b.k')).toEqual([N.semiAnti]);
+    expect(portabilityNotes('SELECT * FROM a anti  join b ON a.k = b.k')).toEqual([N.semiAnti]);
+    expect(portabilityNotes('SELECT * FROM a FULL OUTER JOIN b ON a.k = b.k')).toEqual([N.fullJoin]);
+    expect(portabilityNotes('SELECT * FROM a full join b ON a.k = b.k')).toEqual([N.fullJoin]);
+    expect(portabilityNotes('SELECT * FROM a ASOF JOIN b ON a.k = b.k AND a.t >= b.t')).toEqual([N.asofPositional]);
+    expect(portabilityNotes('SELECT * FROM a POSITIONAL JOIN b')).toEqual([N.asofPositional]);
+    expect(portabilityNotes('SELECT * FROM a NATURAL FULL JOIN b USING (k)')).toEqual([N.natural, N.fullJoin, N.using]);
+    expect(portabilityNotes("SELECT 'USING (k)', 'natural join', 'full join' FROM t -- semi join\n/* asof join */")).toEqual([]);
+    expect(N.using).toBe('SQL Server não tem USING; use ON a.k = b.k.');
+    expect(N.fullJoin).toBe('O MySQL não tem FULL JOIN: junte dois LEFT JOIN com UNION.');
+  });
+  it('não marca JOIN … ON, LEFT JOIN nem a palavra using dentro de texto', () => {
+    expect(portabilityNotes('SELECT c.nome FROM clientes c JOIN contas k ON k.cliente_id = c.id')).toEqual([]);
+    expect(portabilityNotes('SELECT c.nome FROM clientes c LEFT JOIN cartoes k ON k.cliente_id = c.id WHERE k.id IS NULL')).toEqual([]);
+    expect(portabilityNotes('SELECT c.nome FROM clientes c LEFT OUTER JOIN cartoes k ON k.cliente_id = c.id INNER JOIN contas x ON x.cliente_id = c.id CROSS JOIN agencias a')).toEqual([]);
+    expect(portabilityNotes("SELECT using_x, fullname, natural_id FROM t WHERE motivo = 'using the card'")).toEqual([]);
+  });
 });
