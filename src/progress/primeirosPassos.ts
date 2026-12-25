@@ -33,6 +33,15 @@ export function lerRetomada(texto: string | null, itens: { id: string }[]): Resp
   return g.respostas;
 }
 
+/**
+ * Onde a tela do nivelamento abre: com todas as perguntas respondidas (e o resultado ainda não salvo), direto no
+ * resultado (i = total); senão na apresentação (i = -1), que oferece continuar se houver respostas guardadas.
+ */
+export function inicioDoNivelamento(retomada: RespostaNivelamento[] | null, total: number): { i: number; respostas: RespostaNivelamento[] } {
+  if (retomada && total > 0 && retomada.length >= total) return { i: total, respostas: retomada };
+  return { i: -1, respostas: [] };
+}
+
 const SUFIXO = 'viram treino opcional (o caso-chefe 🎯 continua valendo para abrir o próximo distrito).';
 
 /** O que mudou ao salvar: conceitos validados antes e depois (de todos os distritos). */

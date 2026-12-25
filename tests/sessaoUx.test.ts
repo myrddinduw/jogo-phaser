@@ -185,3 +185,15 @@ describe('primeiros passos', () => {
     expect(lerRetomada(JSON.stringify(todas), itens)).toEqual(todas.respostas); // terminou mas não salvou: vai ao resultado
   });
 });
+
+import { inicioDoNivelamento } from '../src/progress/primeirosPassos';
+describe('nivelamento respondido até o fim e não salvo', () => {
+  const r = { escolha: 0, confianca: 1 as const, correto: true };
+  it('com todas as respostas guardadas, abre direto no resultado (não "parou na pergunta 12 de 12")', () => {
+    expect(inicioDoNivelamento([r, r, r], 3)).toEqual({ i: 3, respostas: [r, r, r] });
+  });
+  it('incompleto ou sem nada: abre na apresentação (com ou sem "continuar")', () => {
+    expect(inicioDoNivelamento([r], 3)).toEqual({ i: -1, respostas: [] });
+    expect(inicioDoNivelamento(null, 3)).toEqual({ i: -1, respostas: [] });
+  });
+});

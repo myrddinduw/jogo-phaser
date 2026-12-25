@@ -3,7 +3,7 @@ import { conceptCard, placementOf } from '../content/index';
 import type { MiniTabela, PlacementItem } from '../content/schema';
 import { ROTULOS_CONFIANCA, placementMastery, recordPlacementAnswer, withPlacement, type Confianca, type PlacementAnswer } from '../progress/model';
 import { conceitosDoNivelamento, juntarNivelamento } from '../progress/placementDistrito';
-import { lerRetomada, textoMudancaNivelamento, type RetomadaGuardada } from '../progress/primeirosPassos';
+import { inicioDoNivelamento, lerRetomada, textoMudancaNivelamento, type RetomadaGuardada } from '../progress/primeirosPassos';
 import { useProgress } from '../progress/useProgress';
 import { ordemDasOpcoes } from './logic';
 
@@ -25,12 +25,14 @@ export function PlacementScreen({ distrito = 1 }: { distrito?: number }) {
   const nivelamento = useMemo(() => placementOf(distrito), [distrito]);
   const itens = nivelamento?.itens ?? [];
   const { progress, update } = useProgress();
-  const [i, setI] = useState(-1);
-  const [respostas, setRespostas] = useState<Resposta[]>([]);
+  const retomada = useMemo(() => lerRetomada(lerGuardado(distrito), itens), [distrito, itens]);
+  // Respondeu tudo e saiu sem salvar: volta direto ao resultado.
+  const [abertura] = useState(() => inicioDoNivelamento(retomada, itens.length));
+  const [i, setI] = useState(abertura.i);
+  const [respostas, setRespostas] = useState<Resposta[]>(abertura.respostas);
   const [escolha, setEscolha] = useState<number | null>(null);
   const [confianca, setConfianca] = useState<Confianca | null>(null);
   const inicio = useRef(Date.now());
-  const retomada = useMemo(() => lerRetomada(lerGuardado(distrito), itens), [distrito, itens]);
   const [salvo, setSalvo] = useState<string | null>(null);
 
   if (!nivelamento || itens.length === 0) {
