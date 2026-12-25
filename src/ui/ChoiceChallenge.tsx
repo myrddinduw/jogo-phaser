@@ -3,7 +3,7 @@ import type { Case } from '../content/schema';
 import type { Confianca } from '../progress/model';
 import { Confidence } from './Confidence';
 import { calibrationMessage, MAX_TENTATIVAS_ESCOLHA, ordemDasOpcoes } from './logic';
-import { MiniTable } from './MiniTable';
+import { MiniTables } from './MiniTable';
 import { Timer } from './Timer';
 
 export interface ChoiceExtra { confianca?: Confianca; tempoEsgotado?: boolean; revelado?: boolean }
@@ -42,7 +42,7 @@ export function ChoiceChallenge({ c, onResult }: Props) {
   return (
     <section className="choice">
       {c.tempoLimite && <Timer segundos={c.tempoLimite} parado={fim} onExpire={() => { setFim(true); onResult(false, { tempoEsgotado: true }); }} />}
-      {c.tabela && <MiniTable t={c.tabela} />}
+      <MiniTables tabelas={[c.tabela, c.tabela2]} />
       {c.consulta && <pre className="code">{c.consulta}</pre>}
       <p><strong>{c.tipo === 'prever-saida' ? 'O que essa consulta retorna?' : 'Qual é a resposta?'}</strong></p>
       <div className="options" role="radiogroup">

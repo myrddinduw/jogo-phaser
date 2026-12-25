@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isMobileFriendly, parseCase, serializeRows } from '../src/content/schema';
+import { isMobileFriendly, parseCase, parsePlacement, serializeRows } from '../src/content/schema';
+import { applyVariant } from '../src/ui/logic';
 
 const base = `
 id: t-01
@@ -183,5 +184,97 @@ describe('tabela de exemplo com tipo parametrizado', () => {
   it('junta "DECIMAL(12,2)" que o YAML em fluxo parte na vírgula', () => {
     const c = parseCase(prever.replace('[id INTEGER, telefone VARCHAR]', '[id INTEGER, telefone DECIMAL(12,2)]'), 'x.yaml');
     expect(c.tabela!.colunas).toEqual(['id INTEGER', 'telefone DECIMAL(12,2)']);
+  });
+});
+
+describe('mini-tabela dupla (tabela_2)', () => {
+  const tabela2 = `tabela_2:
+  nome: fones_mini
+  colunas: [cliente_id INTEGER, fone VARCHAR]
+  linhas:
+    - [1, "1111"]
+`;
+  const dupla = prever.replace("consulta: SELECT id FROM clientes_mini WHERE telefone <> 'a'", 'consulta: SELECT c.id, f.fone FROM clientes_mini c JOIN fones_mini f ON f.cliente_id = c.id') + tabela2;
+  const outra = `      nome: emails_mini
+      colunas: [cliente_id INTEGER, email VARCHAR]
+      linhas: [[2, "b@x"]]
+`;
+
+  it('tabela_2 é lida no caso, na variante e no nivelamento; sem _mini dá erro', () => {
+    const c = parseCase(dupla + `variantes:
+  - opcoes: ["1, 1111", "2, 1111"]
+    resposta: 0
+  - consulta: SELECT c.id, e.email FROM clientes_mini c JOIN emails_mini e ON e.cliente_id = c.id
+    tabela_2:
+${outra}    opcoes: ["2, b@x", "1, b@x"]
+    resposta: 0
+`, 'x.yaml');
+    expect(c.tabela2).toEqual({ nome: 'fones_mini', colunas: ['cliente_id INTEGER', 'fone VARCHAR'], linhas: [[1, '1111']] });
+    expect(c.variantes[0].tabela2).toEqual(c.tabela2);
+    expect(c.variantes[0].tabela).toEqual(c.tabela);
+    expect(c.variantes[1].tabela2?.nome).toBe('emails_mini');
+    expect(parseCase(prever, 'x.yaml').tabela2).toBeUndefined();
+    expect(() => parseCase(dupla.replace('nome: fones_mini', 'nome: fones'), 'c.yaml')).toThrow(/c\.yaml: tabela_2: .*_mini/);
+    expect(() => parseCase(dupla + 'variantes:\n  - opcoes: [a, b]\n    resposta: 0\n    tabela_2: { nome: emails, colunas: [id INTEGER], linhas: [[1]] }\n', 'c.yaml'))
+      .toThrow(/variante 1: tabela_2: .*_mini/);
+
+    const nivel = `distrito: 3
+itens:
+  - id: t-01
+    tipo: prever-saida
+    conceitos: [inner-join]
+    pergunta: O que sai?
+    tabela: { nome: a_mini, colunas: [k INTEGER], linhas: [[1], [2]] }
+    tabela_2: { nome: b_mini, colunas: [k INTEGER], linhas: [[1]] }
+    consulta: SELECT a.k FROM a_mini a JOIN b_mini b ON b.k = a.k
+    opcoes: ["1", "1 | 2"]
+    resposta: 0
+    explicacao: Só o 1 tem par.
+`;
+    expect(parsePlacement(nivel, 'n.yaml').itens[0].tabela2?.nome).toBe('b_mini');
+    expect(() => parsePlacement(nivel.replace('nome: b_mini', 'nome: b'), 'n.yaml')).toThrow(/n\.yaml: item t-01: tabela_2: .*_mini/);
+  });
+
+  it('tabela_2 com o mesmo nome da tabela dá erro', () => {
+    expect(() => parseCase(dupla.replace('nome: fones_mini', 'nome: clientes_mini'), 'c.yaml')).toThrow(/c\.yaml: tabela_2: .*mesmo nome/);
+    expect(() => parseCase(dupla + `variantes:
+  - opcoes: [a, b]
+    resposta: 0
+    tabela: { nome: fones_mini, colunas: [id INTEGER], linhas: [[1]] }
+`, 'c.yaml')).toThrow(/variante 1: tabela_2: .*mesmo nome/);
+    expect(() => parseCase(prever + tabela2.replace('fones_mini', 'clientes_mini'), 'c.yaml')).toThrow(/mesmo nome/);
+    const nivel = `distrito: 3
+itens:
+  - id: t-01
+    tipo: prever-saida
+    conceitos: [x]
+    pergunta: O que sai?
+    tabela: { nome: a_mini, colunas: [k INTEGER], linhas: [[1]] }
+    tabela_2: { nome: a_mini, colunas: [k INTEGER], linhas: [[1]] }
+    consulta: SELECT 1
+    opcoes: ["1", "2"]
+    resposta: 0
+    explicacao: e
+`;
+    expect(() => parsePlacement(nivel, 'n.yaml')).toThrow(/tabela_2: .*mesmo nome/);
+  });
+
+  it('tabela_2 exige tabela', () => {
+    const semTabela = base.replace('tipo: investigacao', 'tipo: logica').replace('consulta_oficial: SELECT 1\n', 'opcoes: [a, b]\nresposta: 0\n') + tabela2;
+    expect(() => parseCase(semTabela, 'c.yaml')).toThrow(/tabela_2.*tabela/);
+  });
+
+  it('applyVariant troca a tabela_2 junto com a tabela', () => {
+    const c = parseCase(dupla + `variantes:
+  - opcoes: ["1, 1111", "2, 1111"]
+    resposta: 0
+  - consulta: SELECT 1
+    tabela_2:
+${outra}    opcoes: ["2, b@x", "1, b@x"]
+    resposta: 0
+`, 'x.yaml');
+    expect(applyVariant(c, 0).tabela2?.nome).toBe('fones_mini');
+    expect(applyVariant(c, 1).tabela2?.nome).toBe('fones_mini');
+    expect(applyVariant(c, 2).tabela2?.nome).toBe('emails_mini');
   });
 });

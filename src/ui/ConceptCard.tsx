@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ConceptCard as Card } from '../content/concepts';
 import { ordemDasOpcoes } from './logic';
-import { MiniTable } from './MiniTable';
+import { MiniTables } from './MiniTable';
 
 interface Props {
   card: Card; onClose: () => void; fechar: string;
@@ -29,7 +29,7 @@ export function ConceptCard({ card, onClose, fechar, onTentar }: Props) {
       )}
       <p className="story">{card.resumo}</p>
       <h4>Exemplo resolvido</h4>
-      <MiniTable t={er.tabelaMini} />
+      <MiniTables tabelas={[er.tabelaMini, er.tabelaMini2]} />
       <pre className="code">{er.consulta}</pre>
       <p><strong>Resultado:</strong> <code>{er.resultado}</code></p>
       <p className="story">{er.comentario}</p>
