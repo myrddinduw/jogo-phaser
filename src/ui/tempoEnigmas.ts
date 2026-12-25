@@ -30,3 +30,14 @@ export function lerTempoEnigmas(storage: KV): TempoEnigmas {
 export function guardarTempoEnigmas(pref: TempoEnigmas, storage: KV): void {
   try { storage.setItem(TEMPO_KEY, pref); } catch { /* sem armazenamento */ }
 }
+
+/**
+ * A frase "Você tem N segundos." dos enigmas cronometrados, com a preferência aplicada: no dobro, o dobro dos
+ * segundos; sem limite, a frase sai. Textos sem a frase voltam iguais.
+ */
+export function textoComTempo(texto: string, pref: TempoEnigmas): string {
+  const frase = /\s*Você tem (\d+) segundos\./g;
+  if (pref === 'normal' || !frase.test(texto)) return texto;
+  if (pref === 'sem-limite') return texto.replace(frase, '').trimEnd();
+  return texto.replace(/Você tem (\d+) segundos\./g, (_, n: string) => `Você tem ${limiteAjustado(Number(n), pref)} segundos.`);
+}

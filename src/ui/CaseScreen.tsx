@@ -19,6 +19,8 @@ import { avancarEtapa, casoDaEtapa, dicasGuardadas, esquecerEtapa, etapaGuardada
 import { ResultTable } from './ResultTable';
 import type { QueryResult } from '../engine/types';
 import { usePreaquecerBanco } from './usePreaquecerBanco';
+import { lerTempoEnigmas, textoComTempo } from './tempoEnigmas';
+import { safeStorage } from '../progress/store';
 
 const InvestigationChallenge = lazy(() => import('./InvestigationChallenge'));
 
@@ -94,6 +96,8 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   };
 
   const rec = progress.records[c.id];
+  // "Você tem 90 segundos" acompanha o Tempo dos enigmas do Perfil (o mesmo que o Timer usa).
+  const [tempoPref] = useState(() => lerTempoEnigmas(safeStorage()));
 
   // Investigação em etapas: uma por vez, corrigida pela consulta oficial dela; o caso só resolve na última.
   // Fora da revisão, a etapa em que você parou fica guardada no aparelho (etapas.ts) e o caso reabre nela.
@@ -217,7 +221,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
       )}
       <div className="case-grid">
         <section className="briefing">
-          <p className="story">{c.historia}</p>
+          <p className="story">{c.tempoLimite ? textoComTempo(c.historia, tempoPref) : c.historia}</p>
           {multi ? etapas.map((e, j) => {
             const feita = fim || j < etapa || (!!etapaFeita && j === etapa);
             if (j > etapa && !fim) return null;

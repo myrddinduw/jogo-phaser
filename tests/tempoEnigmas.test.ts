@@ -32,3 +32,22 @@ describe('tempo dos enigmas (WCAG 2.2.1)', () => {
     expect(OPCOES_TEMPO.every((o) => o.rotulo.length > 0)).toBe(true);
   });
 });
+
+import { textoComTempo } from '../src/ui/tempoEnigmas';
+import { allCases } from '../src/content/index';
+describe('"Você tem 90 segundos" acompanha o Tempo dos enigmas', () => {
+  const t = 'No SQL uma condição pode ser desconhecida (NULL). Você tem 90 segundos.';
+  it('normal: igual; dobro: 180; sem limite: sem a frase', () => {
+    expect(textoComTempo(t, 'normal')).toBe(t);
+    expect(textoComTempo(t, 'dobro')).toBe('No SQL uma condição pode ser desconhecida (NULL). Você tem 180 segundos.');
+    expect(textoComTempo(t, 'sem-limite')).toBe('No SQL uma condição pode ser desconhecida (NULL).');
+    expect(textoComTempo('faça a conta.\nVocê tem 90 segundos.\n', 'sem-limite')).toBe('faça a conta.');
+    expect(textoComTempo('Sem frase de tempo.', 'dobro')).toBe('Sem frase de tempo.');
+  });
+  it('a frase nos casos bate com o tempo_limite do caso', () => {
+    for (const c of allCases()) {
+      const m = c.historia.match(/Você tem (\d+) segundos\./);
+      if (m) expect(Number(m[1]), c.id).toBe(c.tempoLimite);
+    }
+  });
+});
