@@ -287,7 +287,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
             <div className="verdict wrong" role="alert">
               <h3>Resposta: <code>{c.opcoes![c.resposta!]}</code></h3>
               <p>Foram {erradas} tentativas sem acertar. Conta como erro, e este caso volta na revisão amanhã para você
-                lembrar sozinho. O importante agora é entender:</p>
+                lembrar sem ajuda. O importante agora é entender:</p>
               <p>{c.explicacao}</p>
               {porQue.length > 0 && (
                 <>
