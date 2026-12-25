@@ -1,0 +1,81 @@
+id: d3-02
+distrito: 3
+ordem: 2
+titulo: De quem é este cartão?
+tipo: prever-saida
+conceitos: [inner-join, chaves]
+area: cartoes
+dificuldade: 1
+minutos: 4
+historia: |
+  O atendimento quer o nome do titular ao lado de cada cartão.
+  Antes de rodar no banco inteiro, preveja o JOIN em duas tabelinhas: 3 cartões e 2 clientes.
+pergunta: Olhe as duas tabelas e a consulta. O que ela retorna?
+dicas:
+  - O cartão 12 aponta para o cliente 3. Existe cliente 3?
+  - O JOIN só devolve os pares em que c.id = k.cliente_id. Quem não acha par some, dos dois lados.
+  - "Ana tem quantos cartões? E a Bia?"
+explicacao: |
+  Os cartões 10 e 11 apontam para o cliente 1, a Ana: dois pares, e a Ana aparece duas vezes.
+  O cartão 12 aponta para o cliente 3, que não existe, e a Bia não tem cartão: os dois somem.
+  O JOIN (INNER) guarda só o que casa pela chave.
+tabela:
+  nome: cartoes_mini
+  colunas: [id INTEGER, cliente_id INTEGER]
+  linhas:
+    - [10, 1]
+    - [11, 1]
+    - [12, 3]
+tabela_2:
+  nome: clientes_mini
+  colunas: [id INTEGER, nome VARCHAR]
+  linhas:
+    - [1, Ana]
+    - [2, Bia]
+consulta: |
+  SELECT k.id, c.nome
+  FROM cartoes_mini k
+  JOIN clientes_mini c ON c.id = k.cliente_id
+  ORDER BY k.id
+opcoes:
+  - "10, Ana | 11, Ana | 12, NULL"
+  - "10, Ana"
+  - "10, Ana | 11, Ana"
+  - "10, Ana | 11, Ana | NULL, Bia"
+resposta: 2
+por_que:
+  0: "Isso seria um LEFT JOIN. No JOIN, o cartão 12 não acha o cliente 3 e some."
+  1: "A Ana casa com os dois cartões: o JOIN devolve um par para cada cartão dela."
+  3: "A Bia não tem cartão. No JOIN, quem não tem par some, dos dois lados."
+variantes:
+  - consulta: |
+      SELECT k.id, c.nome
+      FROM cartoes_mini k
+      LEFT JOIN clientes_mini c ON c.id = k.cliente_id
+      ORDER BY k.id
+    opcoes:
+      - "10, Ana | 11, Ana | 12, NULL"
+      - "10, Ana | 11, Ana"
+      - "10, Ana | 11, Ana | 12, Bia"
+      - "10, Ana | 11, Ana | 12, NULL | NULL, Bia"
+    resposta: 0
+    por_que:
+      1: "O LEFT guarda todas as linhas da esquerda (cartões), mesmo sem par: o 12 fica, com nome NULL."
+      2: "O cartão 12 aponta para o cliente 3, não para a Bia (cliente 2)."
+      3: "O LEFT guarda a esquerda inteira, não a direita: a Bia, sem cartão, não entra."
+  - consulta: |
+      SELECT c.nome, k.id
+      FROM clientes_mini c
+      LEFT JOIN cartoes_mini k ON k.cliente_id = c.id
+      ORDER BY c.nome, k.id
+    opcoes:
+      - "Ana, 10 | Ana, 11"
+      - "Ana, 10 | Bia, NULL"
+      - "Ana, 10 | Ana, 11 | NULL, 12"
+      - "Ana, 10 | Ana, 11 | Bia, NULL"
+    resposta: 3
+    por_que:
+      0: "Agora a esquerda é clientes: o LEFT guarda a Bia, mesmo sem cartão, com k.id NULL."
+      1: "A Ana tem dois cartões; o LEFT não corta pares, ela aparece duas vezes."
+      2: "O cartão 12 está na direita e não acha cliente: no LEFT a partir de clientes, ele não entra."
+reflexao: Por que a Ana aparece duas vezes no resultado, se ela é uma pessoa só?

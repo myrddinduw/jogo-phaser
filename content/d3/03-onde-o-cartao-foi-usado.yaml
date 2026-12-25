@@ -1,0 +1,33 @@
+id: d3-03
+distrito: 3
+ordem: 3
+titulo: Onde o cartão foi usado
+tipo: investigacao
+conceitos: [inner-join, chaves]
+area: cartoes
+dificuldade: 1
+minutos: 6
+historia: |
+  A área de cartões quer saber em que tipo de loja os clientes mais gastam.
+  As compras ficam em cartoes_transacoes, mas a categoria da loja está em estabelecimentos.
+  É o seu primeiro JOIN no banco de verdade.
+pergunta: Para cada categoria de estabelecimento, mostre quantas compras aprovadas houve e o total gasto, em ordem de categoria.
+pistas:
+  - Em cartoes_transacoes, estabelecimento_id aponta para o id de estabelecimentos, onde fica a categoria.
+  - O status da compra é 'aprovada' ou 'negada'.
+dicas:
+  - Ligue cada compra à sua loja pela chave, filtre as aprovadas e agrupe pela categoria.
+  - O ON diz qual coluna de uma tabela aponta para a chave da outra. Com duas tabelas, escreva o apelido em toda coluna.
+  - "SELECT e.categoria, COUNT(*) AS compras, SUM(t.valor) AS total FROM cartoes_transacoes t JOIN estabelecimentos e ON e.id = … WHERE … GROUP BY … ORDER BY …"
+explicacao: |
+  Na base de treino, eletrônicos lidera com 150 compras e R$ 444.719,24; viagem vem depois, com 143 e R$ 352.888,91.
+  As 8 categorias somam 983 compras, mas há 990 aprovadas: 7 foram no exterior e estão com estabelecimento_id NULL.
+  NULL na chave nunca casa, e o JOIN some com elas sem avisar. Para guardar quem não tem par, existe o LEFT JOIN.
+consulta_oficial: |
+  SELECT e.categoria, COUNT(*) AS compras, SUM(t.valor) AS total
+  FROM cartoes_transacoes t
+  JOIN estabelecimentos e ON e.id = t.estabelecimento_id
+  WHERE t.status = 'aprovada'
+  GROUP BY e.categoria
+  ORDER BY e.categoria
+reflexao: Como você descobriria, só com COUNT(*), que o JOIN deixou compras de fora?

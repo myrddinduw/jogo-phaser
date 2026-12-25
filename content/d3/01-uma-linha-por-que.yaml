@@ -1,0 +1,28 @@
+id: d3-01
+distrito: 3
+ordem: 1
+titulo: Uma linha por quê?
+tipo: investigacao
+conceitos: [chaves]
+area: cartoes
+dificuldade: 1
+minutos: 5
+historia: |
+  Nova fase: agora você trabalha na Câmara de Compensação, onde chega o arquivo da bandeira dos cartões.
+  O arquivo vira a tabela liquidacoes, e alguém jura que ela tem uma linha por compra.
+  Antes de ligar essa tabela a qualquer outra, você precisa saber o que cada linha representa.
+pergunta: Mostre, numa linha, quantas linhas liquidacoes tem, quantos id diferentes e quantos transacao_id diferentes.
+pistas:
+  - Em liquidacoes, id identifica a linha e transacao_id aponta para a compra em cartoes_transacoes.
+dicas:
+  - Compare três contagens da mesma tabela, sem filtro.
+  - COUNT(*) conta linhas; COUNT(DISTINCT coluna) conta valores diferentes. Se os dois dão igual, a coluna não repete.
+  - "SELECT COUNT(*) AS linhas, COUNT(DISTINCT …) AS ids, COUNT(DISTINCT …) AS compras FROM liquidacoes"
+explicacao: |
+  Na base de treino são 1.617 linhas e 1.617 id diferentes: id nunca se repete, então é a chave primária.
+  Mas são só 991 compras diferentes: transacao_id repete, porque cada parcela é uma linha (até 6 por compra).
+  transacao_id é a chave estrangeira. Ligar liquidacoes a cartoes_transacoes vai repetir cada compra uma vez por parcela.
+consulta_oficial: |
+  SELECT COUNT(*) AS linhas, COUNT(DISTINCT id) AS ids, COUNT(DISTINCT transacao_id) AS compras
+  FROM liquidacoes
+reflexao: Se COUNT(*) e COUNT(DISTINCT transacao_id) dão números diferentes, o que isso diz sobre "uma linha por compra"?

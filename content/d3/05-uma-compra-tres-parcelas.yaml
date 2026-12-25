@@ -1,0 +1,80 @@
+id: d3-05
+distrito: 3
+ordem: 5
+titulo: Uma compra, três parcelas
+tipo: prever-saida
+conceitos: [cardinalidade, inner-join]
+area: cartoes
+dificuldade: 2
+minutos: 4
+historia: |
+  Alguém ligou as compras às parcelas para somar o faturamento, e o total saiu maior que o das compras.
+  Preveja numa tabelinha: 3 compras e 4 parcelas.
+pergunta: Olhe as duas tabelas e a consulta. O que ela retorna?
+dicas:
+  - A compra 1 tem 3 parcelas, a 2 tem uma e a 3 não tem nenhuma.
+  - Depois de um JOIN 1:N, cada compra aparece uma vez por parcela, e o valor dela entra na soma cada vez.
+  - "Linhas: 3 + 1. Soma: 100 × 3 + 50 × 1."
+explicacao: |
+  A compra 1 casa com 3 parcelas e a 2 com uma: 4 linhas. A compra 3 não tem parcela e some no JOIN.
+  O valor da compra 1 entra 3 vezes: 100 × 3 + 50 = 350, embora as compras somem 230.
+  Somar uma coluna do lado "1" depois de um JOIN 1:N infla o total.
+tabela:
+  nome: compras_mini
+  colunas: [id INTEGER, valor INTEGER]
+  linhas:
+    - [1, 100]
+    - [2, 50]
+    - [3, 80]
+tabela_2:
+  nome: parcelas_mini
+  colunas: [compra_id INTEGER, parcela INTEGER]
+  linhas:
+    - [1, 1]
+    - [1, 2]
+    - [1, 3]
+    - [2, 1]
+consulta: |
+  SELECT COUNT(*), SUM(c.valor)
+  FROM compras_mini c
+  JOIN parcelas_mini p ON p.compra_id = c.id
+opcoes:
+  - "4, 350"
+  - "2, 150"
+  - "4, 150"
+  - "3, 230"
+resposta: 0
+por_que:
+  1: "O JOIN não junta as parcelas numa linha: cada parcela é uma linha, com o valor da compra repetido."
+  2: "As linhas são 4, mas o valor da compra 1 está em 3 delas e entra 3 vezes na soma."
+  3: "Esses são os números da tabela de compras sozinha. Depois do JOIN, a compra 1 vira 3 linhas."
+variantes:
+  - consulta: |
+      SELECT COUNT(*), SUM(c.valor)
+      FROM compras_mini c
+      LEFT JOIN parcelas_mini p ON p.compra_id = c.id
+    opcoes:
+      - "4, 350"
+      - "5, 430"
+      - "3, 230"
+      - "5, 350"
+    resposta: 1
+    por_que:
+      0: "Com LEFT, a compra 3, sem parcela, fica: mais uma linha e mais 80 na soma."
+      2: "O LEFT não desfaz a repetição: a compra 1 continua em 3 linhas."
+      3: "A compra 3 entra como linha e o valor dela (80) entra na soma; só as colunas de parcelas vêm NULL."
+  - consulta: |
+      SELECT COUNT(DISTINCT c.id), COUNT(p.parcela)
+      FROM compras_mini c
+      LEFT JOIN parcelas_mini p ON p.compra_id = c.id
+    opcoes:
+      - "5, 5"
+      - "3, 5"
+      - "3, 4"
+      - "2, 4"
+    resposta: 2
+    por_que:
+      0: "COUNT(DISTINCT c.id) conta compras diferentes, não linhas; e COUNT(p.parcela) pula o NULL da compra 3."
+      1: "A compra 3 não tem parcela: p.parcela vem NULL e o COUNT da coluna pula essa linha."
+      3: "Com LEFT, a compra 3 fica no resultado e entra no COUNT(DISTINCT c.id)."
+reflexao: Como você somaria o valor das compras sem o JOIN inflar o total?

@@ -1,0 +1,34 @@
+id: d3-06
+distrito: 3
+ordem: 6
+titulo: Compras ou clientes?
+tipo: investigacao
+conceitos: [cardinalidade, inner-join]
+area: cartoes
+dificuldade: 2
+minutos: 7
+historia: |
+  O marketing quer saber quantos clientes compram em cada categoria, para uma campanha de cashback.
+  O relatório antigo contava compras e chamava de clientes. Quem compra 5 vezes valia por 5.
+  O cliente não está nas compras: ele fica em cartoes, então são dois JOINs.
+pergunta: Para cada categoria, mostre as compras aprovadas e quantos clientes diferentes as fizeram, em ordem de categoria.
+pistas:
+  - Em cartoes_transacoes, cartao_id aponta para o id de cartoes, e estabelecimento_id para o id de estabelecimentos.
+  - Em cartoes, cliente_id diz de quem é o cartão.
+dicas:
+  - Ligue a compra ao cartão (para achar o cliente) e à loja (para achar a categoria); depois agrupe.
+  - Cada cliente tem várias compras. COUNT(*) conta compras; COUNT(DISTINCT …) conta clientes diferentes.
+  - "… JOIN cartoes k ON k.id = t.cartao_id JOIN estabelecimentos e ON e.id = t.estabelecimento_id … COUNT(DISTINCT k.cliente_id) …"
+explicacao: |
+  Na base de treino, eletrônicos tem 149 compras feitas por 108 clientes: contar compras exagera o público.
+  As categorias somam 980 compras, 3 a menos que no caso anterior. Essas 3 vêm de cartões que não existem em cartoes
+  e somem no JOIN com essa tabela. Você vai caçá-las mais adiante.
+consulta_oficial: |
+  SELECT e.categoria, COUNT(*) AS compras, COUNT(DISTINCT k.cliente_id) AS clientes
+  FROM cartoes_transacoes t
+  JOIN cartoes k ON k.id = t.cartao_id
+  JOIN estabelecimentos e ON e.id = t.estabelecimento_id
+  WHERE t.status = 'aprovada'
+  GROUP BY e.categoria
+  ORDER BY e.categoria
+reflexao: Por que a soma da coluna clientes, somando as 8 categorias, não é o número de clientes que compraram?

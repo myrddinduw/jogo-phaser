@@ -1,0 +1,37 @@
+id: d3-04
+distrito: 3
+ordem: 4
+titulo: A chave trocada
+tipo: achar-erro
+conceitos: [chaves, inner-join]
+area: produtos
+dificuldade: 2
+minutos: 5
+historia: |
+  O time de produtos pediu contas e saldo por segmento. O relatório roda sem erro e os números parecem razoáveis.
+  Mas há 19 clientes private, e o relatório mostra exatamente 19 contas private. Coincidência?
+pergunta: Toque na linha com o erro e corrija a consulta.
+dicas:
+  - Um cliente pode ter várias contas. O relatório dá uma conta por cliente, nem mais nem menos.
+  - A chave estrangeira de contas é a coluna que aponta para o cliente. O id da conta é a chave da própria conta.
+  - "JOIN contas co ON co.… = c.id"
+explicacao: |
+  co.id = c.id liga a conta de número 5 ao cliente de número 5 só porque os números coincidem: cada cliente ganha
+  uma conta qualquer. Por isso o relatório tinha uma conta por cliente (19 private).
+  A ligação certa é co.cliente_id = c.id: na base de treino são 23 contas private, com R$ 986.321,12, e não 19.
+consulta_errada: |
+  SELECT c.segmento, COUNT(co.id) AS contas, SUM(co.saldo) AS saldo
+  FROM clientes c
+  JOIN contas co ON co.id = c.id
+  WHERE c.segmento IN ('varejo', 'alta_renda', 'private')
+  GROUP BY c.segmento
+  ORDER BY c.segmento
+linha_do_erro: 3
+consulta_oficial: |
+  SELECT c.segmento, COUNT(co.id) AS contas, SUM(co.saldo) AS saldo
+  FROM clientes c
+  JOIN contas co ON co.cliente_id = c.id
+  WHERE c.segmento IN ('varejo', 'alta_renda', 'private')
+  GROUP BY c.segmento
+  ORDER BY c.segmento
+reflexao: Que sinal no resultado da consulta errada podia ter levantado a suspeita antes de alguém conferir a chave?
