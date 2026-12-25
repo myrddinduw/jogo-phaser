@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { emptyProgress, eventId, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, diaDoNivelamento, type CaseRecord, type Nivelamento, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
+import { emptyProgress, eventId, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, diaDoNivelamento, migrarRevisoes, type CaseRecord, type Nivelamento, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
 
 export { eventId };
@@ -204,7 +204,8 @@ export async function pullAndMerge(local: Progress): Promise<{ progress: Progres
   if (error) throw error;
   const remoto = fromRows(data ?? []);
   remoto.events = await pullEvents(sb);
-  return { progress: mergeProgress(local, remoto), remoteEventIds: new Set(remoto.events.map(eventId)) };
+  // Registros resolvidos vindos da nuvem também precisam de item de revisão (ver migrarRevisoes).
+  return { progress: migrarRevisoes(mergeProgress(local, remoto), new Date()), remoteEventIds: new Set(remoto.events.map(eventId)) };
 }
 
 /** Envia o progresso (upsert por item) e os eventos novos (só insere; um id repetido é ignorado). */

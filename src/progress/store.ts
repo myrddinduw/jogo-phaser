@@ -1,4 +1,4 @@
-import { emptyProgress, type Progress } from './model';
+import { emptyProgress, migrarRevisoes, type Progress } from './model';
 
 export const STORAGE_KEY = 'detetive.progress.v1';
 type KV = Pick<Storage, 'getItem' | 'setItem'>;
@@ -15,14 +15,15 @@ export function safeStorage(): KV {
   }
 }
 
-export function loadLocal(storage: KV = safeStorage()): Progress {
+/** Carrega o progresso salvo e aplica a migração das revisões (migrarRevisoes). */
+export function loadLocal(storage: KV = safeStorage(), now: Date = new Date()): Progress {
   try {
     const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return emptyProgress();
     const p = JSON.parse(raw) as Progress;
     // Progresso salvo antes do registro de eventos (ou das histórias) não tem `events` (`historias`): completa vazio.
     const historias = p.historias && typeof p.historias === 'object' && !Array.isArray(p.historias) ? p.historias : {};
-    return { records: p.records ?? {}, reviews: p.reviews ?? {}, placement: p.placement ?? null, events: Array.isArray(p.events) ? p.events : [], historias };
+    return migrarRevisoes({ records: p.records ?? {}, reviews: p.reviews ?? {}, placement: p.placement ?? null, events: Array.isArray(p.events) ? p.events : [], historias }, now);
   } catch {
     return emptyProgress();
   }

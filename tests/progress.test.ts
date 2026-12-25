@@ -552,3 +552,77 @@ describe('I-3: empate de data no nivelamento', () => {
     expect(mergeProgress(a, b)).toEqual(mergeProgress(b, a));
   });
 });
+
+import { dueReviews as filaVencida, migrarRevisoes, recordEvent as gravarEvento } from '../src/progress/model';
+import { loadLocal } from '../src/progress/store';
+
+describe('I-2: casos antigos resolvidos entram na revisão (migração)', () => {
+  const antigo = (caseId: string): CaseRecord => ({
+    caseId, solved: true, hintsUsed: 0, wrongAttempts: 0, solvedAt: '2026-11-10T10:00:00.000Z', updatedAt: '2026-11-10T10:00:00.000Z',
+  });
+  const ids = Array.from({ length: 18 }, (_, i) => `d1-${String(i + 1).padStart(2, '0')}`);
+  const base = (): Progress => ({ ...emptyProgress(), records: Object.fromEntries(ids.map((id) => [id, antigo(id)])) });
+  const agora = d('2026-12-25');
+
+  it('cada caso resolvido sem item de revisão ganha um no passo 1, vencendo de 1 a 7 dias, espalhado', () => {
+    const p = migrarRevisoes(base(), agora);
+    expect(Object.keys(p.reviews).sort()).toEqual(ids);
+    const dues = ids.map((id) => p.reviews[id].due);
+    for (const id of ids) {
+      expect(p.reviews[id].step).toBe(1);
+      expect(p.reviews[id].due > '2026-12-25' && p.reviews[id].due <= '2027-01-01').toBe(true);
+    }
+    expect(new Set(dues).size).toBeGreaterThanOrEqual(4); // espalhado
+    expect(filaVencida(p, '2026-12-25')).toEqual([]); // nada para hoje
+    expect(filaVencida(p, '2027-06-01')).toHaveLength(18);
+  });
+  it('determinístico pelo id e idempotente; não mexe em item existente nem em lápide; ignora não resolvidos', () => {
+    let p = base();
+    p.records.x = { caseId: 'x', solved: false, hintsUsed: 0, wrongAttempts: 1, updatedAt: '2026-11-10T10:00:00.000Z' };
+    p.reviews['d1-01'] = { caseId: 'd1-01', step: 4, due: '2026-12-30', updatedAt: '2026-12-01T10:00:00.000Z' };
+    p.reviews['d1-02'] = { caseId: 'd1-02', step: 5, due: '2026-12-30', done: true, updatedAt: '2026-12-01T10:00:00.000Z' };
+    const m = migrarRevisoes(p, agora);
+    expect(m.reviews['d1-01']).toEqual(p.reviews['d1-01']);
+    expect(m.reviews['d1-02']).toEqual(p.reviews['d1-02']);
+    expect(m.reviews.x).toBeUndefined();
+    expect(migrarRevisoes(m, agora)).toBe(m);
+    expect(migrarRevisoes(p, agora)).toEqual(m);
+    p = migrarRevisoes(emptyProgress(), agora);
+    expect(p).toEqual(emptyProgress());
+  });
+  it('item migrado perde para um item de verdade de outro aparelho na sincronização', () => {
+    const m = migrarRevisoes(base(), agora);
+    const outro: Progress = { ...base(), reviews: { 'd1-01': { caseId: 'd1-01', step: 3, due: '2026-12-28', updatedAt: '2026-11-10T10:00:00.000Z' } } };
+    expect(mergeProgress(m, outro).reviews['d1-01'].step).toBe(3);
+    expect(mergeProgress(outro, m).reviews['d1-01'].step).toBe(3);
+  });
+  it('loadLocal aplica a migração', () => {
+    const s = new Map<string, string>();
+    const kv = { getItem: (k: string) => s.get(k) ?? null, setItem: (k: string, v: string) => void s.set(k, v) };
+    kv.setItem('detetive.progress.v1', JSON.stringify(base()));
+    expect(Object.keys(loadLocal(kv, agora).reviews)).toHaveLength(18);
+  });
+});
+
+describe('I-2: consolidar sem depender só de revisões', () => {
+  const casos = [mk('a', 1, ['x']), mk('b', 1, ['x']), mk('c', 1, ['x'])];
+  it('dominado pelo nivelamento: caso resolvido limpo 3+ dias depois consolida; antes disso não', () => {
+    let p = withPlacement(emptyProgress(), ['x'], d('2026-12-10'));
+    const cedo = recordResult(p, 'a', { correct: true, hintsUsed: 0 }, d('2026-12-12'));
+    expect(consolidatedConcepts(cedo, casos).has('x')).toBe(false);
+    p = recordResult(p, 'a', { correct: true, hintsUsed: 0 }, d('2026-12-13'));
+    expect(consolidatedConcepts(p, casos).has('x')).toBe(true);
+  });
+  it('resolvido com dica 3+ dias depois não consolida', () => {
+    const p = recordResult(withPlacement(emptyProgress(), ['x'], d('2026-12-10')), 'a', { correct: true, hintsUsed: 1 }, d('2026-12-20'));
+    expect(consolidatedConcepts(p, casos).has('x')).toBe(false);
+  });
+  it('dominado pelo nivelamento: revisão certa de um caso migrado consolida', () => {
+    let p = withPlacement(emptyProgress(), ['x'], d('2026-12-01'));
+    p = { ...p, records: { a: { caseId: 'a', solved: true, hintsUsed: 0, wrongAttempts: 0, solvedAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z' } } };
+    p = migrarRevisoes(p, d('2026-12-25'));
+    p = recordReview(p, 'a', true, d('2027-01-02'));
+    p = gravarEvento(p, { at: d('2027-01-02').toISOString(), caseId: 'a', tipo: 'investigacao', conceitos: ['x'], modo: 'revisao', correto: true, dicas: 0, segundos: 5 });
+    expect(consolidatedConcepts(p, casos).has('x')).toBe(true);
+  });
+});

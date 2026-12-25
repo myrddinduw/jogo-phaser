@@ -155,6 +155,31 @@ export function recordResult(p: Progress, caseId: string, r: CaseAttempt, now: D
   return next;
 }
 
+/** updatedAt dos itens criados pela migração: mais antigo que qualquer item de verdade, que vence na sincronização. */
+export const UPDATED_AT_MIGRACAO = '1970-01-01T00:00:00.000Z';
+
+/** 1 a 7, fixo para cada id (espalha os vencimentos da migração). */
+function diasDaMigracao(id: string): number {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return 1 + (h % 7);
+}
+
+/**
+ * Migração (idempotente): a regra antiga só punha na revisão os casos resolvidos com erro ou dica, e a regra nova
+ * só cria o item no momento da resolução. Cada caso resolvido sem item de revisão (nem lápide) ganha um no passo 1,
+ * vencendo de 1 a 7 dias a partir de hoje (diasDaMigracao), para não cair tudo no mesmo dia; a Sessão de hoje
+ * continua com no máximo MAX_REVISOES_SESSAO revisões. Sem nada a migrar, devolve o mesmo objeto.
+ */
+export function migrarRevisoes(p: Progress, now: Date): Progress {
+  const faltam = Object.values(p.records).filter((r) => r.solved && !p.reviews[r.caseId]);
+  if (faltam.length === 0) return p;
+  const hoje = localDay(now);
+  const reviews = { ...p.reviews };
+  for (const r of faltam) reviews[r.caseId] = { caseId: r.caseId, step: 1, due: addDays(hoje, diasDaMigracao(r.caseId)), updatedAt: UPDATED_AT_MIGRACAO };
+  return { ...p, reviews };
+}
+
 /**
  * `variante`: qual versão do item foi usada nesta revisão (de pickReviewVariant); 0 = original.
  * `confianca`: erro com "Tenho certeza" (2) marca armadilha; acerto com "Chute" (0) não avança e volta amanhã.
@@ -365,19 +390,28 @@ export function conceitosDominadosEm(p: Progress, cases: Case[], dia: string): s
 }
 
 /**
- * Conceitos consolidados: dominados e com pelo menos uma revisão certa (sem "Chute") de um caso do conceito feita
- * DIAS_PARA_CONSOLIDAR ou mais dias depois do primeiro domínio. Mostra que o aprendizado ficou, não só que aconteceu.
+ * Conceitos consolidados: dominados e lembrados sem ajuda DIAS_PARA_CONSOLIDAR ou mais dias depois do primeiro
+ * domínio, de um destes jeitos: uma revisão certa (sem "Chute") de um caso do conceito, ou um caso do conceito
+ * resolvido de forma limpa (resolvidoLimpo) nesse prazo. O segundo jeito vale para todo conceito, e é o que faz
+ * consolidar quem dominou pelo nivelamento e ainda não tem casos na revisão: resolver limpo um caso novo dias
+ * depois mostra o mesmo que acertar uma revisão. Mostra que o aprendizado ficou, não só que aconteceu.
  */
 export function consolidatedConcepts(p: Progress, cases: Case[]): Set<string> {
   const dominio = diaDoDominio(p, cases);
   const out = new Set<string>();
-  for (const e of p.events) {
-    if (e.modo !== 'revisao' || !e.correto || e.confianca === 0) continue;
-    const dia = localDay(new Date(e.at));
-    for (const k of e.conceitos) {
+  const marcar = (conceitos: string[], dia: string) => {
+    for (const k of conceitos) {
       const desde = dominio.get(k);
       if (desde && dia >= addDays(desde, DIAS_PARA_CONSOLIDAR)) out.add(k);
     }
+  };
+  for (const e of p.events) {
+    if (e.modo !== 'revisao' || !e.correto || e.confianca === 0) continue;
+    marcar(e.conceitos, localDay(new Date(e.at)));
+  }
+  for (const c of cases) {
+    const r = p.records[c.id];
+    if (resolvidoLimpo(r)) marcar(c.conceitos, localDay(new Date(r!.solvedAt ?? r!.updatedAt)));
   }
   return out;
 }
