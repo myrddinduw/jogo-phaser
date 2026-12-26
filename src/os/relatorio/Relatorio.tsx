@@ -10,7 +10,7 @@ import { ResumoDaSessao, textoDoItem } from '../../ui/SessaoDeHoje';
 import { expedienteDeHoje } from '../expediente';
 import type { PropsConteudoJanela } from '../janelas/tipos';
 import { pedidoDaRota } from '../ponteDeRotas';
-import { linhaDeCarreira, tituloDoRelatorio } from './relatorio';
+import { linhaDeCarreira, tituloDoRelatorio } from './textosDoRelatorio';
 import './relatorio.css';
 
 export function Relatorio({ abrir }: PropsConteudoJanela) {

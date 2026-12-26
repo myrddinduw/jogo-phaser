@@ -50,3 +50,19 @@ describe('AuroraOS: integração', () => {
     expect(culpados).toEqual([]);
   });
 });
+
+import { execSync } from 'node:child_process';
+describe('nomes de arquivo', () => {
+  it('nenhum par de arquivos difere só por maiúsculas, nem sem a extensão (Windows não distingue)', () => {
+    const arquivos = execSync('git ls-files', { encoding: 'utf8' }).split('\n').filter(Boolean);
+    const vistos = new Map<string, string>();
+    const colisoes: string[] = [];
+    for (const a of arquivos) {
+      const chave = a.replace(/\.(tsx?|jsx?|cjs|mjs)$/, '').toLowerCase();
+      const outro = vistos.get(chave);
+      if (outro && outro !== a) colisoes.push(`${outro} × ${a}`);
+      vistos.set(chave, a);
+    }
+    expect(colisoes).toEqual([]);
+  });
+});

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allCases, casesOfDistrict } from '../../src/content';
 import { andaresDoPredio } from '../../src/os/predio/andares';
-import { tituloDoRelatorio, linhaDeCarreira } from '../../src/os/relatorio/relatorio';
+import { tituloDoRelatorio, linhaDeCarreira } from '../../src/os/relatorio/textosDoRelatorio';
 import { estadoDaCarreira } from '../../src/progress/carreira';
 import { consolidatedDistricts, emptyProgress, withPlacement, type Progress } from '../../src/progress/model';
 import type { SessionItem, TodaySession } from '../../src/progress/session';
