@@ -18,15 +18,16 @@ describe('conversa de promoção', () => {
       expect(perguntas.at(-1)!.tipo).toBe('comportamental');
     }
   });
-  it('promocao-1 anuncia o Portal', () => {
+  it('promocao-1 anuncia o Portal aberto, sem "em breve"', () => {
     const r = ROTEIROS['promocao-1'];
     expect(r.novoCargo).toBe('Analista de Dados Júnior');
     expect(r.cartoesTecnicos).toEqual(['sql-tipos-join', 'sql-left-join-where', 'sql-where-having', 'sql-count']);
     expect(r.comportamental).toBe('por-que-dados');
-    expect(r.anuncio).toMatch(/Portal de Dados abre em breve/);
+    expect(r.anuncio).toBe('O Portal de Dados abriu: lá você pede acesso a dados e atende os chamados das áreas.');
     expect(ROTEIROS['promocao-2']).toMatchObject({
       novoCargo: 'Analista de Dados Pleno', cartoesTecnicos: ['est-media-mediana', 'py-groupby', 'py-merge'],
       comportamental: 'aprender-rapido', anuncio: 'Novas responsabilidades em breve.',
     });
+    expect(r.anuncio).not.toMatch(/em breve/);
   });
 });

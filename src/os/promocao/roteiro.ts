@@ -12,7 +12,7 @@ export const ROTEIROS: Record<IdPromocao, Roteiro> = {
     id: 'promocao-1', titulo: 'Conversa de promoção: Analista de Dados Júnior', novoCargo: 'Analista de Dados Júnior',
     cartoesTecnicos: ['sql-tipos-join', 'sql-left-join-where', 'sql-where-having', 'sql-count'],
     comportamental: 'por-que-dados',
-    anuncio: 'O Portal de Dados abre em breve: lá você vai pedir acesso a dados e validar cargas.',
+    anuncio: 'O Portal de Dados abriu: lá você pede acesso a dados e atende os chamados das áreas.',
   },
   'promocao-2': {
     id: 'promocao-2', titulo: 'Conversa de promoção: Analista de Dados Pleno', novoCargo: 'Analista de Dados Pleno',

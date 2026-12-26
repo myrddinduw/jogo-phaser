@@ -1,0 +1,39 @@
+/* Pipeline do AuroraOS: esteira das etapas em cima, a missão embaixo. Só variáveis do tema (variaveisDoTema). */
+.os-pipeline { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--panel); color: var(--text); container-type: inline-size; }
+.os-pipeline-lista { overflow-y: auto; padding: 16px 24px; display: block; }
+.os-pipeline-lista ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 760px; }
+.os-pipeline-chamado {
+  display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font: inherit; cursor: pointer;
+}
+.os-pipeline-chamado:hover { border-color: var(--accent); }
+.os-pipeline-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.os-pipeline-tag {
+  flex: none; font-size: 0.75em; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line);
+  background: var(--panel2); color: var(--text); white-space: nowrap;
+}
+.os-pipeline-topo {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px;
+  border-bottom: 1px solid var(--line); background: var(--panel2);
+}
+.os-pipeline-titulo { margin: 0; flex: 1 1 auto; min-width: 0; }
+.os-pipeline-esteira {
+  list-style: none; margin: 0; padding: 10px 16px; display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); border-bottom: 1px solid var(--line);
+}
+.os-pipeline-cartao {
+  display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px;
+  border: 1px dashed var(--line); background: var(--panel); min-width: 0;
+}
+.os-pipeline-cartao strong { overflow-wrap: anywhere; }
+.os-pipeline-feita { border-style: solid; border-left: 4px solid var(--ok); }
+.os-pipeline-atual { border: 2px solid var(--accent); background: var(--panel2); }
+.os-pipeline-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px; }
+.os-pipeline-trancado .bar { max-width: 320px; }
+
+/* Meia tela: a esteira vira uma coluna compacta. */
+@container (max-width: 599px) {
+  .os-pipeline-esteira { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .os-pipeline-corpo { padding: 12px; }
+}
+.os-pipeline-selo { padding: 2px 8px; border-radius: 4px; background: var(--os-selo); color: var(--os-texto-selo); font-weight: 700; font-size: 0.8em; letter-spacing: 0.04em; white-space: nowrap; }

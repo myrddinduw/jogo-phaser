@@ -69,3 +69,8 @@
   .os-correio-grade[data-lendo='sim'] .os-correio-lista { display: none; }
   .os-correio-grade[data-lendo='sim'] .os-correio-voltar { display: inline-block; }
 }
+
+/* Chamado do Portal (missão de dados): só leitura; a missão é jogada no Pipeline. */
+.os-correio-chamado h2 { margin: 4px 0 8px; }
+.os-correio-historia { white-space: pre-line; max-width: 70ch; }
+.os-correio-ambiente { padding: 2px 8px; border-radius: 4px; background: var(--os-selo); color: var(--os-texto-selo); font-weight: 700; font-size: 0.8em; letter-spacing: 0.04em; white-space: nowrap; }

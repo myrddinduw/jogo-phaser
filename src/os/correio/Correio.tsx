@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { allCases } from '../../content/index';
+import { allCases, allMissoes } from '../../content/index';
+import { ROTULO_AMBIENTE } from '../../content/schema';
+import { missoesAbertas } from '../../progress/carreira';
 import { DISTRICTS } from '../../map/districts';
 import { localDay } from '../../progress/model';
 import { useProgress } from '../../progress/useProgress';
@@ -9,19 +11,22 @@ import type { PropsConteudoJanela } from '../janelas/tipos';
 import {
   buscarEmails, contagens, emailsDoCorreio, filtrarPasta, leituraDoCaso, type Email, type Pasta,
 } from './caixa';
+import { chamadosDoCorreio, type Chamado } from './chamados';
 import './correio.css';
 
 const nomeDoAndar = (n: number) => DISTRICTS.find((d) => d.numero === n)?.nome ?? `Andar ${n}`;
 const iniciais = (s: string) => s.slice(0, 2).toUpperCase();
 const mesmaPasta = (a: Pasta, b: Pasta) => a.tipo === b.tipo && (a.tipo !== 'andar' || (b.tipo === 'andar' && a.andar === b.andar));
 const ROTULO_PASTA: Record<Exclude<Pasta['tipo'], 'andar'>, string> = {
-  entrada: 'Caixa de entrada', resolvidos: 'Resolvidos', revisar: 'Para revisar hoje',
+  entrada: 'Caixa de entrada', resolvidos: 'Resolvidos', revisar: 'Para revisar hoje', chamados: 'Chamados do Portal',
 };
 const nomeDaPasta = (p: Pasta) => (p.tipo === 'andar' ? `${p.andar} · ${nomeDoAndar(p.andar)}` : ROTULO_PASTA[p.tipo]);
 
 /**
  * Correio interno: pastas | lista | leitura. O caso é resolvido aqui mesmo, com a CaseScreen inteira no painel de
- * leitura; os links dela ("Próximo caso →") viram pedidos de janela pela ponte de rotas da casca.
+ * leitura; os links dela ("Próximo caso →") viram pedidos de janela pela ponte de rotas da casca. Com as missões
+ * abertas, a pasta "Chamados do Portal" lista as missões como chamados da área que pediu; o chamado só se lê aqui e
+ * leva ao Pipeline, onde a missão é jogada.
  */
 export function Correio({ params, abrir }: PropsConteudoJanela) {
   const { progress } = useProgress();
@@ -29,13 +34,18 @@ export function Correio({ params, abrir }: PropsConteudoJanela) {
   const hoje = localDay(new Date());
   const emails = useMemo(() => emailsDoCorreio(progress, cases, hoje), [progress, cases, hoje]);
   const conta = useMemo(() => contagens(emails), [emails]);
-  const [pasta, setPasta] = useState<Pasta>(params.andar ? { tipo: 'andar', andar: params.andar } : { tipo: 'entrada' });
+  const abertas = missoesAbertas(progress, cases);
+  const chamados = useMemo(() => chamadosDoCorreio(progress, allMissoes(), abertas), [progress, abertas]);
+  const [pasta, setPasta] = useState<Pasta>(
+    params.missao ? { tipo: 'chamados' } : params.andar ? { tipo: 'andar', andar: params.andar } : { tipo: 'entrada' },
+  );
   const [termo, setTermo] = useState('');
   // Janela estreita (meia tela): mostra a lista ou a leitura; abrir um e-mail passa para a leitura.
   const [lendo, setLendo] = useState(!!params.caso);
   const leituraRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (params.andar) setPasta({ tipo: 'andar', andar: params.andar }); }, [params.andar]);
+  useEffect(() => { if (params.missao) { setPasta({ tipo: 'chamados' }); setLendo(true); } }, [params.missao]);
   useEffect(() => {
     if (params.caso) setLendo(true);
     // Caso novo começa do topo: a leitura e, se a rolagem estiver na moldura, os elementos acima dela.
@@ -43,13 +53,16 @@ export function Correio({ params, abrir }: PropsConteudoJanela) {
       if (el.scrollTop > 0) el.scrollTop = 0;
       if (el.classList.contains('os-correio')) break;
     }
-  }, [params.caso]);
+  }, [params.caso, params.missao]);
 
   const lista = buscarEmails(filtrarPasta(emails, pasta), termo);
   const leitura = leituraDoCaso(emails, params.caso, progress, cases);
   const andares = Object.keys(conta.porAndar).map(Number).sort((a, b) => a - b);
   const andarTrancado = emails.find((e) => e.estado === 'trancado')?.andar;
   const abrirEmail = (e: Email) => { setLendo(true); abrir('correio', { caso: e.caseId }); };
+  const abrirChamado = (ch: Chamado) => { setLendo(true); abrir('correio', { missao: ch.missaoId }); };
+  const chamadoAberto = params.missao ? chamados.find((ch) => ch.missaoId === params.missao) : undefined;
+  const novos = chamados.filter((ch) => ch.estado === 'novo').length;
 
   const botaoPasta = (p: Pasta, rotulo: string, n: string | number) => (
     <li key={rotulo}>
@@ -68,6 +81,7 @@ export function Correio({ params, abrir }: PropsConteudoJanela) {
             {botaoPasta({ tipo: 'entrada' }, ROTULO_PASTA.entrada, conta.entrada)}
             {botaoPasta({ tipo: 'resolvidos' }, ROTULO_PASTA.resolvidos, conta.resolvidos)}
             {botaoPasta({ tipo: 'revisar' }, ROTULO_PASTA.revisar, conta.revisar)}
+            {abertas && botaoPasta({ tipo: 'chamados' }, ROTULO_PASTA.chamados, novos)}
           </ul>
           <h3 className="os-correio-secao">Por andar</h3>
           <ul>
@@ -79,7 +93,31 @@ export function Correio({ params, abrir }: PropsConteudoJanela) {
         <section className="os-correio-lista" aria-label={nomeDaPasta(pasta)}>
           <input type="search" className="os-correio-busca" placeholder="Buscar caso, remetente ou conceito"
             aria-label="Buscar caso, remetente ou conceito" value={termo} onChange={(ev) => setTermo(ev.target.value)} />
-          {lista.length === 0
+          {pasta.tipo === 'chamados' ? (
+            chamados.length === 0
+              ? <p className="muted os-correio-vazio">Nenhum chamado por enquanto.</p>
+              : (
+                <ul>
+                  {chamados.map((ch) => (
+                    <li key={ch.missaoId}>
+                      <button type="button" onClick={() => abrirChamado(ch)}
+                        className={'os-correio-item os-correio-' + (ch.estado === 'novo' ? 'novo' : 'resolvido') + (ch.missaoId === params.missao ? ' on' : '')}
+                        aria-current={ch.missaoId === params.missao ? 'true' : undefined}>
+                        <span className="os-correio-linha">
+                          <span className="os-correio-remetente">{ch.estado === 'novo' && <span className="os-correio-ponto" aria-label="não lido">● </span>}{ch.remetente}</span>
+                          {ch.estrelas > 0 && <Stars n={ch.estrelas} />}
+                        </span>
+                        <span className="os-correio-linha">
+                          <span className="os-correio-assunto">{ch.assunto}</span>
+                          <span className="os-correio-selo">{ch.chamado}</span>
+                        </span>
+                        <span className="os-correio-previa">{ch.previa}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )
+          ) : lista.length === 0
             ? <p className="muted os-correio-vazio">{termo.trim() ? 'Nenhum e-mail com esse termo.' : 'Nada nesta pasta por enquanto.'}</p>
             : (
               <ul>
@@ -109,6 +147,7 @@ export function Correio({ params, abrir }: PropsConteudoJanela) {
 
         <div className="os-correio-leitura" ref={leituraRef} data-rolagem-principal="">
           <button type="button" className="button os-correio-voltar" onClick={() => setLendo(false)}>← Caixa de entrada</button>
+          {params.missao ? <LeituraDoChamado ch={chamadoAberto} abrir={abrir} id={params.missao} /> : <>
           {leitura.tipo === 'nenhum' && <p className="muted os-correio-vazio">Escolha um e-mail para ler.</p>}
           {leitura.tipo === 'lacrado' && (
             <div className="os-correio-lacrado">
@@ -123,6 +162,7 @@ export function Correio({ params, abrir }: PropsConteudoJanela) {
               <CaseScreen key={leitura.email.caseId} id={leitura.email.caseId} light={false} />
             </>
           )}
+          </>}
         </div>
       </div>
     </div>
@@ -144,5 +184,36 @@ function Cabecalho({ e }: { e: Email }) {
       </div>
       {e.estrelas > 0 && <Stars n={e.estrelas} />}
     </header>
+  );
+}
+
+/** O chamado aberto: remetente, endereço do chamado, selo do ambiente, a história e o caminho para o Pipeline. */
+function LeituraDoChamado({ ch, id, abrir }: { ch: Chamado | undefined; id: string; abrir: PropsConteudoJanela['abrir'] }) {
+  // Chamado fora da lista (Portal fechado ou id desconhecido): o Pipeline mostra o que falta ou "Missão não encontrada.".
+  if (!ch) {
+    return (
+      <div className="os-correio-lacrado">
+        <p>Este chamado não está na sua caixa.</p>
+        <button type="button" className="primary" onClick={() => abrir('pipeline', { missao: id })}>Abrir no Pipeline →</button>
+      </div>
+    );
+  }
+  const missao = allMissoes().find((m) => m.id === ch.missaoId);
+  return (
+    <article className="os-correio-chamado">
+      <header className="os-correio-cabecalho">
+        <span className="os-correio-avatar" aria-hidden="true">{iniciais(ch.remetente)}</span>
+        <div>
+          <p><strong>{ch.remetente}</strong> <span className="muted">&lt;{ch.chamado.toLowerCase()}@aurora.interno&gt;</span></p>
+          <p className="muted">para: você · chamado {ch.chamado}</p>
+          <p><span className="os-correio-ambiente">{ROTULO_AMBIENTE[ch.ambiente]}</span></p>
+        </div>
+        {ch.estrelas > 0 && <Stars n={ch.estrelas} />}
+      </header>
+      <h2>{ch.assunto}</h2>
+      {missao && <p className="os-correio-historia">{missao.historia}</p>}
+      <p className="muted">A missão é feita no Pipeline: lá você vê as etapas e entrega cada uma.</p>
+      <button type="button" className="primary" onClick={() => abrir('pipeline', { missao: ch.missaoId })}>Abrir no Pipeline →</button>
+    </article>
   );
 }
