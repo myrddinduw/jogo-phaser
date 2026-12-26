@@ -1,0 +1,21 @@
+.os-arquivos { display: grid; grid-template-columns: minmax(160px, 220px) 1fr; gap: 12px; height: 100%; min-height: 0; }
+.os-arquivos-arvore { overflow: auto; border-right: 1px solid var(--line); padding-right: 8px; }
+.os-arquivos-andar ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.os-arquivos-andar-titulo { margin: 8px 0 4px; font-weight: 600; color: var(--muted); }
+.os-arquivos-item { display: block; width: 100%; text-align: left; background: transparent; color: var(--text); border: 1px solid transparent;
+  border-radius: 6px; padding: 4px 8px; font-family: 'JetBrains Mono', monospace; font-variant-ligatures: none; cursor: pointer; }
+.os-arquivos-item:hover { border-color: var(--line); }
+.os-arquivos-item-atual { background: var(--panel2); border-color: var(--accent); }
+.os-arquivos-detalhe { overflow: auto; min-width: 0; }
+.os-arquivos-cabecalho { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.os-arquivos-cabecalho h2 { margin: 0 0 4px; font-family: 'JetBrains Mono', monospace; font-variant-ligatures: none; }
+.os-arquivos-cabecalho p { margin: 2px 0; }
+.os-arquivos-trancada { padding: 12px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); }
+.os-arquivos-dicionario table { width: 100%; border-collapse: collapse; }
+.os-arquivos-dicionario th, .os-arquivos-dicionario td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.os-arquivos-dicionario code { font-family: 'JetBrains Mono', monospace; font-variant-ligatures: none; }
+.os-arquivos-chave { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--os-selo); color: var(--os-texto-selo); font-size: 0.8em; font-weight: 600; }
+@container (max-width: 700px) {
+  .os-arquivos { grid-template-columns: 1fr; }
+  .os-arquivos-arvore { border-right: 0; border-bottom: 1px solid var(--line); max-height: 30%; }
+}
