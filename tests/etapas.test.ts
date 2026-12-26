@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Case } from '../src/content/schema';
 import { caseById } from '../src/content/index';
-import { avancarEtapa, casoDaEtapa, consultasDasEtapas, desfechoDaEntrega, dicasGuardadas, etapaInicial, lerEtapaGuardada, etapasDoCaso, guardarEtapa, esquecerEtapa, etapaGuardada, ouvirEtapas } from '../src/ui/etapas';
-import { errosToleradosDoDesafio } from '../src/ui/logic';
-import { ENTREGAS_ERRADAS_TOLERADAS } from '../src/progress/model';
+import { avancarEtapa, casoDaEtapa, consultasDasEtapas, desfechoDaEntrega, dicasGuardadas, errosEscolhaGuardados, etapaInicial, lerEtapaGuardada, etapasDoCaso, guardarEtapa, esquecerEtapa, etapaGuardada, ouvirEtapas } from '../src/ui/etapas';
+import { errosToleradosDaEntrega, errosToleradosDoDesafio } from '../src/ui/logic';
+import { ENTREGAS_ERRADAS_TOLERADAS, stars, type CaseRecord } from '../src/progress/model';
+import { missaoById } from '../src/content/index';
 
 const base = (over: Partial<Case>): Case => ({
   id: 'x', distrito: 2, ordem: 1, titulo: 't', tipo: 'investigacao', conceitos: ['group-by'], chefe: false,
@@ -159,5 +160,45 @@ describe('etapas de escolha (missões)', () => {
     expect(consultasDasEtapas(mista)).toEqual(['SELECT 1']);
     expect(consultasDasEtapas(duas)).toEqual(['SELECT 1', 'SELECT 2']);
     expect(consultasDasEtapas(base({}))).toEqual([]);
+  });
+});
+
+describe('erro de etapa de escolha conta à parte da tolerância das etapas SQL', () => {
+  const tol = errosToleradosDoDesafio(missaoById('m-02')!, false); // 2 etapas SQL + 1 escolha
+  /** Estrelas de uma missão resolvida sem dica com `sql` erros nas etapas SQL e `esc` na escolha. */
+  const estrelas = (tolerancia: number, sql: number, esc: number) => {
+    const r: CaseRecord = {
+      caseId: 'm-02', solved: true, hintsUsed: 0, wrongAttempts: sql + esc, updatedAt: '',
+      errosTolerados: errosToleradosDaEntrega(tolerancia, sql + esc, esc), versaoRegra: 2,
+    };
+    return stars(r);
+  };
+  it('m-02: errar a decisão uma vez tira uma estrela, mesmo sem erro nas etapas SQL', () => {
+    expect(tol).toBe(4);
+    expect(estrelas(tol, 0, 1)).toBe(2);
+    expect(estrelas(tol, 4, 0)).toBe(3);
+    expect(estrelas(tol, 4, 1)).toBe(2);
+    expect(estrelas(tol, 2, 1)).toBe(2);
+    expect(estrelas(tol, 5, 1)).toBe(2); // 1 além nas SQL + 1 na escolha = 2 além
+    expect(estrelas(tol, 6, 1)).toBe(1); // 3 além
+  });
+  it('casos dos distritos (sem escolha) continuam com a tolerância somada: d2-14 e d3-15 com 4', () => {
+    for (const id of ['d2-14', 'd3-15']) {
+      const t = errosToleradosDoDesafio(caseById(id)!, false);
+      expect(t).toBe(4);
+      expect(errosToleradosDaEntrega(t, 4, 0)).toBe(4);
+      expect(errosToleradosDaEntrega(t, 0, 0)).toBe(4);
+      expect(estrelas(t, 4, 0)).toBe(3);
+    }
+  });
+  it('os erros de escolha ficam guardados com a etapa (sair e voltar não os apaga); esquecer zera', () => {
+    esquecerEtapa('x');
+    expect(errosEscolhaGuardados('x')).toBe(0);
+    guardarEtapa('x', 2, 1, 1);
+    expect(errosEscolhaGuardados('x')).toBe(1);
+    expect(dicasGuardadas('x')).toBe(1);
+    expect(lerEtapaGuardada('{"etapa":2,"dicas":0,"errosEscolha":2}')).toEqual({ etapa: 2, dicas: 0, errosEscolha: 2 });
+    esquecerEtapa('x');
+    expect(errosEscolhaGuardados('x')).toBe(0);
   });
 });

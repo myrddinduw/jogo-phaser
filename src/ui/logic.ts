@@ -114,6 +114,17 @@ export function errosToleradosDoDesafio(c: Pick<Case, 'tipo'> & Partial<Pick<Cas
   return 0;
 }
 
+/**
+ * Tolerância gravada numa entrega de missão com etapas de escolha: o erro de escolha conta à parte, sem comer a sobra
+ * das etapas SQL. Com `tolSql` (errosToleradosDoDesafio), `errosTotais` (todos os erros do registro) e `errosEscolha`
+ * (os das etapas de escolha), as estrelas veem erros além = escolhas erradas + SQL além da tolerância. Sem erro de
+ * escolha (e nos casos dos distritos, que não têm escolha) a tolerância fica como está.
+ */
+export function errosToleradosDaEntrega(tolSql: number, errosTotais: number, errosEscolha: number): number {
+  if (errosEscolha <= 0) return tolSql;
+  return Math.max(0, Math.min(tolSql, errosTotais - errosEscolha));
+}
+
 /** O caso com a variante escolhida (0 = original) no lugar da pergunta, consulta, tabelas, opções e por_que. */
 export function applyVariant(c: Case, variante: number): Case {
   const v = variante > 0 ? c.variantes[variante - 1] : undefined;

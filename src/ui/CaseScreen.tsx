@@ -14,10 +14,10 @@ import { BugLineChallenge } from './BugLineChallenge';
 import { ConceptCard } from './ConceptCard';
 import { Reflection } from './Reflection';
 import { Stars } from './Stars';
-import { applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, correctedLines, deferredConcepts, errosToleradosDoDesafio, nextPlayableCase, reviewPlan } from './logic';
+import { applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, correctedLines, deferredConcepts, errosToleradosDaEntrega, errosToleradosDoDesafio, nextPlayableCase, reviewPlan } from './logic';
 import { loadSeenConcepts, markConceptSeen } from './seenConcepts';
 import { comparacaoPrevisao } from './previsao';
-import { casoDaEtapa, desfechoDaEntrega, dicasGuardadas, esquecerEtapa, etapaGuardada, etapaInicial, etapasDoCaso, guardarEtapa } from './etapas';
+import { casoDaEtapa, desfechoDaEntrega, dicasGuardadas, errosEscolhaGuardados, esquecerEtapa, etapaGuardada, etapaInicial, etapasDoCaso, guardarEtapa } from './etapas';
 import { ResultTable } from './ResultTable';
 import type { QueryResult } from '../engine/types';
 import { usePreaquecerBanco } from './usePreaquecerBanco';
@@ -120,6 +120,8 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const [retomada] = useState(() => etapa > 0);
   // As dicas abertas voltam junto com a etapa (sair e voltar não as zera).
   const [hints, setHints] = useState(() => (multi && !review ? dicasGuardadas(original.id) : 0));
+  // Erros nas etapas de escolha (missões): contam à parte da tolerância das etapas SQL e ficam guardados com a etapa.
+  const [errosEscolha, setErrosEscolha] = useState(() => (multi && !review ? errosEscolhaGuardados(original.id) : 0));
   const [etapaFeita, setEtapaFeita] = useState<EtapaFeita | null>(null);
   const [sqlEtapa, setSqlEtapa] = useState<string | undefined>(undefined);
   const cEtapa = useMemo(() => casoDaEtapa(c, etapa), [c, etapa]);
@@ -132,12 +134,18 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const onResult = (correct: boolean, extra: Extra = {}) => {
     // Revelação numa etapa intermediária (missão): conta como erro, mostra a resposta e a missão segue.
     let revelarEtapa = false;
+    let esc = errosEscolha;
     if (multi) {
       const passo = desfechoDaEntrega(etapa, etapas.length, { correto: correct, revelado: extra.revelado });
       const e = etapas[etapa];
+      if (e?.tipo === 'escolha' && !correct) {
+        esc += 1;
+        setErrosEscolha(esc);
+        if (!review && !passo.avancou && !passo.resolvido) guardarEtapa(original.id, etapa, hints, esc);
+      }
       const escolha = e?.tipo === 'escolha' ? { opcao: e.opcoes[e.resposta], explicacao: e.explicacao, revelada: !correct } : undefined;
       if (passo.avancou) {
-        if (!review) guardarEtapa(original.id, passo.etapa, hints);
+        if (!review) guardarEtapa(original.id, passo.etapa, hints, esc);
         setEtapaFeita({
           resultado: extra.resultado, sql: extra.sql, notas: extra.notas ?? [], escolha,
           previsao: extra.previsao ? comparacaoPrevisao(extra.previsao, extra.previsao.linhas) : null,
@@ -157,7 +165,8 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     const comReflexao = correct && !review && !!c.reflexao;
     const jaRespondeu = reviewRecorded.current;
     update((p) => recordAnswer(p, {
-      caseId: c.id, correct, hintsUsed: hints, evento, revelado: revelarEtapa ? undefined : extra.revelado, errosTolerados,
+      caseId: c.id, correct, hintsUsed: hints, evento, revelado: revelarEtapa ? undefined : extra.revelado,
+      errosTolerados: errosToleradosDaEntrega(errosTolerados, (p.records[c.id]?.wrongAttempts ?? 0) + (correct ? 0 : 1), esc),
       review: review ? { variante: plano?.variante ?? 0, jaRespondeu } : undefined,
     }, new Date()));
     // Na revisão, só a primeira resposta conta.
@@ -235,7 +244,10 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const fim = solvedNow || tempoEsgotado || revelado;
   // Estrelas desta resolução: o registro gravado; quem rejoga um caso já resolvido vê as estrelas desta vez.
   const estrelasAgora = jaResolvido.current
-    ? stars({ caseId: c.id, solved: true, hintsUsed: hints, wrongAttempts: erradas, errosTolerados, chute, updatedAt: '' } satisfies CaseRecord)
+    ? stars({
+      caseId: c.id, solved: true, hintsUsed: hints, wrongAttempts: erradas, chute, updatedAt: '',
+      errosTolerados: errosToleradosDaEntrega(errosTolerados, erradas, Math.min(errosEscolha, erradas)),
+    } satisfies CaseRecord)
     : stars(rec);
 
   return (
@@ -282,7 +294,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
           {!fim && !needsDesktop && <HintPanel dicas={c.dicas} shown={hints} onShow={() => {
             const h = Math.min(3, hints + 1);
             setHints(h);
-            if (multi && !review) guardarEtapa(original.id, etapa, h);
+            if (multi && !review) guardarEtapa(original.id, etapa, h, errosEscolha);
             if (!review) abrirSeTropecar(h);
           }} />}
         </section>

@@ -192,7 +192,8 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    `tipo: escolha` (só em missão) tem `pergunta`, `opcoes` (≥ 2, distintas), `resposta`, `por_que` de cada opção errada
    e `explicacao`. Toda etapa tem `titulo` (até 24 caracteres; vira o cartão do Pipeline). Errar duas vezes uma escolha
    revela a resposta, conta como erro e a missão segue; na última etapa a revelação encerra a missão (1 ★). Tolerância
-   de erros: 2 por etapa SQL, 0 por escolha. Missão só de escolha joga inteira no celular.
+   de erros: 2 por etapa SQL, 0 por escolha; o erro de escolha conta à parte e não come a sobra das etapas SQL
+   (`errosToleradosDaEntrega`; no m-02, errar a decisão uma vez dá 2 ★). Missão só de escolha joga inteira no celular.
 4. SQL = o dos distritos 1–3: sem subconsulta, CTE, `SELECT *`, vírgula no FROM, USING, NATURAL, RIGHT, FULL,
    SEMI/ANTI; JOIN com `ON` e apelidos; `ORDER BY` com desempate; `correcao.anti_decoreba: true` (vale em todas as
    etapas). Tabelas de camada (prefixos de `CAMADAS`); tabela nova entra em `plantarMissoes` (só no fim), no

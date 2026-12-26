@@ -71,7 +71,8 @@ export function etapaInicial(guardada: number | undefined, total: number): numbe
 // sincronizado), com cópia em memória. As dicas vão junto porque o acerto de etapa intermediária não grava nada no
 // progresso: sem elas, sair e voltar zeraria as dicas e o caso valeria 3 estrelas.
 const KEY = (id: string) => `detetive:etapa:${id}`;
-interface Guardado { etapa: number; dicas: number }
+// Os erros das etapas de escolha também (errosToleradosDaEntrega os conta à parte da tolerância das etapas SQL).
+interface Guardado { etapa: number; dicas: number; errosEscolha?: number }
 const memoria = new Map<string, Guardado>();
 
 /** Lê o valor guardado: JSON {etapa, dicas} ou, no formato antigo, só o número da etapa. */
@@ -81,7 +82,9 @@ export function lerEtapaGuardada(raw: string | null): Guardado | undefined {
   try {
     const v = JSON.parse(raw) as Partial<Guardado>;
     if (typeof v?.etapa !== 'number') return undefined;
-    return { etapa: v.etapa, dicas: typeof v.dicas === 'number' ? v.dicas : 0 };
+    const g: Guardado = { etapa: v.etapa, dicas: typeof v.dicas === 'number' ? v.dicas : 0 };
+    if (typeof v.errosEscolha === 'number') g.errosEscolha = v.errosEscolha;
+    return g;
   } catch { return undefined; }
 }
 
@@ -103,6 +106,12 @@ export function dicasGuardadas(id: string): number {
   return Number.isFinite(d) ? Math.max(0, Math.min(3, Math.floor(d))) : 0;
 }
 
+/** Erros já feitos nas etapas de escolha do caso (0 se nada guardado). */
+export function errosEscolhaGuardados(id: string): number {
+  const n = guardado(id)?.errosEscolha ?? 0;
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+}
+
 // Quem quer saber quando a etapa guardada de um caso muda (o Pipeline redesenha a esteira sem prop nova na tela).
 const ouvintes = new Map<string, Set<() => void>>();
 function avisar(id: string): void {
@@ -122,8 +131,8 @@ export function ouvirEtapas(id: string, fn: () => void): () => void {
   };
 }
 
-export function guardarEtapa(id: string, etapa: number, dicas = 0): void {
-  const v = { etapa, dicas };
+export function guardarEtapa(id: string, etapa: number, dicas = 0, errosEscolha = 0): void {
+  const v: Guardado = errosEscolha > 0 ? { etapa, dicas, errosEscolha } : { etapa, dicas };
   memoria.set(id, v);
   try { localStorage.setItem(KEY(id), JSON.stringify(v)); } catch { /* sem armazenamento: fica só na memória */ }
   avisar(id);
