@@ -1,0 +1,70 @@
+/* Correio interno do AuroraOS: pastas | lista | leitura. Só variáveis do tema (variaveisDoTema), nada de cor fixa. */
+.os-correio { container-type: inline-size; height: 100%; min-height: 0; }
+.os-correio-grade {
+  display: grid; grid-template-columns: minmax(170px, 210px) minmax(240px, 340px) 1fr;
+  height: 100%; min-height: 0; background: var(--panel); color: var(--text);
+}
+.os-correio ul { list-style: none; margin: 0; padding: 0; }
+.os-correio-pastas { border-right: 1px solid var(--line); background: var(--panel2); padding: 10px 8px; overflow-y: auto; }
+.os-correio-secao { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 16px 8px 6px; }
+.os-correio-pasta {
+  display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 6px 10px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; cursor: pointer;
+}
+.os-correio-pasta:hover { background: var(--panel); }
+.os-correio-pasta.on { background: var(--panel); color: var(--os-link); font-weight: 600; }
+.os-correio-num { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.os-correio-lista { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.os-correio-lista > ul { overflow-y: auto; flex: 1; }
+.os-correio-busca {
+  margin: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--text); font: inherit;
+}
+.os-correio-item {
+  display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; padding: 10px 12px;
+  border: 0; border-bottom: 1px solid var(--line); border-left: 3px solid transparent;
+  background: transparent; color: var(--text); font: inherit; cursor: pointer;
+}
+.os-correio-item:hover { background: var(--panel2); }
+.os-correio-item.on { background: var(--panel2); border-left-color: var(--accent); }
+.os-correio-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.os-correio-remetente { font-size: 0.85em; color: var(--muted); }
+.os-correio-ponto { color: var(--os-link); }
+.os-correio-assunto { font-weight: 600; }
+.os-correio-novo .os-correio-assunto { font-weight: 700; }
+.os-correio-trancado .os-correio-assunto { font-weight: 400; color: var(--muted); }
+.os-correio-previa { font-size: 0.85em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.os-correio-selo {
+  flex: none; font-size: 0.75em; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line);
+  background: var(--panel2); color: var(--muted); white-space: nowrap;
+}
+.os-correio-selo-revisar { align-self: flex-start; color: var(--text); border-color: var(--accent); }
+.os-correio-vazio { padding: 16px; }
+
+.os-correio-leitura { overflow-y: auto; padding: 16px 24px; min-width: 0; }
+.os-correio-voltar { display: none; margin-bottom: 10px; }
+.os-correio-cabecalho {
+  display: flex; gap: 12px; align-items: flex-start; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line);
+}
+.os-correio-cabecalho > div { flex: 1; min-width: 0; }
+.os-correio-cabecalho p { margin: 0 0 4px; }
+.os-correio-avatar {
+  flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--os-titulo); color: var(--os-texto-titulo); font-weight: 700;
+}
+.os-correio-lacrado h2 { margin-top: 8px; }
+
+/* Janela encaixada em meia tela: lista ou leitura, com "← Caixa de entrada" para voltar. */
+@container (max-width: 899px) {
+  .os-correio-grade { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .os-correio-pastas { border-right: 0; border-bottom: 1px solid var(--line); padding: 6px; display: flex; gap: 4px; overflow-x: auto; }
+  .os-correio-pastas ul { display: flex; gap: 4px; }
+  .os-correio-pasta { white-space: nowrap; }
+  .os-correio-secao { display: none; }
+  .os-correio-grade[data-lendo='nao'] .os-correio-leitura { display: none; }
+  .os-correio-grade[data-lendo='sim'] { grid-template-rows: minmax(0, 1fr); }
+  .os-correio-grade[data-lendo='sim'] .os-correio-pastas,
+  .os-correio-grade[data-lendo='sim'] .os-correio-lista { display: none; }
+  .os-correio-grade[data-lendo='sim'] .os-correio-voltar { display: inline-block; }
+}
