@@ -16,6 +16,11 @@ export function andarDaTabela(t: string): number {
   return 1;
 }
 
+/** Nome do grupo de tabelas nos Arquivos: o andar 4 (tabelas das missões) é o Portal de Dados. */
+export function rotuloDoAndar(n: number): string {
+  return n === 4 ? 'Portal de Dados' : `Andar ${n}`;
+}
+
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Consultas de um caso: oficial, das etapas SQL, a de prever-saída e a errada (achar-erro). */

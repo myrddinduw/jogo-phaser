@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { allCases } from '../../content';
+import { camadaDaTabela } from '../../data/camadas';
 import { auroraSchema } from '../../data/schema';
 import { PORTABILITY_NOTES, portabilityNotes, type PortabilityId } from '../../engine/portability';
 import { MSG_CANCELADA } from '../../engine/serialRunner';
 import type { QueryResult } from '../../engine/types';
-import { estadoDaCarreira } from '../../progress/carreira';
+import { estadoDaCarreira, missoesAbertas } from '../../progress/carreira';
 import { safeStorage } from '../../progress/store';
 import { useProgress } from '../../progress/useProgress';
 import { ResultTable } from '../../ui/ResultTable';
@@ -12,7 +13,7 @@ import { SqlEditor } from '../../ui/SqlEditor';
 import { emptyResultHint } from '../../ui/logic';
 import type { PropsConteudoJanela } from '../janelas/tipos';
 import { MIN_PAINEL, limitarDivisor, passoDoTeclado } from './divisor';
-import { guardarRascunho, lerRascunho } from './rascunho';
+import { CHAVE_RASCUNHO, RASCUNHO_INICIAL, guardarRascunho, lerRascunho } from './rascunho';
 import './terminal.css';
 
 const motor = () => import('../../engine/duckBrowser');
@@ -26,20 +27,35 @@ const ehTeclaDivisor = (k: string): k is TeclaDivisor => (TECLAS_DIVISOR as read
 
 interface Execucao { result: QueryResult; segundos: number; avisoVazio: string | null; notas: string[] }
 
-/** Terminal SQL livre do AuroraOS: explora o banco de treinamento (semente 1) sem corrigir nada. */
-export function Terminal({ abrir, ativa }: PropsConteudoJanela) {
+export interface PropsTerminal extends PropsConteudoJanela {
+  /** Onde o rascunho fica guardado (padrão: o do Terminal SQL); o Servidor de dados tem o seu. */
+  chaveRascunho?: string;
+  /** Texto do editor na primeira abertura. */
+  rascunhoInicial?: string;
+  /** Troca a lista lateral padrão (selo + banco de treinamento) por outra. */
+  lateral?: ReactNode;
+  /** Linha de rodapé embaixo do editor. */
+  rodape?: string;
+}
+
+/**
+ * Terminal SQL livre do AuroraOS: explora o banco de treinamento (semente 1) sem corrigir nada. As tabelas das
+ * missões (com camada) só aparecem na lista e no autocompletar com o Portal de Dados aberto.
+ */
+export function Terminal({ abrir, ativa, chaveRascunho = CHAVE_RASCUNHO, rascunhoInicial = RASCUNHO_INICIAL, lateral, rodape }: PropsTerminal) {
   const { progress } = useProgress();
   const selo = useMemo(() => estadoDaCarreira(progress, allCases()).selo, [progress]);
-  const tabelas = useMemo(() => auroraSchema(), []);
+  const comMissoes = useMemo(() => missoesAbertas(progress, allCases()), [progress]);
+  const tabelas = useMemo(() => (comMissoes ? auroraSchema() : auroraSchema().filter((t) => camadaDaTabela(t.name) === null)), [comMissoes]);
 
   // Rascunho: lido uma vez; guardado com uma pequena espera e na hora de fechar a janela.
-  const [inicial] = useState(() => lerRascunho(safeStorage()));
+  const [inicial] = useState(() => lerRascunho(safeStorage(), chaveRascunho, rascunhoInicial));
   const sqlRef = useRef(inicial);
   const timer = useRef<number | null>(null);
   const guardarAgora = useCallback(() => {
     if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null; }
-    guardarRascunho(safeStorage(), sqlRef.current);
-  }, []);
+    guardarRascunho(safeStorage(), sqlRef.current, chaveRascunho);
+  }, [chaveRascunho]);
   const mudou = useCallback((sql: string) => {
     sqlRef.current = sql;
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -121,7 +137,7 @@ export function Terminal({ abrir, ativa }: PropsConteudoJanela) {
   return (
     <div className="os-terminal-janela">
       <div className="os-terminal" data-ativa={ativa ? 'sim' : 'nao'}>
-        <aside className="os-terminal-lateral" aria-label="Tabelas do banco de treinamento">
+        {lateral ?? <aside className="os-terminal-lateral" aria-label="Tabelas do banco de treinamento">
           <p className="os-terminal-selo"><span>{selo}</span></p>
           <h3>Banco de treinamento</h3>
           <ul>
@@ -144,7 +160,7 @@ export function Terminal({ abrir, ativa }: PropsConteudoJanela) {
               </li>
             ))}
           </ul>
-        </aside>
+        </aside>}
 
         <div className="os-terminal-principal">
           <div className="os-terminal-acoes" role="toolbar" aria-label="Ações do Terminal">
@@ -185,7 +201,7 @@ export function Terminal({ abrir, ativa }: PropsConteudoJanela) {
             )}
           </div>
 
-          <p className="os-terminal-rodape">Conectado: banco de treinamento (semente 1) · Somente SELECT e WITH</p>
+          <p className="os-terminal-rodape">{rodape ?? 'Conectado: banco de treinamento (semente 1) · Somente SELECT e WITH'}</p>
         </div>
       </div>
     </div>

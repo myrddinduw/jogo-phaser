@@ -64,4 +64,15 @@ describe('rascunho do Terminal', () => {
     // Armazenamento cheio ou bloqueado: não derruba a tela.
     expect(() => guardarRascunho({ setItem: () => { throw new Error('cheio'); } }, 'SELECT 1')).not.toThrow();
   });
+
+  it('rascunho com chave própria não mistura com o do Terminal', () => {
+    const kv = memoria();
+    guardarRascunho(kv, 'SELECT 1 AS terminal');
+    guardarRascunho(kv, 'SELECT 2 AS servidor', 'detetive.os.servidor');
+    expect(lerRascunho(kv)).toBe('SELECT 1 AS terminal');
+    expect(lerRascunho(kv, 'detetive.os.servidor')).toBe('SELECT 2 AS servidor');
+    expect([...kv.m.keys()].sort()).toEqual([CHAVE_RASCUNHO, 'detetive.os.servidor'].sort());
+    expect(lerRascunho(memoria(), 'detetive.os.servidor')).toBe(RASCUNHO_INICIAL);
+    expect(lerRascunho(memoria(), 'detetive.os.servidor', '-- outro')).toBe('-- outro');
+  });
 });

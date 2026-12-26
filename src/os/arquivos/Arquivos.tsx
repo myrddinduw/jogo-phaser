@@ -7,7 +7,7 @@ import { useProgress } from '../../progress/useProgress';
 import { ResultTable } from '../../ui/ResultTable';
 import type { PropsConteudoJanela } from '../janelas/tipos';
 import { DICIONARIO } from './dicionario';
-import { andarDaTabela, casosQueCitam, TABELAS_POR_ANDAR } from './tabelas';
+import { andarDaTabela, casosQueCitam, rotuloDoAndar, TABELAS_POR_ANDAR } from './tabelas';
 import './arquivos.css';
 
 type Previa = { estado: 'carregando' } | { estado: 'erro'; msg: string } | { estado: 'ok'; linhas: string; previa: QueryResult };
@@ -50,7 +50,7 @@ export function Arquivos({ params, abrir }: PropsConteudoJanela) {
       <nav className="os-arquivos-arvore" aria-label="Tabelas por andar">
         {andares.map((n) => (
           <div key={n} className="os-arquivos-andar">
-            <p className="os-arquivos-andar-titulo">{aberto(n) ? '📂' : '🔒'} Andar {n}</p>
+            <p className="os-arquivos-andar-titulo">{aberto(n) ? '📂' : '🔒'} {rotuloDoAndar(n)}</p>
             <ul>
               {TABELAS_POR_ANDAR[n].map((t) => (
                 <li key={t}>
@@ -71,7 +71,7 @@ export function Arquivos({ params, abrir }: PropsConteudoJanela) {
             <h2>{tabela}</h2>
             <p className="muted">{dic.descricao}</p>
             <p className="muted">
-              Andar {andar}
+              {rotuloDoAndar(andar)}
               {!trancada && previa.estado === 'ok' && <> · {previa.linhas} linhas</>}
               {' · '}citada em {citam} {citam === 1 ? 'caso' : 'casos'}
             </p>
@@ -80,7 +80,9 @@ export function Arquivos({ params, abrir }: PropsConteudoJanela) {
         </header>
 
         {trancada ? (
-          <p className="os-arquivos-trancada" role="status">🔒 Esta tabela abre com o andar {andar}. Resolva o andar anterior para ver os dados.</p>
+          <p className="os-arquivos-trancada" role="status">
+            {andar === 4 ? '🔒 Esta tabela abre com o Portal de Dados.' : `🔒 Esta tabela abre com o andar ${andar}. Resolva o andar anterior para ver os dados.`}
+          </p>
         ) : previa.estado === 'carregando' ? (
           <p className="muted" aria-live="polite">Carregando a prévia…</p>
         ) : previa.estado === 'erro' ? (
