@@ -1,6 +1,7 @@
 import type { PropsConteudoJanela } from '../janelas/tipos';
+import { Portal } from '../portal/Portal';
 
-/** Marcador provisório (Parte 2, Onda A): o conteúdo desta janela entra na Onda B. */
-export default function Portal(_props: PropsConteudoJanela) {
-  return <div className="os-janela-aviso"><p><strong>Esta janela abre com o Portal de Dados.</strong></p></div>;
+/** Janela "Portal de Dados" do AuroraOS: catálogo por camada e chamados das áreas. */
+export default function AppPortal(props: PropsConteudoJanela) {
+  return <Portal {...props} />;
 }

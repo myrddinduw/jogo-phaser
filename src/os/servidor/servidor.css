@@ -1,0 +1,25 @@
+/* Servidor de dados do AuroraOS: faixa do ambiente em cima e o Terminal com a lista de camadas à direita.
+   Só variáveis do tema (variaveisDoTema), nada de cor fixa. */
+.os-servidor { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.os-servidor-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; padding: 8px 12px;
+  background: var(--panel2); color: var(--text); border-bottom: 1px solid var(--line); font-weight: 600; }
+.os-servidor-selo { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.8em; font-weight: 700; letter-spacing: 0.06em;
+  background: var(--os-selo); color: var(--os-texto-selo); }
+.os-servidor-corpo { flex: 1; min-height: 0; }
+/* A lista de tabelas fica à direita do editor. */
+.os-servidor .os-terminal { grid-template-columns: minmax(0, 1fr) minmax(200px, 280px); }
+.os-servidor .os-servidor-lateral { order: 2; border-right: 0; border-left: 1px solid var(--line); }
+.os-servidor-titulo { font-size: 0.8em; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 4px 6px 8px; }
+.os-servidor-grupo h3 { margin: 10px 6px 4px; }
+.os-servidor-tabela summary { cursor: pointer; padding: 4px 6px; font-family: 'JetBrains Mono', monospace; font-variant-ligatures: none;
+  overflow-wrap: anywhere; color: var(--text); }
+.os-servidor-tabela summary:hover { background: var(--panel2); }
+.os-servidor-tabela ul { padding-left: 22px !important; margin-bottom: 4px !important; font-size: 0.85em; }
+.os-servidor-tabela li { overflow-wrap: anywhere; }
+.os-servidor-tabela code { font-family: 'JetBrains Mono', monospace; font-variant-ligatures: none; }
+.os-servidor-tabela span { color: var(--muted); font-size: 0.85em; }
+/* Meia tela: a lista vai para cima, mais baixa (como no Terminal). */
+@container (max-width: 700px) {
+  .os-servidor .os-terminal { grid-template-columns: minmax(0, 1fr); }
+  .os-servidor .os-servidor-lateral { order: 0; border-left: 0; border-bottom: 1px solid var(--line); max-height: 140px; }
+}

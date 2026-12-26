@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { allCases } from '../../src/content';
 import { auroraSchema } from '../../src/data/schema';
 import { DICIONARIO } from '../../src/os/arquivos/dicionario';
-import { andarDaTabela, casosQueCitam, TABELAS_POR_ANDAR } from '../../src/os/arquivos/tabelas';
+import { andarDaTabela, casosQueCitam, rotuloDoAndar, TABELAS_POR_ANDAR } from '../../src/os/arquivos/tabelas';
 import { createNodeRunner, type NodeRunner } from '../node/duckNode';
 
 /** Tabelas e colunas que existem de fato no DuckDB carregado com o Aurora de uma semente. */
@@ -19,6 +19,12 @@ describe('Arquivos: tabelas por andar', () => {
     const todas = Object.values(TABELAS_POR_ANDAR).flat();
     expect(new Set(todas).size).toBe(todas.length);
     expect([...todas].sort()).toEqual(auroraSchema().map((t) => t.name).sort());
+  });
+
+  it('rotuloDoAndar', () => {
+    expect(rotuloDoAndar(1)).toBe('Andar 1');
+    expect(rotuloDoAndar(3)).toBe('Andar 3');
+    expect(rotuloDoAndar(4)).toBe('Portal de Dados');
   });
 
   it('andarDaTabela devolve o andar de cada tabela', () => {
