@@ -1,12 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ProgressProvider, useProgress } from '../progress/useProgress';
-import { localDay, reviewQueue } from '../progress/model';
+import { ehIdDeMissao, localDay, reviewQueue } from '../progress/model';
 import { allCases } from '../content/index';
 import { CaseScreen } from '../ui/CaseScreen';
 import { Home } from '../ui/Home';
 import { PlacementScreen } from '../ui/PlacementScreen';
 import { ProfileScreen } from '../ui/ProfileScreen';
 import { ReviewScreen } from '../ui/ReviewScreen';
+import MissoesScreen from '../ui/missoes/MissoesScreen';
+import MissaoScreen from '../ui/missoes/MissaoScreen';
 import { parseRoute, type Route } from './router';
 import { useLightMode } from './useMobile';
 import { TituloDaTela } from './TituloDaTela';
@@ -43,7 +45,11 @@ function Shell() {
       <main>
         <TituloDaTela route={route} />
         {route.name === 'inicio' && <Home light={light} />}
-        {route.name === 'caso' && <CaseScreen key={route.id} id={route.id} light={light} />}
+        {/* #/caso/m-01 passa pela mesma porta de #/missao/m-01 (Portal fechado mostra o que falta). */}
+        {route.name === 'caso' && (ehIdDeMissao(route.id) ? <MissaoScreen key={route.id} id={route.id} light={light} />
+          : <CaseScreen key={route.id} id={route.id} light={light} />)}
+        {route.name === 'missoes' && <MissoesScreen light={light} />}
+        {route.name === 'missao' && <MissaoScreen key={route.id} id={route.id} light={light} />}
         {route.name === 'revisao' && <ReviewScreen key={route.item ?? ''} light={light} item={route.item} />}
         {route.name === 'nivelamento' && <PlacementScreen key={route.distrito ?? 1} distrito={route.distrito ?? 1} />}
         {route.name === 'perfil' && <ProfileScreen />}

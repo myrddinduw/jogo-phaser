@@ -7,7 +7,13 @@ import { MiniTables } from './MiniTable';
 import { Timer } from './Timer';
 
 export interface ChoiceExtra { confianca?: Confianca; tempoEsgotado?: boolean; revelado?: boolean }
-interface Props { c: Case; onResult: (correct: boolean, extra: ChoiceExtra) => void }
+interface Props {
+  c: Case; onResult: (correct: boolean, extra: ChoiceExtra) => void;
+  /** Aviso depois do primeiro erro (padrão: o dos casos, que voltam na revisão). As etapas de missão seguem adiante. */
+  textoUltimaTentativa?: string;
+}
+
+export const TEXTO_ULTIMA_TENTATIVA = 'Você tem mais uma tentativa. Se errar de novo, eu mostro a resposta e o caso volta na revisão.';
 
 /**
  * "Prever a saída" e "lógica pura": escolher uma opção (sem banco). Com pedir_confianca, você diz quanta certeza
@@ -15,7 +21,7 @@ interface Props { c: Case; onResult: (correct: boolean, extra: ChoiceExtra) => v
  * No máximo MAX_TENTATIVAS_ESCOLHA tentativas: depois disso a tela de caso mostra a resposta com a explicação
  * (onResult com revelado), conta como erro e o caso volta na revisão. Assim não dá para acertar eliminando opções.
  */
-export function ChoiceChallenge({ c, onResult }: Props) {
+export function ChoiceChallenge({ c, onResult, textoUltimaTentativa = TEXTO_ULTIMA_TENTATIVA }: Props) {
   const [sel, setSel] = useState<number | null>(null);
   const [conf, setConf] = useState<Confianca | undefined>(undefined);
   const [wrong, setWrong] = useState<number[]>([]);
@@ -60,7 +66,7 @@ export function ChoiceChallenge({ c, onResult }: Props) {
         <div className="verdict wrong" role="alert">
           <p><strong>Não é essa.</strong> {retorno.porQue ?? 'Releia com calma e tente de novo.'}</p>
           {retorno.calib && <p className="calib">{retorno.calib}</p>}
-          <p className="muted">Você tem mais uma tentativa. Se errar de novo, eu mostro a resposta e o caso volta na revisão.</p>
+          <p className="muted">{textoUltimaTentativa}</p>
         </div>
       )}
     </section>

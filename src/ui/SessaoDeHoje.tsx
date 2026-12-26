@@ -1,6 +1,6 @@
 /** Sessão de hoje (painel do início do site, também usado pelo AuroraOS): itens do dia, boas-vindas e resumo do fim. */
 import { useState } from 'react';
-import { caseById, conceptCard } from '../content/index';
+import { allMissoes, caseById, conceptCard } from '../content/index';
 import type { Case } from '../content/schema';
 import { localDay, type Progress } from '../progress/model';
 import { QUESTOES_TREINO_TRILHA, sessionSummary, statusDoItem, todaySession, type SessionItem, type TodaySession } from '../progress/session';
@@ -10,6 +10,7 @@ import { ROTULOS } from '../aptidao/categorias';
 import { routeToHash } from '../app/router';
 import { DISTRICTS, type District } from '../map/districts';
 import { Stars } from './Stars';
+import { chamadoDaSessao } from './missoes/telaDeMissao';
 
 const ROTULO_ITEM: Record<SessionItem['kind'], string> = {
   revisao: '🔁 Revisão', novo: '▶ Caso novo', enigma: '🧩 Enigma de lógica', trilha: '🏢 Trilha de Seleção',
@@ -81,6 +82,8 @@ export function SessaoDeHoje({ light, progress, cases }: { light: boolean; progr
   const boasVindas = mostrarBoasVindas(progress, fechado);
   const fecharBoasVindas = () => { try { localStorage.setItem(CHAVE_BOAS_VINDAS, '1'); } catch { /* sem armazenamento: some só nesta visita */ } setFechado(true); };
   const motivacao = textoMotivacao(diasSeguidos(progress, today), metaDaSemana(progress, today));
+  // Missões não viram item da sessão: só uma linha com o próximo chamado (no AuroraOS a ponte leva ao Pipeline).
+  const chamado = chamadoDaSessao(progress, cases, allMissoes(), light);
   return (
     <section className="today">
       {boasVindas && <BoasVindas fechar={fecharBoasVindas} />}
@@ -118,6 +121,7 @@ export function SessaoDeHoje({ light, progress, cases }: { light: boolean; progr
           {s.concluida && <ResumoDaSessao s={s} progress={progress} today={today} cases={cases} />}
         </>
       )}
+      {chamado && <p className="chamado-aberto">📨 Chamado aberto: <a href={routeToHash({ name: 'missao', id: chamado.id })}>{chamado.titulo} ({chamado.chamado})</a></p>}
       {s.paraComputador > 0 && <p className="muted">📌 {s.paraComputador} {s.paraComputador === 1 ? 'revisão de investigação espera' : 'revisões de investigação esperam'} você abrir no computador. Isso não conta como atraso.</p>}
       {novato && !boasVindas && <p className="muted">Já sabe um pouco de SQL? <a href={routeToHash({ name: 'nivelamento' })}>Faça o nivelamento</a> e pule o que já domina.</p>}
       {light && <p className="muted">Versão leve: revisão, lógica e exercícios curtos. Casos com 📌 são para o computador.</p>}
