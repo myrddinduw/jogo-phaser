@@ -16,11 +16,14 @@ function conteudoDe(tipo: TipoJanela) {
   return CONTEUDOS.get(tipo) ?? null;
 }
 
-/** Limite de erro: uma janela com problema (ou pedaço de código que não carrega) não derruba a mesa. */
-class LimiteDeErro extends Component<{ children: ReactNode }, { erro: boolean }> {
+/**
+ * Limite de erro: uma janela com problema (ou pedaço de código que não carrega) não derruba a mesa. O React.lazy
+ * guarda a falha para sempre; `aoFalhar` apaga o do tipo para "Feche e abra de novo" baixar o pedaço outra vez.
+ */
+class LimiteDeErro extends Component<{ children: ReactNode; aoFalhar: () => void }, { erro: boolean }> {
   state = { erro: false };
   static getDerivedStateFromError() { return { erro: true }; }
-  componentDidCatch(e: unknown) { console.error('Janela do AuroraOS com erro:', e); }
+  componentDidCatch(e: unknown) { this.props.aoFalhar(); console.error('Janela do AuroraOS com erro:', e); }
   render() {
     return this.state.erro
       ? <div className="os-janela-aviso" role="alert">Esta janela teve um problema. Feche e abra de novo; o resto do AuroraOS continua funcionando.</div>
@@ -95,7 +98,7 @@ export function Moldura({ janela, ativa, camada, abrir, focar, fechar, minimizar
         </span>
       </header>
       <div className="os-janela-corpo" data-rolagem-principal="">
-        <LimiteDeErro>
+        <LimiteDeErro aoFalhar={() => CONTEUDOS.delete(tipo)}>
           {Conteudo
             ? <Suspense fallback={<p className="os-janela-aviso muted">Abrindo {app.titulo}…</p>}>
                 <Conteudo params={params} abrir={abrir} fechar={fechar} ativa={ativa} />

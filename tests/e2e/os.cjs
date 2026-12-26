@@ -650,6 +650,14 @@ async function auditar(page) {
     await q.click('.os-icone-mesa[data-app="correio"]');
     await janela(q, 'correio').locator('.os-correio-pastas').waitFor();
     check(await janela(q, 'terminal').count() === 1, 'Terminal sem o pedaço de código mostra o aviso e o Correio ainda abre ao lado');
+    // A rede volta: "Feche e abra de novo" funciona de verdade (a falha não fica guardada no cache do React.lazy).
+    await q.unroute('**/terminal-*.js');
+    await janela(q, 'correio').locator('button[aria-label="Fechar (Ctrl+F4)"]').click(); // o Correio está por cima
+    await janela(q, 'terminal').locator('button[aria-label="Fechar (Ctrl+F4)"]').click();
+    await janela(q, 'terminal').waitFor({ state: 'detached' });
+    await q.click('.os-icone-mesa[data-app="terminal"]');
+    await janela(q, 'terminal').locator('button:has-text("▶ Executar")').waitFor({ timeout: 30000 });
+    check(await janela(q, 'terminal').locator('[role="alert"]').count() === 0, 'Terminal fechado e aberto de novo, com a rede de volta, carrega sem o aviso');
     await c.close();
   });
 
