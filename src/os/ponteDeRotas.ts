@@ -31,8 +31,12 @@ export type AcaoDaPonte = { tipo: 'janela'; janela: TipoJanela; params: ParamsJa
  * O que a ponte faz com o hash atual. `comeco`: o AuroraOS acabou de montar (a mesa já mostra a Sessão de hoje).
  * `#/` depois disso (Voltar do navegador, link sem clique numa janela) mostra a Sessão de hoje, o início do site;
  * `#/site` recarrega no site; `#/os` e rotas desconhecidas não fazem nada.
+ * `evento`: `popstate` com `#/os` é o Voltar entre duas entradas `#/os` (a ponte troca cada link por `#/os` com
+ * replaceState), que não dispara `hashchange`: mostra a Sessão de hoje. `popstate` com outro hash não age, porque o
+ * `hashchange` daquele hash já atende.
  */
-export function acaoDaPonte(hash: string, comeco: boolean): AcaoDaPonte | null {
+export function acaoDaPonte(hash: string, comeco: boolean, evento: 'hashchange' | 'popstate' = 'hashchange'): AcaoDaPonte | null {
+  if (evento === 'popstate') return hash === HASH_DO_OS ? { tipo: 'sessao' } : null;
   if (hash === '#/site') return { tipo: 'site' };
   if (ehLinkDoInicio(hash)) return comeco ? null : { tipo: 'sessao' };
   const pedido = pedidoDaRota(parseRoute(hash));

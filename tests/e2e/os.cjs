@@ -291,6 +291,32 @@ async function auditar(page) {
     await page.keyboard.press('Control+F4');
   });
 
+  await etapa('Voltar do navegador entre duas entradas #/os (só popstate, sem hashchange) mostra a Sessão de hoje', async () => {
+    await limparMesa(page);
+    try {
+      await pedir(page, '#/revisao', 'agenda');
+      await page.waitForFunction(() => location.hash === '#/os');
+      if (await page.locator('.os-sessao').count()) await page.click('.os-sessao-fechar');
+      check(await page.locator('.os-sessao').count() === 0 && await page.evaluate(() => history.length) >= 2, 'Agenda aberta pelo link, widget fechado, duas entradas #/os no histórico');
+      await page.evaluate(() => {
+        const vistos = [];
+        window.addEventListener('hashchange', () => vistos.push('hashchange'), { once: true });
+        window.addEventListener('popstate', () => vistos.push('popstate'), { once: true });
+        window.__vistos = vistos;
+      });
+      await page.goBack();
+      await page.locator('.os-sessao:has-text("Sessão de hoje")').waitFor({ timeout: 3000 });
+      const vistos = await page.evaluate(() => window.__vistos);
+      check(vistos.includes('popstate') && !vistos.includes('hashchange'), `o Voltar entre duas entradas #/os só dispara popstate (${vistos.join(', ')})`);
+      check(await page.evaluate(() => location.hash) === '#/os' && await page.locator('.topbar').count() === 0 && await page.locator('.os-barra').count() === 1,
+        'Voltar do navegador mostra a Sessão de hoje, continua no AuroraOS e o hash fica em #/os');
+    } finally {
+      // o widget fica por cima da Agenda e cobriria o botão de fechar
+      if (await page.locator('.os-sessao').count()) await page.click('.os-sessao-fechar');
+      await limparMesa(page);
+    }
+  });
+
   await etapa('o mesmo item da Sessão de hoje abre o Correio de novo depois de fechar', async () => {
     for (const vez of [1, 2]) {
       if (await page.locator('.os-sessao').count() === 0) await page.click('.os-barra-sessao');
