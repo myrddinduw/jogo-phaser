@@ -5,6 +5,9 @@ import { emptyProgress, withPlacement, type Progress } from '../../src/progress/
 import {
   buscarEmails, contagens, emailsDoCorreio, filtrarPasta, leituraDoCaso, primeiraFrase, ROTULO_AREA, type Email,
 } from '../../src/os/correio/caixa';
+import { chamadosDoCorreio } from '../../src/os/correio/chamados';
+import { parseMissao } from '../../src/content/schema';
+import { recordResult } from '../../src/progress/model';
 
 const cases = allCases();
 const hoje = '2026-12-26';
@@ -117,5 +120,53 @@ describe('Correio interno', () => {
     expect(alem.tipo).toBe('lacrado');
     expect(alem.tipo === 'lacrado' && alem.texto).toMatch(/^Para abrir a Câmara de Compensação/);
     expect(leituraDoCaso(emails, 'nao-existe', p, cases)).toEqual({ tipo: 'nenhum' });
+  });
+});
+
+const yamlMissao = (id: string, ordem: number, ambiente: string) => `
+id: ${id}
+distrito: 0
+ordem: ${ordem}
+titulo: Missão ${ordem}
+tipo: investigacao
+conceitos: [select-colunas]
+area: cadastro
+remetente: Produtos · Pix
+ambiente: ${ambiente}
+chamado: CH-120${ordem}
+historia: O painel de Pix caiu de madrugada. Ninguém sabe por quê.
+pergunta: p
+dicas: [d1, d2, d3]
+explicacao: e
+etapas:
+  - pergunta: Quantos?
+    consulta_oficial: SELECT 1
+  - tipo: escolha
+    pergunta: Q?
+    opcoes: [a, b]
+    resposta: 0
+    explicacao: x
+`;
+
+describe('chamados do Portal no Correio', () => {
+  const m2 = parseMissao(yamlMissao('m-02', 2, 'homologacao'), 'm-02.yaml');
+  const m1 = parseMissao(yamlMissao('m-01', 1, 'portal'), 'm-01.yaml');
+
+  it('chamados: vazio com missões trancadas; um por missão, com estado e estrelas', () => {
+    expect(chamadosDoCorreio(emptyProgress(), [m2, m1], false)).toEqual([]);
+    const p = recordResult(emptyProgress(), 'm-02', { correct: true, hintsUsed: 0, errosTolerados: 0 }, agora);
+    const ch = chamadosDoCorreio(p, [m2, m1], true);
+    expect(ch).toEqual([
+      { missaoId: 'm-01', chamado: 'CH-1201', remetente: 'Produtos · Pix', ambiente: 'portal', assunto: 'Missão 1',
+        previa: 'O painel de Pix caiu de madrugada.', estado: 'novo', estrelas: 0 },
+      { missaoId: 'm-02', chamado: 'CH-1202', remetente: 'Produtos · Pix', ambiente: 'homologacao', assunto: 'Missão 2',
+        previa: 'O painel de Pix caiu de madrugada.', estado: 'resolvido', estrelas: 3 },
+    ]);
+  });
+
+  it('pasta chamados não lista e-mails de caso', () => {
+    const emails = emailsDoCorreio(emptyProgress(), cases, hoje);
+    expect(emails.length).toBeGreaterThan(0);
+    expect(filtrarPasta(emails, { tipo: 'chamados' })).toEqual([]);
   });
 });

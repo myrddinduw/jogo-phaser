@@ -20,6 +20,13 @@ describe('ponte de rotas', () => {
     for (const h of ['#/selecao/entrevista', '#/selecao/cases', '#/selecao/testes', '#/selecao/simulado/10']) expect(de(h)?.janela).toBe('rh');
   });
 
+  it('#/missao/m-02 abre o Pipeline na missão; #/missoes abre o Portal', () => {
+    expect(de('#/missao/m-02')).toEqual({ janela: 'pipeline', params: { missao: 'm-02' } });
+    expect(de('#/missoes')).toEqual({ janela: 'portal', params: {} });
+    expect(acaoDaPonte('#/missao/m-02', false)).toEqual({ tipo: 'janela', janela: 'pipeline', params: { missao: 'm-02' } });
+    expect(acaoDaPonte('#/missao/m-02', false, 'popstate')).toBeNull();
+  });
+
   it('#/ não abre janela', () => {
     expect(de('#/')).toBeNull();
     expect(de('#/algo-que-nao-existe')).toBeNull();

@@ -26,7 +26,10 @@ export function Promocao({ abrir, fechar }: PropsConteudoJanela) {
         <p>As perguntas da conversa foram para a sua revisão. Elas voltam na Agenda nos próximos dias.</p>
         <p className="os-promocao-anuncio">📣 {r.anuncio}</p>
         <div className="os-promocao-acoes">
-          <button type="button" className="primary" onClick={() => abrir('agenda')}>Abrir a Agenda</button>
+          {concluida === 'promocao-1' && (
+            <button type="button" className="primary" onClick={() => abrir('portal')}>Abrir o Portal de Dados</button>
+          )}
+          <button type="button" className={concluida === 'promocao-1' ? undefined : 'primary'} onClick={() => abrir('agenda')}>Abrir a Agenda</button>
           <button type="button" onClick={fechar}>Voltar ao expediente</button>
         </div>
       </div>

@@ -19,7 +19,8 @@ export interface Email {
   conceitos: string[]; estado: EstadoEmail; estrelas: 0 | 1 | 2 | 3; chefe: boolean; dificuldade: Dificuldade;
   minutos: number; comoAbrir: string | null;
 }
-export type Pasta = { tipo: 'entrada' } | { tipo: 'resolvidos' } | { tipo: 'revisar' } | { tipo: 'andar'; andar: number };
+/** `chamados`: chamados do Portal (missões de dados); nenhum e-mail de caso entra nela (chamados.ts). */
+export type Pasta = { tipo: 'entrada' } | { tipo: 'resolvidos' } | { tipo: 'revisar' } | { tipo: 'andar'; andar: number } | { tipo: 'chamados' };
 
 const LIMITE_PREVIA = 140;
 
@@ -69,6 +70,7 @@ export function filtrarPasta(emails: Email[], pasta: Pasta): Email[] {
     case 'resolvidos': return emails.filter(foiResolvido);
     case 'revisar': return emails.filter((e) => e.estado === 'revisar');
     case 'andar': return emails.filter((e) => e.andar === pasta.andar);
+    case 'chamados': return [];
   }
 }
 
