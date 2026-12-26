@@ -40,6 +40,26 @@ const deB64url = (t: string): Uint8Array => {
   return Uint8Array.from(s, (c) => c.charCodeAt(0));
 };
 
+/** Quantas vezes tirar um pedaço do fim (assinatura como "Enviado do meu iPhone") antes de desistir. */
+const MAX_PEDACOS_DESCARTADOS = 12;
+
+/**
+ * Depois de "DD1.": só o alfabeto base64url, com espaços e quebras de linha no meio; para no primeiro caractere
+ * de fora (aspas, ponto, emoji, letra acentuada). Palavras soltas depois do código ("Enviado do meu iPhone") usam
+ * o mesmo alfabeto, então tenta o trecho inteiro e vai tirando pedaços do fim: o gzip confere o próprio fim
+ * (tamanho e CRC) e recusa bytes a mais, então só o código exato descomprime.
+ */
+async function jsonDoCodigo(depoisDoPrefixo: string): Promise<string> {
+  const pedacos = (/^[A-Za-z0-9_\-\s]*/.exec(depoisDoPrefixo)?.[0] ?? '').split(/\s+/).filter(Boolean);
+  let erro: unknown = new Error('código vazio');
+  for (let n = pedacos.length; n >= 1 && n >= pedacos.length - MAX_PEDACOS_DESCARTADOS; n--) {
+    try {
+      return new TextDecoder().decode(await transformar(deB64url(pedacos.slice(0, n).join('')), new DecompressionStream('gzip')));
+    } catch (e) { erro = e; }
+  }
+  throw erro;
+}
+
 /** Código compacto. `semEventos` deixa só registros, revisões, nivelamento e histórias (cabe melhor num QR). */
 export async function codigoDeProgresso(p: Progress, now = new Date(), opcoes: { semEventos?: boolean } = {}): Promise<string> {
   const json = new TextEncoder().encode(JSON.stringify(envelope(p, now, opcoes)));
@@ -56,11 +76,8 @@ export async function lerProgresso(texto: string, now = new Date()): Promise<Pro
   const inicio = t.indexOf(PREFIXO);
   let bruto: unknown;
   try {
-    if (inicio >= 0) {
-      const corpo = t.slice(inicio + PREFIXO.length).replace(/\s+/g, '');
-      const json = new TextDecoder().decode(await transformar(deB64url(corpo), new DecompressionStream('gzip')));
-      bruto = JSON.parse(json);
-    } else bruto = JSON.parse(t);
+    if (inicio >= 0) bruto = JSON.parse(await jsonDoCodigo(t.slice(inicio + PREFIXO.length)));
+    else bruto = JSON.parse(t);
   } catch { throw new Error('Não consegui ler: o código ou o arquivo está incompleto ou não é do Detetive de Dados.'); }
   const env = bruto as Partial<Envelope> | null;
   if (!env || typeof env !== 'object' || env.formato !== FORMATO || typeof env.versao !== 'number') throw new Error('Este arquivo não é um progresso do Detetive de Dados.');

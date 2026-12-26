@@ -93,4 +93,20 @@ describe('transferência de progresso', () => {
     expect(textoDoResumo({ casos: 2, revisoes: 0, eventos: 0, historias: 0 })).toBe('Importado: 2 casos novos.');
     expect(textoDoResumo({ casos: 0, revisoes: 2, eventos: 0, historias: 1 })).toBe('Importado: 2 revisões e 1 história novas.');
   });
+
+  describe('código com texto depois dele', () => {
+    const casos: [string, (c: string) => string][] = [
+      ['assinatura do celular', (c) => `${c}\n\nEnviado do meu iPhone`],
+      ['entre aspas', (c) => `Segue: "${c}"`],
+      ['ponto final', (c) => `O código é ${c}.`],
+      ['emoji', (c) => `${c} 👍`],
+      ['quebrado em linhas e com assinatura', (c) => `${c.slice(0, 40)}\n${c.slice(40)}\n\n-- \nAbraço\nMeu Nome`],
+    ];
+    for (const [nome, embrulho] of casos) {
+      it(nome, async () => {
+        const p = progressoGrande(4, 6);
+        expect(await lerProgresso(embrulho(await codigoDeProgresso(p, NOW)), NOW)).toEqual(p);
+      });
+    }
+  });
 });
