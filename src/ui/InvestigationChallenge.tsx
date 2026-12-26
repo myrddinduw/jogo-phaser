@@ -7,6 +7,8 @@ import type { QueryResult, RunQuery, Verdict } from '../engine/types';
 import { ResultTable } from './ResultTable';
 import { emptyResultHint } from './logic';
 import { SchemaPanel } from './SchemaPanel';
+import { auroraSchema } from '../data/schema';
+import { tabelasVisiveis } from './missoes/telaDeMissao';
 import { SqlEditor } from './SqlEditor';
 import { ROTULOS_CONFIANCA, type Confianca, type ProgressEvent } from '../progress/model';
 import {
@@ -24,6 +26,8 @@ interface Props {
   previsaoAtiva?: boolean;
   /** Texto inicial do editor (a etapa seguinte começa com a consulta que passou na anterior). */
   sqlInicial?: string;
+  /** Mostrar no painel as tabelas das missões (com prefixo de camada): só para quem já abriu as missões. */
+  tabelasDeMissoes?: boolean;
 }
 
 type Acao = 'executar' | 'entregar';
@@ -34,7 +38,7 @@ const DECOREBA = 'Funciona na base de treino, mas não numa base parecida: sua c
 
 const motor = () => import('../engine/duckBrowser');
 
-export default function InvestigationChallenge({ c, onResult, semente = 1, previsaoAtiva = false, sqlInicial }: Props) {
+export default function InvestigationChallenge({ c, onResult, semente = 1, previsaoAtiva = false, sqlInicial, tabelasDeMissoes = false }: Props) {
   const [sqlText, setSqlText] = useState(sqlInicial ?? (c.tipo === 'achar-erro' ? c.consultaErrada! : '-- escreva sua consulta aqui\n'));
   const [busy, setBusy] = useState<null | 'executando' | 'conferindo'>(null);
   const [result, setResult] = useState<QueryResult | null>(null);
@@ -219,7 +223,7 @@ export default function InvestigationChallenge({ c, onResult, semente = 1, previ
       )}
       {avisoVazio && result && <p className="hint" role="status">💡 {avisoVazio}</p>}
       {result && <ResultTable result={result} destaque={veredito && !veredito.ok ? veredito.colunaSuspeita : undefined} />}
-      <SchemaPanel run={amostra} />
+      <SchemaPanel run={amostra} tabelas={tabelasVisiveis(auroraSchema(), tabelasDeMissoes)} />
     </section>
   );
 }

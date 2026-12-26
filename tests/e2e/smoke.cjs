@@ -1,7 +1,9 @@
 // Teste de ponta a ponta no Chromium headless sobre o `vite preview` (porta 4173): D1, D2 (d2-14 em etapas) e D3
-// (Câmara trancada e aberta, mapa, d3-03, trava de linhas, d3-15 em etapas, d3-02 com duas mini-tabelas no celular).
+// (Câmara trancada e aberta, mapa, d3-03, trava de linhas, d3-15 em etapas, d3-02 com duas mini-tabelas no celular) e as
+// missões de dados (Portal fechado, "Missão não encontrada", seção da Home, missão só de escolha no celular).
 const fs = require('fs');
 const { chromium } = require('playwright');
+const { parse: parseYaml } = require('yaml');
 const BASE = process.env.E2E_BASE || 'http://localhost:4173/'; // E2E_BASE: outro servidor
 const STORAGE_KEY = 'detetive.progress.v1';
 const CSV_CABECALHO = 'data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao,previsao,previsao_confianca,linhas_reais';
@@ -416,6 +418,181 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   await d3.waitForSelector('text=Pergunta 1 de');
   check((await d3.locator('.choice h3, .bugline h3').first().innerText()).includes('Qual condição liga cartoes k a clientes c?'), '#/nivelamento/3 mostra o primeiro item do D3');
   await d3Ctx.close();
+
+  // ---------- Missões de dados (Portal de Dados) ----------
+  // As missões vêm de content/missoes/*.yaml (lidas aqui com o pacote yaml). Os passos que dependem de uma missão
+  // de verdade só rodam se ela existir; o Portal fechado, "Missão não encontrada" e a seção da Home rodam sempre.
+  const MISSOES = fs.readdirSync('content/missoes').filter((f) => f.endsWith('.yaml')).sort()
+    .map((f) => parseYaml(fs.readFileSync(`content/missoes/${f}`, 'utf8'))).sort((a, b) => a.ordem - b.ordem);
+  const soEscolha = (m) => m.etapas.every((e) => e.tipo === 'escolha');
+  const D3_CONCEITOS = [...new Set(fs.readdirSync('content/d3').filter((f) => f.endsWith('.yaml'))
+    .flatMap((f) => parseYaml(fs.readFileSync(`content/d3/${f}`, 'utf8')).conceitos))];
+  const PROGRESSO_FASE3 = JSON.stringify({
+    records: { 'd1-15': resolvido('d1-15'), 'd2-18': resolvido('d2-18'), 'd3-18': resolvido('d3-18') },
+    reviews: {}, events: [], historias: {},
+    placement: { concepts: [...D1_CONCEITOS, ...D2_CONCEITOS, ...D3_CONCEITOS], updatedAt: '2026-12-26T10:00:00.000Z' },
+  });
+  const opcao = (page, texto) => page.getByRole('radio', { name: texto, exact: true });
+
+  // Sem progresso: nada de missões na Home; links diretos mostram o que falta, id desconhecido não vira tela vazia.
+  const semCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const sem = await semCtx.newPage();
+  watch(sem);
+  await sem.goto(BASE + '#/');
+  await sem.waitForSelector('#distrito-1');
+  check(await sem.locator('#missoes').count() === 0, 'missões: sem progresso, a Home não mostra a seção de missões');
+  await sem.goto(BASE + '#/missoes');
+  await sem.waitForSelector('.missoes-trancadas');
+  check((await sem.locator('main').innerText()).includes('Para abrir o Portal de Dados'), '#/missoes sem progresso mostra o que falta para abrir o Portal de Dados');
+  await sem.goto(BASE + '#/missao/m-99');
+  await sem.waitForSelector('text=Missão não encontrada');
+  check(true, '#/missao/m-99 mostra "Missão não encontrada"');
+  if (MISSOES.length > 0) {
+    await sem.goto(BASE + '#/missao/' + MISSOES[0].id);
+    await sem.waitForSelector('.missoes-trancadas');
+    check((await sem.locator('main').innerText()).includes('Para abrir o Portal de Dados') && await sem.locator('.case').count() === 0,
+      `#/missao/${MISSOES[0].id} sem progresso mostra o que falta, nunca a missão`);
+  }
+  await semCtx.close();
+
+  // Com o D3 aberto (fase 2): a seção aparece trancada, com o que falta.
+  const fase2Ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await fase2Ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, PROGRESSO_D3]);
+  const fase2 = await fase2Ctx.newPage();
+  watch(fase2);
+  await fase2.goto(BASE + '#/');
+  await fase2.waitForSelector('#missoes.trancado');
+  check((await fase2.locator('#missoes').innerText()).includes('Para abrir o Portal de Dados'), 'missões: com o D3 aberto, a Home mostra a seção trancada com o que falta');
+  await fase2Ctx.close();
+
+  // Fase 3 (D3 dominado e d3-18, sem ver a promoção): a seção abre com a lista de chamados.
+  const fase3Ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await fase3Ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, PROGRESSO_FASE3]);
+  const fase3 = await fase3Ctx.newPage();
+  watch(fase3);
+  await fase3.goto(BASE + '#/');
+  await fase3.waitForSelector('#missoes:not(.trancado)');
+  check(await fase3.locator('#missoes .missoes-lista li').count() === MISSOES.length,
+    `missões: na fase 3 a Home lista os ${MISSOES.length} chamados`);
+  if (MISSOES.length > 0) {
+    check((await fase3.locator('.today .chamado-aberto').innerText()).includes(MISSOES[0].chamado),
+      `Sessão de hoje mostra o chamado aberto ${MISSOES[0].chamado}`);
+  }
+  await fase3.goto(BASE + '#/missoes');
+  await fase3.waitForSelector('.missoes h2');
+  check(await fase3.locator('.missoes-trancadas').count() === 0, '#/missoes na fase 3 não mostra o Portal fechado');
+  const comSql = MISSOES.find((m) => !soEscolha(m));
+  if (comSql) {
+    await fase3.goto(BASE + '#/missao/' + comSql.id);
+    await fase3.waitForSelector('.case .missao-cabecalho');
+    check((await fase3.locator('.missao-cabecalho').innerText()).includes(comSql.chamado) && await fase3.locator('.concept').count() === 0,
+      `${comSql.id}: cabeçalho com o chamado, sem cartão de conceito aberto antes`);
+    check((await fase3.locator('.question.etapa').first().innerText()).startsWith(`Etapa 1 de ${comSql.etapas.length}`), `${comSql.id}: abre na etapa 1`);
+    const etapa1 = comSql.etapas[0];
+    if (etapa1.tipo !== 'escolha') {
+      // O painel de tabelas mostra as tabelas das missões a quem já abriu as missões.
+      await fase3.waitForSelector('details.schema');
+      check(await fase3.locator('details.schema .schema-table strong:text-is("controle_cargas")').count() === 1,
+        'painel de tabelas: com as missões abertas mostra as tabelas com camada');
+      await typeSql(fase3, etapa1.consulta_oficial.replace(/\s+/g, ' ').trim());
+      await entregarPrevendo(fase3, '2–10');
+      await fase3.waitForSelector(`text=Etapa 1 de ${comSql.etapas.length} certa`, { timeout: 90000 });
+      const rec = await fase3.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k)).records[id], [STORAGE_KEY, comSql.id]);
+      check(!rec || !rec.solved, `${comSql.id}: a etapa 1 de SQL certa não resolve a missão`);
+      await fase3.click('text=Ir para a etapa 2');
+      await fase3.waitForSelector(`.question.etapa >> text=Etapa 2 de ${comSql.etapas.length}`);
+      check(true, `${comSql.id}: a etapa 2 abre depois da etapa 1`);
+      // Até o fim: consultas digitadas, decisões tocadas pelo texto.
+      const total = comSql.etapas.length;
+      for (let j = 1; j < total; j++) {
+        const e = comSql.etapas[j];
+        if (e.tipo === 'escolha') {
+          await opcao(fase3, e.opcoes[e.resposta]).click();
+          await fase3.click('text=Confirmar resposta');
+        } else {
+          await typeSql(fase3, e.consulta_oficial.replace(/\s+/g, ' ').trim());
+          await entregarPrevendo(fase3, '2–10');
+        }
+        if (j < total - 1) {
+          await fase3.waitForSelector(`text=Etapa ${j + 1} de ${total} certa`, { timeout: 90000 });
+          await fase3.click(`text=Ir para a etapa ${j + 2}`);
+        }
+      }
+      await fase3.waitForSelector('text=Missão resolvida!', { timeout: 90000 });
+      const depois = MISSOES[MISSOES.indexOf(comSql) + 1];
+      const saida = fase3.locator('.verdict.right a.button').last();
+      check(await saida.getAttribute('href') === (depois ? `#/missao/${depois.id}` : '#/missoes')
+        && (await saida.innerText()).startsWith(depois ? 'Próxima missão' : 'Voltar às missões'),
+        `${comSql.id}: "Missão resolvida!" com ${depois ? 'Próxima missão → ' + depois.id : 'Voltar às missões'}`);
+      check((await fase3.locator('.verdict.right').innerText()).includes('Solução oficial') && await fase3.locator('.dominio-linha').count() === 0,
+        `${comSql.id}: solução oficial por etapa, sem linha de domínio`);
+    }
+  }
+  // Fase 2: o painel de tabelas dos casos não mostra as tabelas das missões.
+  const fase2bCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await fase2bCtx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, PROGRESSO_D3]);
+  const fase2b = await fase2bCtx.newPage();
+  watch(fase2b);
+  await openCase(fase2b, 'd3-03');
+  await fase2b.waitForSelector('details.schema');
+  const tabelasPainel = await fase2b.locator('details.schema .schema-table strong').allTextContents();
+  check(tabelasPainel.includes('clientes') && tabelasPainel.includes('liquidacoes') && !tabelasPainel.some((t) => /^(bruta|tratada|analitica|controle)_/.test(t)),
+    `painel de tabelas: antes das missões, só o banco de treinamento (${tabelasPainel.join(', ')})`);
+  await fase2bCtx.close();
+  await fase3Ctx.close();
+
+  // Celular (modo leve) na fase 3: missão só de escolha joga inteira, sem baixar .wasm; errar duas vezes revela e segue.
+  const missCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await missCelCtx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, PROGRESSO_FASE3]);
+  const missCel = await missCelCtx.newPage();
+  watch(missCel);
+  const pesadosMissao = [];
+  missCel.on('request', (r) => { const u = r.url(); if (/\.wasm(\?|$)/.test(u) || /CityMap|duckBrowser|duckdb|InvestigationChallenge|phaser|codemirror/i.test(u)) pesadosMissao.push(u); });
+  await missCel.goto(BASE + '#/missoes');
+  await missCel.waitForSelector('.missoes h2');
+  if (comSql) {
+    const linha = missCel.locator('.missoes-lista li', { hasText: comSql.chamado });
+    check((await linha.innerText()).includes('📌 para o computador'), `celular: ${comSql.id} (com SQL) fica com 📌 para o computador`);
+    await missCel.goto(BASE + '#/missao/' + comSql.id);
+    await missCel.waitForSelector('.desktop-only');
+    check(await missCel.locator('.desktop-only').innerText().then((t) => t.includes('Esta missão é para o computador')), `celular: ${comSql.id} mostra o aviso de computador`);
+  }
+  const leve = MISSOES.find(soEscolha);
+  if (leve) {
+    await missCel.goto(BASE + '#/missao/' + leve.id);
+    await missCel.waitForSelector('.case .missao-cabecalho');
+    const n = leve.etapas.length;
+    for (let j = 0; j < n; j++) {
+      const e = leve.etapas[j];
+      const erradas = e.opcoes.filter((_, i) => i !== e.resposta);
+      if (j === 0 && n > 1 && erradas.length >= 2) {
+        // Errar duas vezes a primeira etapa: a resposta aparece, conta como erro e a missão segue (não resolve).
+        await opcao(missCel, erradas[0]).click();
+        await missCel.click('text=Confirmar resposta');
+        await missCel.waitForSelector('text=você segue para a próxima etapa');
+        await opcao(missCel, erradas[1]).click();
+        await missCel.click('text=Confirmar resposta');
+        await missCel.waitForSelector('.etapa-certa >> text=veja a resposta');
+        const rec = await missCel.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k)).records[id], [STORAGE_KEY, leve.id]);
+        check(rec && !rec.solved && rec.wrongAttempts === 2 && !rec.revelado,
+          `${leve.id}: errar duas vezes a etapa 1 revela a resposta, conta 2 erros e a missão não fica resolvida (${JSON.stringify(rec)})`);
+        check((await missCel.locator('.etapa-certa').innerText()).includes(e.opcoes[e.resposta]), `${leve.id}: a resposta da etapa 1 aparece`);
+      } else {
+        await opcao(missCel, e.opcoes[e.resposta]).click();
+        await missCel.click('text=Confirmar resposta');
+      }
+      if (j < n - 1) {
+        if (j > 0 || erradas.length < 2) await missCel.waitForSelector(`text=Etapa ${j + 1} de ${n} certa`);
+        await missCel.click(`text=Ir para a etapa ${j + 2}`);
+      }
+    }
+    await missCel.waitForSelector('text=Missão resolvida!');
+    const rec = await missCel.evaluate(([k, id]) => { const p = JSON.parse(localStorage.getItem(k)); return { r: p.records[id], rev: p.reviews[id] }; }, [STORAGE_KEY, leve.id]);
+    check(rec.r?.solved === true && !rec.rev, `${leve.id}: resolvida no celular, sem entrar na revisão`);
+    check(await missCel.evaluate((id) => localStorage.getItem('detetive:etapa:' + id), leve.id) === null, `${leve.id}: resolvida, a etapa guardada é apagada`);
+  }
+  check(pesadosMissao.length === 0, `celular: missões no modo leve não baixam .wasm, DuckDB nem editor (${pesadosMissao.join(', ')})`);
+  await missCelCtx.close();
 
   // Celular no modo completo: a trava também responde em segundos.
   const phoneFullCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

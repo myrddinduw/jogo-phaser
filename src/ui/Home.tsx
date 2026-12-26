@@ -7,6 +7,8 @@ import { useProgress } from '../progress/useProgress';
 import { routeToHash } from '../app/router';
 import { CENTRO_SELECAO, DISTRICTS } from '../map/districts';
 import { SessaoDeHoje } from './SessaoDeHoje';
+import { ListaDeMissoes, PortalFechado, TEXTO_MISSOES } from './missoes/MissoesScreen';
+import { secaoDeMissoes } from './missoes/telaDeMissao';
 import { Stars } from './Stars';
 
 const CityMap = lazy(() => import('../map/CityMap'));
@@ -37,6 +39,7 @@ export function Home({ light }: { light: boolean }) {
   // O próximo distrito com casos que ainda está trancado: aparece na lista com o que falta para abrir.
   const trancado = DISTRICTS.find((d) => casesOfDistrict(d.numero).length > 0 && !isDistrictUnlocked(d.numero, progress, cases));
   const abrirTrancado = trancado ? comoAbrirDistrito(trancado.numero, progress, cases) : null;
+  const missoes = secaoDeMissoes(progress, cases);
 
   return (
     <div className="home">
@@ -53,6 +56,14 @@ export function Home({ light }: { light: boolean }) {
         <p className="muted">{CENTRO_SELECAO.tema}. Preparação para processos seletivos de estágio e trainee.</p>
         <a className="button" href={CENTRO_SELECAO.href}>Entrar no Centro de Seleção</a>
       </section>
+
+      {missoes.tipo !== 'nada' && (
+        <section className={missoes.tipo === 'aberta' ? 'district missoes' : 'district missoes trancado'} id="missoes">
+          <h2>{missoes.tipo === 'aberta' ? '📨' : '🔒'} Missões de dados</h2>
+          <p className="muted">{TEXTO_MISSOES}</p>
+          {missoes.tipo === 'aberta' ? <ListaDeMissoes progress={progress} light={light} /> : <PortalFechado texto={missoes.texto} fracao={missoes.fracao} />}
+        </section>
+      )}
 
       {abertos.map((d) => {
         const cs = casesOfDistrict(d.numero);

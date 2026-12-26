@@ -192,3 +192,8 @@ h1.sr-only:focus { outline: none; }
 .transferencia-campo { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
 .transferencia-campo textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: 13px; word-break: break-all; resize: vertical; }
 .transferencia-erro { color: var(--bad); }
+
+/* Missões de dados (seção da Home, #/missoes, #/missao/<id> e a linha da Sessão de hoje): só variáveis, sem cor fixa. */
+.chamado-aberto { margin: 8px 0 0; }
+.missao-cabecalho { overflow-wrap: anywhere; }
+.missoes-trancadas { margin-top: 8px; }
