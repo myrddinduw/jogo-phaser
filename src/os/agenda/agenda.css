@@ -2,7 +2,8 @@
 .os-agenda-semana { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .os-agenda-dia { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel2); color: var(--text); min-width: 0; }
 .os-agenda-hoje { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.os-agenda-rotulo { font-weight: 600; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* O rótulo quebra linha ("amanhã, dom., 27/12") em vez de cortar com reticências. */
+.os-agenda-rotulo { font-weight: 600; font-size: 0.85rem; overflow-wrap: anywhere; }
 .os-agenda-n { font-size: 0.85rem; }
 .os-agenda-livre .os-agenda-n { color: var(--muted); }
 @container (max-width: 700px) { .os-agenda-semana { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

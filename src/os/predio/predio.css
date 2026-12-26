@@ -21,4 +21,4 @@
 .os-predio-conceitos li { margin: 2px 0; break-inside: avoid; }
 .os-predio-dominado > span { color: var(--ok); font-weight: 700; }
 .os-predio-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-@media (max-width: 700px) { .os-predio { grid-template-columns: 1fr; } }
+@container (max-width: 560px) { .os-predio { grid-template-columns: 1fr; } }

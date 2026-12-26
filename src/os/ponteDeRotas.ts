@@ -1,4 +1,5 @@
 import type { Route } from '../app/router';
+import { parseRoute } from '../app/router';
 import type { ParamsJanela, TipoJanela } from './janelas/tipos';
 
 /** Hash que abre o AuroraOS no navegador (rota de teste; no app instalado ele abre sempre). */
@@ -17,4 +18,23 @@ export function pedidoDaRota(r: Route): { janela: TipoJanela; params: ParamsJane
     case 'inicio': return null;
     default: return r.name.startsWith('selecao') ? { janela: 'rh', params: { rota: r } } : null;
   }
+}
+
+/** Link para o início do site (`#/`, `#` ou vazio): "Voltar ao início", "← Sessão de hoje", "Voltar". */
+export function ehLinkDoInicio(href: string): boolean {
+  return href === '' || href === '#' || href === '#/';
+}
+
+export type AcaoDaPonte = { tipo: 'janela'; janela: TipoJanela; params: ParamsJanela } | { tipo: 'sessao' } | { tipo: 'site' };
+
+/**
+ * O que a ponte faz com o hash atual. `comeco`: o AuroraOS acabou de montar (a mesa já mostra a Sessão de hoje).
+ * `#/` depois disso (Voltar do navegador, link sem clique numa janela) mostra a Sessão de hoje, o início do site;
+ * `#/site` recarrega no site; `#/os` e rotas desconhecidas não fazem nada.
+ */
+export function acaoDaPonte(hash: string, comeco: boolean): AcaoDaPonte | null {
+  if (hash === '#/site') return { tipo: 'site' };
+  if (ehLinkDoInicio(hash)) return comeco ? null : { tipo: 'sessao' };
+  const pedido = pedidoDaRota(parseRoute(hash));
+  return pedido ? { tipo: 'janela', ...pedido } : null;
 }

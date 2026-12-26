@@ -18,6 +18,7 @@ import { Mesa } from './Mesa';
 import { Moldura } from './Moldura';
 import { EVENTO_PERFIL, lerPerfil, type PerfilLocal } from './perfil';
 import { cssDasCoresFixas, variaveisDoTema } from './temas';
+import { desviarRolagemParaJanela } from './rolagem';
 import { usePonteDeRotas } from './usePonteDeRotas';
 import { WidgetSessao } from './WidgetSessao';
 
@@ -49,7 +50,8 @@ function AreaDeTrabalho({ abrirAoEntrar }: { abrirAoEntrar?: TipoJanela }) {
     setSessaoAberta(false);
     despachar({ tipo: 'abrir', janela, params });
   }, []);
-  usePonteDeRotas(abrir);
+  const mostrarSessao = useCallback(() => setSessaoAberta(true), []);
+  usePonteDeRotas(abrir, mostrarSessao);
 
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
@@ -74,6 +76,8 @@ function AreaDeTrabalho({ abrirAoEntrar }: { abrirAoEntrar?: TipoJanela }) {
       <Mesa abrir={(t) => abrir(t)}>
         {estado.janelas.map((j, i) => (
           <Moldura key={j.tipo} janela={j} ativa={estado.focada === j.tipo} camada={i + 1} abrir={abrir}
+            tocada={() => setSessaoAberta(false)}
+            voltarAoInicio={() => { despachar({ tipo: 'fechar', janela: j.tipo }); setSessaoAberta(true); }}
             focar={() => despachar({ tipo: 'focar', janela: j.tipo })} fechar={() => despachar({ tipo: 'fechar', janela: j.tipo })}
             minimizar={() => despachar({ tipo: 'minimizar', janela: j.tipo })} encaixar={(encaixe) => despachar({ tipo: 'encaixar', janela: j.tipo, encaixe })} />
         ))}
@@ -112,6 +116,7 @@ export default function AuroraOS() {
     return () => { window.removeEventListener(EVENTO_PERFIL, reler); window.removeEventListener('storage', reler); };
   }, []);
   useEffect(() => { document.title = 'AuroraOS · Banco Aurora'; }, []);
+  useEffect(() => desviarRolagemParaJanela(window), []);
 
   const tema = perfil?.tema ?? 'corporativo';
   const entrar = (p: PerfilLocal, abrir?: TipoJanela) => { setPerfil(p); marcarExpediente(); setEntrada({ abrir }); };

@@ -10,10 +10,25 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `npm run typecheck` · `npm run build`
 - `npm run e2e` — build + testes de ponta a ponta no Chromium (computador e celular): `tests/e2e/smoke.cjs` (casos do D1, do D2 e do D3: d2-14 e d3-15 em duas etapas, Câmara trancada e aberta no
   mapa, d3-02 com duas mini-tabelas no celular, trava do produto acidental) e
-  `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve)
-- `bash scripts/screenshot.sh [pasta]` — screenshots de computador e celular
+  `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve) e
+  `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas e o expediente completo em 1280×720 e 1920×1080 nos dois
+  temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Relatório, crachá
+  exportando e importando, promoção — com auditoria de texto cortado, contraste AA e link fora da ponte em cada janela,
+  maximizada e em meia tela; `SHOTS=<pasta>` salva as telas, `COMBOS=retro-1280x720` roda só uma combinação)
+- `bash scripts/screenshot.sh [pasta]` — screenshots de computador, celular e do AuroraOS (1280×720 e 1920×1080, dois temas)
+- `npm run desktop` — empacota o app desktop (Electron) a partir do build: `scripts/desktop.sh` (padrão AppImage e .deb;
+  `bash scripts/desktop.sh --win nsis zip` no Windows); saída em `desktop/release/` (`linux-unpacked/` é o que a fumaça usa).
+  Instala `desktop/node_modules` com `npm ci --prefix desktop` se faltar
+- `npm run desktop:fumaca` — fumaça do app empacotado sob `xvfb-run` (Playwright `_electron`): endurecimento (origem
+  `app://detetive/`, CSP, sem Node no renderer, só o DuckDB "eh", nada de rede, só `https:` sai para o navegador) e o fluxo
+  do AuroraOS (login, d1-01 no Correio, "Copiar código" chega à área de transferência com `DD1.`, segunda abertura com o
+  mesmo crachá). Num contêiner que roda como root: `DETETIVE_SEM_SANDBOX=1 npm run desktop:fumaca` (acrescenta
+  `--no-sandbox`). Telas em `desktop/shots/`
 - O e2e e os screenshots sobem o `vite preview` na 4173 por `scripts/preview.sh` (PID do próprio vite, derrubado no
   fim, também em falha ou Ctrl+C). Se a 4173 já estiver ocupada, param com aviso e não derrubam o outro processo
+- CI: `.github/workflows/desktop.yml` (push em `computador-banco` e manual) testa, empacota no Ubuntu (AppImage, .deb) e no
+  Windows (NSIS, .zip), roda a fumaça nos dois e guarda pacotes e telas como artifacts; sem segredos, sem assinar, sem
+  publicar release (`--publish never`). No Ubuntu 24.04 a fumaça desliga `kernel.apparmor_restrict_unprivileged_userns`
 - `bash scripts/build-artifact.sh` — build para publicar como página do claude.ai (só o DuckDB "eh", com o `.wasm` em gzip,
   descompactado no navegador, para caber no limite de 32 MiB por arquivo)
 
@@ -49,6 +64,34 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `content/cases/*.yaml` — cases da Sala de Cases; `content/entrevista/*.yaml` — modelos STAR, perguntas comportamentais
   e cartões técnicos
 - `tests/node/duckNode.ts` — DuckDB em Node para testes
+- `src/os/` — AuroraOS, o computador do banco (carregado só por `import()` a partir do `App.tsx`; o site e o celular
+  nunca baixam o pacote nem as fontes dele). Abre em `#/os` no navegador (rota de teste; `#/site` volta) e sempre no app
+  instalado (`escolherCasca` em `src/app/casca.ts`). Casca: `AuroraOS.tsx` (crachá → mesa), `Login`, `Mesa`,
+  `BarraDeTarefas`, `Moldura` (janela com encaixe só por CSS: máximo, meia tela à esquerda/direita; limite de erro
+  por janela), `WidgetSessao` (Sessão de hoje por cima das janelas; some ao tocar numa janela). Lógica pura em
+  `janelas/` (gerenciador, atalhos Ctrl+F4/F6/F7/F8/F10 e F6 — o resto das teclas fica com o editor), `temas.ts`
+  (Corporativo e Retrô; `CORES_FIXAS`), `perfil.ts` (nome e tema só no aparelho, `detetive.os.perfil`), `apps.ts`
+  (títulos e ícones) e `registro.ts` (`import.meta.glob('./apps/*.tsx')`)
+- Janela nova = `src/os/apps/<tipo>.tsx` com `export default` recebendo `PropsConteudoJanela` (`params`, `abrir`,
+  `fechar`, `ativa`), o tipo em `TIPOS_JANELA` (`janelas/tipos.ts`) e em `APPS`; CSS próprio com classes `os-<tipo>-…` e
+  só as variáveis de `variaveisDoTema` (nada de cor fixa). `tests/os/integracao.test.ts` exige um arquivo por tipo e
+  proíbe `src/os` de importar o mapa (`CityMap`, `CityScene`) ou o Phaser: o Prédio substitui o mapa. As telas do site
+  entram sem mudança (`light={false}`); o corpo da janela já dá a margem (Correio e Terminal ocupam o corpo todo)
+- Ponte de rotas (`ponteDeRotas.ts`, `usePonteDeRotas.ts`): os links `#/…` das telas do site viram janelas
+  (`#/caso/<id>` → Correio, `#/revisao` → Agenda, `#/selecao/…` → Intranet RH, `#/nivelamento/<n>`, `#/perfil` →
+  Meu crachá) e o hash volta para `#/os` com `replaceState`, para o mesmo link funcionar de novo. `#/` (início do site:
+  "Voltar ao início", "← Sessão de hoje") clicado dentro de uma janela fecha a janela e mostra a Sessão de hoje; `#/`
+  pelo Voltar do navegador só mostra a Sessão de hoje. O `window.scrollTo(0, 0)` das telas do site vira topo do corpo
+  da janela ativa (`rolagem.ts`, áreas com `data-rolagem-principal`)
+- Carreira (`src/progress/carreira.ts`): fase, cargo e selo do ambiente são **calculados** do progresso
+  (`estadoDaCarreira`); o único dado novo no progresso é `promocoesVistas` (união na mescla e na importação). Concluir a
+  conversa de promoção (`concluirPromocao`) marca a promoção vista e põe as perguntas técnicas na revisão (`tec:…`)
+- Transferência de progresso (`src/progress/transferencia.ts`, tela `TransferenciaProgresso` no Perfil do site e no
+  Meu crachá): arquivo `.json` ou código `DD1.` (gzip + base64url), importado por mescla (nada regride)
+- `desktop/` — app Electron: `main.cjs` (protocolo `app://detetive/` servindo `desktop/web/`, CSP por cabeçalho,
+  `contextIsolation`, `sandbox`, permissões negadas exceto escrever na área de transferência, instância única),
+  `preload.cjs` (só `window.detetiveDesktop = { plataforma, versao }`), `seguranca.cjs` (CSP, caminhos, links e
+  permissões, testado em `tests/desktop.test.ts`), `teste-fumaca.cjs` e `package.json` (versões fixas, fuses)
 
 ## Como criar um caso
 1. Copie um YAML parecido em `content/d<N>/` (nome `NN-titulo-curto.yaml`; tipos: investigacao, prever-saida,
@@ -200,9 +243,12 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 
 ## Regras
 - Lógica nova com teste antes (TDD). Conteúdo novo sempre passa no `npm test`.
+- Cor fixa nova no CSS de `src/ui/` precisa de substituta nos dois temas do AuroraOS em `CORES_FIXAS` (`src/os/temas.ts`);
+  `tests/os/temas.test.ts` falha até ela entrar. O e2e do AuroraOS audita o contraste das telas reaproveitadas
 - Tudo precisa funcionar com toque. O modo leve não pode baixar nenhum `.wasm` nem carregar DuckDB, Phaser ou o editor, e precisa ficar
   interativo em até 3 s no servidor local (o e2e confere e imprime o tempo).
-- Antes de dizer que algo está pronto: `npm test && npm run build && npm run e2e`.
+- Antes de dizer que algo está pronto: `npm test && npm run build && npm run e2e` (mexeu em `desktop/` ou no AuroraOS:
+  também `npm run desktop && npm run desktop:fumaca`).
 - Sessão na nuvem é efêmera: commit e push ao fim de cada etapa.
 - Sem segredos no repositório. `VITE_SUPABASE_*` são públicas; a proteção é a RLS (`supabase/migrations/`).
 - Dados 100% sintéticos. Assets só originais ou com licença livre (`public/assets/CREDITS.md`).

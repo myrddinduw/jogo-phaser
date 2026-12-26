@@ -1,7 +1,10 @@
 // Teste de ponta a ponta da casca do AuroraOS (computador do banco) no Chromium headless sobre o `vite preview`:
 // login com crachá, mesa, barra de tarefas, molduras, atalhos, ponte de rotas e o site sem o pacote do AuroraOS.
+// Depois, o expediente completo em 1280×720 e 1920×1080 nos dois temas: Correio (d1-01 resolvido e "Próximo caso →"),
+// Terminal, Arquivos, Manual, Agenda, Intranet RH, Prédio, Relatório, Meu crachá (exportar e importar) e a conversa de
+// promoção; cada janela maximizada e em meia tela passa por uma auditoria de texto cortado e de contraste (WCAG AA).
 // Roda depois do smoke e da Trilha (scripts/e2e.sh). Cada verificação imprime ✓ ou ✗; sai com código 1 se alguma
-// falhar. SHOTS=<pasta>: salva telas de 1280×720 e 1920×1080 nos dois temas.
+// falhar. SHOTS=<pasta>: salva as telas. COMBOS=corporativo-1280x720,…: só essas combinações do expediente completo.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -24,6 +27,15 @@ const check = (cond, msg) => (cond ? ok(msg) : falha(msg));
 async function etapa(nome, f) {
   try { await f(); } catch (e) { falha(`${nome}: ${String(e.message).split('\n')[0]}`); }
 }
+/** Fecha as janelas e o widget: a etapa seguinte começa com a mesa limpa, mesmo depois de uma falha. */
+async function limparMesa(page) {
+  for (let i = 0; i < 12 && await page.locator('section[role="dialog"]').count(); i++) {
+    const s = page.locator('section[role="dialog"]').last();
+    if (await s.isHidden()) await page.click(`.os-barra-app[data-app="${await s.getAttribute('data-janela')}"]`);
+    await page.locator('section[role="dialog"]:visible button[aria-label="Fechar (Ctrl+F4)"]').last().click();
+  }
+  if (await page.locator('.os-sessao').count()) await page.click('.os-sessao-fechar');
+}
 
 async function entrar(page, nome = 'Alex M.') {
   await page.waitForSelector('.os-login');
@@ -39,6 +51,112 @@ const focada = async (page) => page.evaluate(() => document.querySelector('.os-b
 async function pedir(page, hash, tipo) {
   await page.evaluate((h) => { location.hash = h; }, hash);
   await janela(page, tipo).waitFor();
+}
+
+const STORAGE_KEY = 'detetive.progress.v1';
+const resolvido = (id) => ({ caseId: id, solved: true, hintsUsed: 0, wrongAttempts: 0, errosTolerados: 2, versaoRegra: 2, solvedAt: '2026-12-20T10:00:00.000Z', updatedAt: '2026-12-20T10:00:00.000Z' });
+const D1_CONCEITOS = ['select-colunas', 'where-filtros', 'ordenacao-limite', 'null-logica', 'operadores-logicos', 'qualidade-dados'];
+const D2_CONCEITOS = ['agregacao', 'contagem-distinta', 'group-by', 'having', 'case-when', 'media-de-medias'];
+const D3_CONCEITOS = ['chaves', 'inner-join', 'cardinalidade', 'left-join', 'anti-join', 'self-join'];
+const progresso = (records, concepts, reviews = {}) => JSON.stringify({
+  records: Object.fromEntries(records.map((id) => [id, resolvido(id)])), reviews, events: [], historias: {},
+  placement: { concepts, updatedAt: '2026-12-20T10:00:00.000Z' },
+});
+/** D1 e D2 dominados com os chefes: andar 3 aberto (fase 2, HOMOLOGAÇÃO), uma revisão vencida do d1-01. */
+const PROGRESSO_ANDAR3 = progresso(['d1-01', 'd1-15', 'd2-18'], [...D1_CONCEITOS, ...D2_CONCEITOS],
+  { 'd1-01': { caseId: 'd1-01', step: 1, due: '2026-12-20', updatedAt: '2026-12-19T10:00:00.000Z' } });
+/** D3 dominado e d3-18 resolvido: fase 3 e a primeira conversa de promoção pendente. */
+const PROGRESSO_PROMOCAO = progresso(['d1-15', 'd2-18', 'd3-18'], [...D1_CONCEITOS, ...D2_CONCEITOS, ...D3_CONCEITOS]);
+const PROGRESSO_D2 = progresso(['d1-15'], D1_CONCEITOS);
+
+async function digitarSql(page, raiz, sql) {
+  const ed = page.locator(`${raiz} .cm-content`);
+  await ed.waitFor();
+  await ed.click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type(sql);
+  await page.keyboard.press('Escape'); // fecha o autocompletar
+}
+async function passarCartoes(page, raiz) {
+  await page.waitForSelector(`${raiz} .case`);
+  const b = page.locator(`${raiz} >> text=Entendi, ir para o caso`);
+  while (await b.count()) { await b.first().click(); await page.waitForTimeout(50); }
+}
+/** Perfil já criado (o login só pede "Entrar no expediente") e, opcionalmente, um progresso semeado. */
+async function novoContexto(browser, { w, h, tema = 'corporativo', prog = null, extra = {} }) {
+  const c = await browser.newContext({ viewport: { width: w, height: h }, ...extra });
+  await c.addInitScript(([k, t, kp, p]) => {
+    if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ nome: 'Alex M.', tema: t, criadoEm: '2026-12-26T10:00:00.000Z' }));
+    if (p && !localStorage.getItem(kp)) localStorage.setItem(kp, p);
+  }, [CHAVE_PERFIL, tema, STORAGE_KEY, prog]);
+  return c;
+}
+
+/**
+ * Auditoria da tela: texto cortado por um contêiner que esconde o excesso (reticências de propósito na prévia do
+ * e-mail, no nome da janela e no botão da barra ficam de fora), texto que passa da borda do contêiner com rolagem
+ * (tabelas e código rolam de propósito) e contraste do texto com o fundo abaixo de 4,5:1 (3:1 em texto grande).
+ */
+async function auditar(page) {
+  return page.evaluate(() => {
+    const parse = (c) => {
+      let m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(c);
+      if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+      m = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/.exec(c);
+      if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : +m[4]];
+      return null;
+    };
+    const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const razao = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    const misturar = (cima, baixo) => [0, 1, 2].map((i) => cima[i] * cima[3] + baixo[i] * (1 - cima[3])).concat(1);
+    const raiz = document.querySelector('.os');
+    // Fundo efetivo: camadas de cor até a primeira opaca; com imagem ou degradê no caminho (fora a mesa), não dá para medir.
+    const fundo = (el) => {
+      const camadas = [];
+      for (let e = el; e; e = e.parentElement) {
+        const cs = getComputedStyle(e);
+        if (cs.backgroundImage !== 'none' && e !== raiz) return null;
+        const c = parse(cs.backgroundColor);
+        if (c && c[3] > 0) { camadas.push(c); if (c[3] >= 1) break; }
+      }
+      let cor = camadas.pop();
+      if (!cor || cor[3] < 1) return null;
+      while (camadas.length) cor = misturar(camadas.pop(), cor);
+      return cor;
+    };
+    const desc = (el) => `${el.tagName.toLowerCase()}${[...el.classList].map((c) => '.' + c).join('')} "${(el.innerText || el.value || '').trim().replace(/\s+/g, ' ').slice(0, 50)}"`;
+    const visivel = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && +cs.opacity > 0.05; };
+    const DE_PROPOSITO = '.sr-only, .os-correio-previa, .os-janela-nome, .os-barra-app-nome, .os-sessao-titulo h2, .cm-editor, svg';
+    const achados = [];
+    for (const el of raiz.querySelectorAll('*')) {
+      if (el.closest(DE_PROPOSITO) || !visivel(el)) continue;
+      const temTexto = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!temTexto) continue;
+      const cs = getComputedStyle(el);
+      if ((el.scrollWidth > el.clientWidth + 1 && /hidden|clip/.test(cs.overflowX)) || (el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 2 && /hidden|clip/.test(cs.overflowY)))
+        achados.push(`cortado: ${desc(el)}`);
+      if (!el.closest('table, .table-wrap, pre, .code')) {
+        for (let a = el.parentElement; a && a !== raiz; a = a.parentElement) {
+          if (!/auto|scroll|hidden|clip/.test(getComputedStyle(a).overflowX)) continue;
+          const r = el.getBoundingClientRect(), j = a.getBoundingClientRect();
+          if (r.right > j.right + 1 || r.left < j.left - 1) achados.push(`passa da borda: ${desc(el)}`);
+          break;
+        }
+      }
+      const cor = parse(cs.color), bg = fundo(el);
+      if (cor && bg && !el.closest('button:disabled, [aria-disabled="true"]')) {
+        const r = razao(cor[3] < 1 ? misturar(cor, bg) : cor, bg);
+        const grande = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.6 && +cs.fontWeight >= 700);
+        if (r < (grande ? 3 : 4.5)) achados.push(`contraste ${r.toFixed(2)}: ${desc(el)} (${cs.color})`);
+      }
+    }
+    // Link que sai do jogo sem ser https (os `#/…` passam pela ponte de rotas).
+    for (const a of raiz.querySelectorAll('a[href]')) {
+      const h = a.getAttribute('href');
+      if (visivel(a) && !h.startsWith('#') && !h.startsWith('https:')) achados.push(`link fora da ponte: ${h}`);
+    }
+    return [...new Set(achados)];
+  });
 }
 
 (async () => {
@@ -165,7 +283,8 @@ async function pedir(page, hash, tipo) {
     check(await page.locator('.topbar').count() === 0 && await page.evaluate(() => location.hash) === '#/os', '#/perfil abre o Meu crachá, sem o site, e o hash volta para #/os');
     await page.evaluate(() => { location.hash = '#/'; });
     await page.waitForFunction(() => location.hash === '#/os');
-    check(await page.locator('.topbar').count() === 0 && await page.locator('.os-barra').count() === 1, '#/ continua no AuroraOS');
+    check(await page.locator('.topbar').count() === 0 && await page.locator('.os-barra').count() === 1 && await page.locator('.os-sessao').count() === 1,
+      '#/ continua no AuroraOS e mostra a Sessão de hoje (o início)');
     await page.goBack();
     await page.waitForTimeout(200);
     check(await page.locator('.topbar').count() === 0 && await page.locator('.os-barra').count() === 1, 'Voltar do navegador continua no AuroraOS');
@@ -225,35 +344,314 @@ async function pedir(page, hash, tipo) {
     }
   });
 
-  if (SHOTS) {
-    fs.mkdirSync(SHOTS, { recursive: true });
-    for (const tema of ['corporativo', 'retro']) {
-      for (const [w, h] of [[1280, 720], [1920, 1080]]) {
-        await etapa(`telas ${tema} ${w}×${h}`, async () => {
-          const c = await browser.newContext({ viewport: { width: w, height: h } });
-          await c.addInitScript(([k, t]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ nome: 'Alex M.', tema: t, criadoEm: '2026-12-26T10:00:00.000Z' })); }, [CHAVE_PERFIL, tema]);
-          const p = await c.newPage();
-          await p.goto(BASE + '#/os');
-          await p.waitForSelector('.os-login');
-          await p.waitForTimeout(300);
-          await p.screenshot({ path: path.join(SHOTS, `${tema}-${w}x${h}-1-login.png`) });
-          await entrar(p);
-          await p.waitForTimeout(300);
-          await p.screenshot({ path: path.join(SHOTS, `${tema}-${w}x${h}-2-mesa.png`) });
-          await p.click('.os-icone-mesa[data-app="correio"]');
-          await janela(p, 'correio').waitFor();
-          await p.keyboard.press('Control+F7');
-          await pedir(p, '#/revisao', 'agenda');
-          await p.keyboard.press('Control+F8');
-          await p.click('.os-barra-sessao');
-          await p.waitForTimeout(800);
-          await p.screenshot({ path: path.join(SHOTS, `${tema}-${w}x${h}-3-janelas.png`) });
-          await c.close();
-        });
+  // ---------- Expediente completo, em 1280×720 e 1920×1080 nos dois temas ----------
+  const COMBOS = (process.env.COMBOS || 'corporativo-1280x720,retro-1280x720,corporativo-1920x1080,retro-1920x1080').split(',');
+  if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+  for (const combo of COMBOS) {
+    const [tema, tam] = combo.split('-');
+    const [w, h] = tam.split('x').map(Number);
+    const tag = `[${tema} ${w}×${h}]`;
+    const foto = async (p, nome) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${tema}-${w}x${h}-${nome}.png`) }); };
+    /** Auditoria da tela na hora; `nome` também vira o nome da foto. */
+    const conferir = async (p, nome) => {
+      await foto(p, nome);
+      const achados = await auditar(p);
+      check(achados.length === 0, `${tag} ${nome}: sem texto cortado, contraste ruim nem link fora da ponte${achados.length ? ' — ' + achados.slice(0, 6).join(' | ') : ''}`);
+    };
+    /** Cada janela maximizada e encaixada à esquerda (meia tela) passa pela auditoria. */
+    const conferirJanela = async (p, tipo, nome) => {
+      await conferir(p, `${nome}-max`);
+      if (w === 1280) {
+        await p.keyboard.press('Control+F7');
+        await p.waitForTimeout(150);
+        await conferir(p, `${nome}-meia`);
+        await p.keyboard.press('Control+F10');
       }
-    }
-    ok(`telas salvas em ${SHOTS}`);
+    };
+    /** A ação principal aparece sem rolar (dentro da área acima da barra de tarefas). */
+    const acaoVisivel = async (p, seletor, rotulo) => {
+      const b = await p.locator(seletor).first().boundingBox();
+      check(!!b && b.y >= 0 && b.y + b.height <= h - ALTURA_BARRA && b.x >= 0 && b.x + b.width <= w,
+        `${tag} ${rotulo} visível sem rolar (${b ? `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}×${Math.round(b.height)}` : 'ausente'})`);
+    };
+
+    const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+    const p = await ctx.newPage();
+    vigiar(p, `expediente ${tema} ${w}×${h}`);
+
+    await etapa(`${tag} login e mesa`, async () => {
+      await p.goto(BASE + '#/os');
+      await p.waitForSelector('.os-login');
+      await p.evaluate(([k, t]) => localStorage.setItem(k, JSON.stringify({ nome: 'Alex M.', tema: t, criadoEm: '2026-12-26T10:00:00.000Z' })), [CHAVE_PERFIL, tema]);
+      await p.reload();
+      await p.waitForSelector('.os-login');
+      await p.waitForTimeout(200);
+      await conferir(p, '01-login');
+      await entrar(p);
+      check(await p.getAttribute('.os', 'data-tema') === tema, `${tag} tema ${tema} aplicado`);
+      await p.waitForTimeout(200);
+      await conferir(p, '02-mesa');
+    });
+
+    await etapa(`${tag} Correio: d1-01 resolvido pela ponte e "Próximo caso →" na mesma janela`, async () => {
+      await pedir(p, '#/caso/d1-01', 'correio');
+      const J = 'section[data-janela="correio"]';
+      await p.waitForSelector(`${J} .concept`);
+      check(true, `${tag} #/caso/d1-01 abre o Correio com o cartão de conceito`);
+      await conferir(p, '03-correio-cartao');
+      await passarCartoes(p, J);
+      await p.waitForTimeout(100);
+      const rolagem = await p.evaluate((j) => document.querySelector(`${j} .os-correio-leitura`).scrollTop, J);
+      check(rolagem === 0, `${tag} depois dos cartões de conceito, a leitura volta ao topo (${rolagem})`);
+      await acaoVisivel(p, `${J} button:has-text("Entregar resposta")`, 'Correio: "Entregar resposta"');
+      await conferirJanela(p, 'correio', '04-correio-caso');
+      await acaoVisivel(p, `${J} button:has-text("Entregar resposta")`, 'Correio maximizado de novo: "Entregar resposta"');
+      await p.keyboard.press('Control+F7');
+      await acaoVisivel(p, `${J} button:has-text("Entregar resposta")`, 'Correio encaixado à esquerda: "Entregar resposta"');
+      await p.keyboard.press('Control+F10');
+      await digitarSql(p, J, "SELECT nome, cidade, segmento FROM clientes WHERE segmento = 'private';");
+      await p.click(`${J} >> text=Entregar resposta`);
+      await p.waitForSelector(`${J} .previsao`);
+      await p.click(`${J} .previsao .chip:text-is("11–100")`);
+      await p.click(`${J} .previsao .chip:text-is("Acho que sim")`);
+      await p.click(`${J} >> text=Entregar com essa previsão`);
+      await p.waitForSelector(`${J} >> text=Caso resolvido`, { timeout: 90000 });
+      check(true, `${tag} d1-01 resolvido dentro do Correio`);
+      await conferir(p, '05-correio-resolvido');
+      await p.click(`${J} a:has-text("Próximo caso →")`);
+      await p.waitForSelector(`${J} .case h2:has-text("Quem atender primeiro")`);
+      check(await janela(p, 'correio').count() === 1 && await p.locator('.topbar').count() === 0 && await p.evaluate(() => location.hash) === '#/os',
+        `${tag} "Próximo caso →" abre o d1-02 no mesmo Correio, sem o site`);
+      const resolvidoD101 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).records['d1-01']?.solved, STORAGE_KEY);
+      check(resolvidoD101 === true, `${tag} d1-01 resolvido no progresso`);
+      await p.keyboard.press('Control+F4');
+    });
+
+    await etapa(`${tag} Terminal: Ctrl+Enter, erro, divisor e tabela larga`, async () => {
+      await limparMesa(p);
+      await p.click('.os-icone-mesa[data-app="terminal"]');
+      const J = 'section[data-janela="terminal"]';
+      await janela(p, 'terminal').waitFor();
+      await acaoVisivel(p, `${J} button:has-text("▶ Executar")`, 'Terminal: "▶ Executar"');
+      await digitarSql(p, J, 'SELECT count(*) AS n FROM transacoes');
+      await p.keyboard.press('Control+Enter');
+      await p.waitForSelector(`${J} .os-terminal-resultado >> text=1 linha`, { timeout: 90000 });
+      check(await encaixeDe(p, 'terminal') === 'max', `${tag} Ctrl+Enter no editor roda a consulta e a janela continua maximizada`);
+      await digitarSql(p, J, 'SELEC 1');
+      await p.keyboard.press('Control+Enter');
+      await p.waitForSelector(`${J} [role="alert"]`, { timeout: 30000 });
+      check(true, `${tag} erro de sintaxe aparece em role=alert`);
+      const sep = p.locator(`${J} [role="separator"]`);
+      const antes = Number(await sep.getAttribute('aria-valuenow'));
+      await sep.focus();
+      await p.keyboard.press('ArrowUp');
+      await p.keyboard.press('ArrowUp');
+      const depois = Number(await sep.getAttribute('aria-valuenow'));
+      check(depois === antes - 48, `${tag} divisor pelo teclado (${antes} → ${depois})`);
+      await digitarSql(p, J, 'SELECT c.*, t.* FROM clientes c JOIN contas t ON t.cliente_id = c.id');
+      await p.keyboard.press('Control+Enter');
+      await p.waitForSelector(`${J} .os-terminal-resultado table`, { timeout: 60000 });
+      const rolou = await p.evaluate((j) => {
+        const wrap = document.querySelector(`${j} .os-terminal-resultado .table-wrap`);
+        const larga = wrap.scrollWidth > wrap.clientWidth;
+        wrap.scrollLeft = wrap.scrollWidth;
+        const td = wrap.querySelector('tbody td');
+        const r = td.getBoundingClientRect(), rw = wrap.getBoundingClientRect();
+        return { larga, colunas: wrap.querySelectorAll('thead th').length, primeira: r.left >= rw.left - 1 && r.right <= rw.right };
+      }, J);
+      check(rolou.larga && rolou.colunas === 18 && rolou.primeira, `${tag} 18 colunas rolam na horizontal com a 1ª coluna visível (${JSON.stringify(rolou)})`);
+      await conferirJanela(p, 'terminal', '06-terminal');
+      await p.keyboard.press('Control+F4');
+    });
+
+    await etapa(`${tag} Arquivos: prévia e dicionário de clientes`, async () => {
+      await limparMesa(p);
+      await p.click('.os-icone-mesa[data-app="arquivos"]');
+      const J = 'section[data-janela="arquivos"]';
+      await p.click(`${J} button:has-text("clientes")`);
+      await p.waitForSelector(`${J} .os-arquivos-previa tbody tr`, { timeout: 60000 });
+      const linhas = await p.locator(`${J} .os-arquivos-previa tbody tr`).count();
+      const dic = await p.locator(`${J} .os-arquivos-dicionario tbody tr`).count();
+      check(linhas === 6 && dic >= 10, `${tag} clientes: 6 linhas de prévia e o dicionário (${linhas}, ${dic})`);
+      await acaoVisivel(p, `${J} button:has-text("Abrir no Terminal")`, 'Arquivos: "Abrir no Terminal"');
+      await conferirJanela(p, 'arquivos', '07-arquivos');
+      await p.keyboard.press('Control+F4');
+    });
+
+    await etapa(`${tag} Agenda sem revisão: "Voltar ao início" fecha a janela e mostra a Sessão de hoje`, async () => {
+      await limparMesa(p);
+      await p.click('.os-icone-mesa[data-app="agenda"]');
+      const J = 'section[data-janela="agenda"]';
+      await p.waitForSelector(`${J} >> text=Nenhuma revisão para hoje`);
+      await conferirJanela(p, 'agenda', '08-agenda-vazia');
+      await p.click(`${J} a:has-text("Voltar ao início")`);
+      await janela(p, 'agenda').waitFor({ state: 'detached' });
+      check(await p.locator('.os-sessao').count() === 1 && await p.locator('.topbar').count() === 0 && await p.evaluate(() => location.hash) === '#/os',
+        `${tag} "Voltar ao início" fecha a Agenda e mostra a Sessão de hoje, sem o site`);
+      await p.click('.os-sessao-fechar');
+    });
+
+    await etapa(`${tag} Intranet RH: Centro → Sala de Testes na mesma janela`, async () => {
+      await limparMesa(p);
+      await p.click('.os-icone-mesa[data-app="rh"]');
+      const J = 'section[data-janela="rh"]';
+      await p.waitForSelector(`${J} >> text=Centro de Seleção`);
+      await conferirJanela(p, 'rh', '09-rh-centro');
+      await p.click(`${J} a[href="#/selecao/testes"]`);
+      await p.waitForSelector(`${J} h2:has-text("Sala de Testes")`);
+      check(await janela(p, 'rh').count() === 1 && await p.locator('.topbar').count() === 0, `${tag} Sala de Testes abre na mesma janela do RH`);
+      await conferirJanela(p, 'rh', '10-rh-testes');
+      await p.keyboard.press('Control+F4');
+    });
+
+    await etapa(`${tag} Relatório do expediente e Meu crachá`, async () => {
+      await limparMesa(p);
+      await p.click('.os-icone-mesa[data-app="relatorio"]');
+      await p.waitForSelector('section[data-janela="relatorio"] h2');
+      await conferirJanela(p, 'relatorio', '11-relatorio');
+      await p.keyboard.press('Control+F4');
+      await p.click('.os-icone-mesa[data-app="perfil"]');
+      await p.waitForSelector('section[data-janela="perfil"] >> text=Levar o progresso para outro aparelho');
+      await conferirJanela(p, 'perfil', '12-cracha');
+    });
+
+    await etapa(`${tag} Meu crachá: gerar o código e importar em outro aparelho`, async () => {
+      const J = 'section[data-janela="perfil"]';
+      await p.click(`${J} button:has-text("Gerar código")`);
+      await p.waitForSelector(`${J} #codigo-progresso`);
+      const codigo = await p.inputValue(`${J} #codigo-progresso`);
+      check(codigo.startsWith('DD1.'), `${tag} código de progresso gerado no crachá (${codigo.length} caracteres)`);
+      await conferir(p, '13-cracha-codigo');
+      await p.keyboard.press('Control+F4');
+      const c2 = await browser.newContext({ viewport: { width: w, height: h } });
+      const p2 = await c2.newPage();
+      vigiar(p2, `importar ${tema} ${w}×${h}`);
+      await p2.goto(BASE + '#/os');
+      await entrar(p2, 'Sam');
+      await p2.click('.os-sessao-fechar');
+      await p2.click('.os-icone-mesa[data-app="perfil"]');
+      await p2.fill('section[data-janela="perfil"] #importar-progresso', 'Meu progresso:\n' + codigo + '\n');
+      await p2.click('section[data-janela="perfil"] button:has-text("Importar")');
+      await p2.waitForSelector('section[data-janela="perfil"] [role="status"]:has-text("Importado")');
+      const rec = await p2.evaluate((k) => JSON.parse(localStorage.getItem(k)).records['d1-01'], STORAGE_KEY);
+      check(rec?.solved === true, `${tag} outro aparelho: importar o código traz o d1-01 resolvido`);
+      await c2.close();
+    });
+    await ctx.close();
+
+    await etapa(`${tag} Agenda com revisão vencida, Prédio com o andar 3 aberto e Manual`, async () => {
+      const c = await novoContexto(browser, { w, h, tema, prog: PROGRESSO_ANDAR3 });
+      const q = await c.newPage();
+      vigiar(q, `andar 3 ${tema} ${w}×${h}`);
+      await q.goto(BASE + '#/os');
+      await entrar(q);
+      check((await q.locator('.os-selo').textContent()).trim() === 'HOMOLOGAÇÃO', `${tag} D1 e D2 dominados: selo HOMOLOGAÇÃO`);
+      await q.click('.os-sessao-fechar');
+      await q.click('.os-icone-mesa[data-app="agenda"]');
+      await q.waitForSelector('section[data-janela="agenda"] .case h2:has-text("Os clientes private")');
+      check(await q.locator('section[data-janela="agenda"] .os-agenda-hoje:has-text("1 revisão")').count() === 1, `${tag} Agenda mostra a revisão vencida no hoje`);
+      await conferirJanela(q, 'agenda', '14-agenda-revisao');
+      await q.keyboard.press('Control+F4');
+      await q.click('.os-icone-mesa[data-app="predio"]');
+      const J = 'section[data-janela="predio"]';
+      await q.click(`${J} .os-predio-andar:has-text("Câmara de Compensação")`);
+      await q.waitForSelector(`${J} button:has-text("Ir para o andar 3")`);
+      check(await q.locator(`${J} .os-predio-situacao:has-text("aberto")`).count() === 1, `${tag} Prédio: andar 3 aberto`);
+      await conferirJanela(q, 'predio', '15-predio');
+      await q.click(`${J} button:has-text("Ir para o andar 3")`);
+      await janela(q, 'correio').waitFor();
+      await q.waitForSelector('section[data-janela="correio"] .os-correio-pasta.on:has-text("Câmara de Compensação")');
+      check(true, `${tag} "Ir para o andar 3" abre o Correio na pasta do andar`);
+      await conferirJanela(q, 'correio', '16-correio-andar3');
+      await q.keyboard.press('Control+F4');
+      await q.keyboard.press('Control+F4');
+      await q.click('.os-icone-mesa[data-app="manual"]');
+      const M = 'section[data-janela="manual"]';
+      await conferirJanela(q, 'manual', '17-manual-indice');
+      await q.fill(`${M} input[type="search"]`, 'left join');
+      await q.click(`${M} .os-manual-item:has-text("LEFT JOIN, ninguém fica de fora")`);
+      await q.waitForSelector(`${M} button:has-text("Voltar ao índice")`);
+      await conferirJanela(q, 'manual', '18-manual-left-join');
+      await q.click(`${M} button:has-text("Voltar ao índice")`);
+      await q.waitForSelector(`${M} input[type="search"]`);
+      check(true, `${tag} Manual abre o cartão de LEFT JOIN e volta ao índice`);
+      await c.close();
+    });
+
+    await etapa(`${tag} promoção: aviso uma vez só, conversa, concluir e recarregar`, async () => {
+      const c = await novoContexto(browser, { w, h, tema, prog: PROGRESSO_PROMOCAO });
+      const q = await c.newPage();
+      vigiar(q, `promoção ${tema} ${w}×${h}`);
+      await q.goto(BASE + '#/os');
+      await entrar(q);
+      await q.waitForSelector('.os-aviso:has-text("Conversa com a gerência")');
+      check(await q.locator('.os-aviso').count() === 1, `${tag} aviso da conversa com a gerência aparece (um só)`);
+      await conferir(q, '19-promocao-aviso');
+      await q.click('.os-aviso button:has-text("Abrir a conversa")');
+      const J = 'section[data-janela="promocao"]';
+      await q.waitForSelector(`${J} button:has-text("Guardar as perguntas")`);
+      check(await q.locator('.os-aviso').count() === 0, `${tag} com a conversa aberta, o aviso some`);
+      await acaoVisivel(q, `${J} button:has-text("Guardar as perguntas")`, 'Promoção: "Guardar…"');
+      await conferirJanela(q, 'promocao', '20-promocao');
+      await q.click(`${J} button:has-text("Guardar as perguntas")`);
+      await q.waitForSelector(`${J} >> text=Analista de Dados Júnior`);
+      await conferir(q, '21-promocao-concluida');
+      await q.keyboard.press('Control+F4');
+      await q.waitForTimeout(200);
+      check(await q.locator('.os-aviso').count() === 0, `${tag} depois de concluir, o aviso não volta`);
+      await q.reload();
+      await q.waitForSelector('.os-barra');
+      await q.waitForTimeout(500);
+      const salvo = await q.evaluate((k) => JSON.parse(localStorage.getItem(k)), STORAGE_KEY);
+      check(await q.locator('.os-aviso').count() === 0 && (salvo.promocoesVistas ?? []).includes('promocao-1'), `${tag} recarregar: sem aviso e promocao-1 vista`);
+      check(!!salvo.reviews['tec:sql-count'], `${tag} tec:sql-count entrou na revisão`);
+      check((await q.locator('.os-selo').textContent()).trim() === 'PORTAL DE DADOS', `${tag} selo PORTAL DE DADOS`);
+      await q.click('.os-icone-mesa[data-app="perfil"]');
+      check((await q.locator('section[data-janela="perfil"] .os-perfil-cargo').textContent()).trim() === 'Analista de Dados Júnior', `${tag} crachá: Analista de Dados Júnior`);
+      await c.close();
+    });
   }
+
+  await etapa('d2-14 no Correio mostra as duas etapas', async () => {
+    const c = await novoContexto(browser, { w: 1280, h: 720, prog: PROGRESSO_D2 });
+    const q = await c.newPage();
+    vigiar(q, 'd2-14');
+    await q.goto(BASE + '#/os');
+    await entrar(q);
+    await pedir(q, '#/caso/d2-14', 'correio');
+    const J = 'section[data-janela="correio"]';
+    await passarCartoes(q, J);
+    check((await q.locator(`${J} .question.etapa`).innerText()).startsWith('Etapa 1 de 2'), 'd2-14: o Correio mostra a etapa 1 de 2');
+    await digitarSql(q, J, 'SELECT canal, COUNT(*) AS ofertas, ROUND(100.0 * SUM(CASE WHEN aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa FROM ofertas WHERE campanha_id = 5 GROUP BY canal ORDER BY canal');
+    await q.click(`${J} >> text=Entregar resposta`);
+    await q.waitForTimeout(300);
+    if (await q.locator(`${J} .previsao`).count()) {
+      await q.click(`${J} .previsao .chip:text-is("2–10")`);
+      await q.click(`${J} .previsao .chip:text-is("Acho que sim")`);
+      await q.click(`${J} >> text=Entregar com essa previsão`);
+    }
+    await q.waitForSelector(`${J} >> text=Etapa 1 de 2 certa`, { timeout: 90000 });
+    await q.click(`${J} >> text=Ir para a etapa 2`);
+    await q.waitForSelector(`${J} .question.etapa >> text=Etapa 2 de 2`);
+    check(await q.locator(`${J} .question.etapa`).count() === 2, 'd2-14: depois da etapa 1, a etapa 2 aparece no Correio');
+    await c.close();
+  });
+
+  await etapa('um pedaço de janela que não carrega não derruba a mesa', async () => {
+    const c = await novoContexto(browser, { w: 1280, h: 720 });
+    const q = await c.newPage(); // sem vigiar: o erro de carga é o que se testa aqui
+    await q.route('**/terminal-*.js', (r) => r.abort());
+    await q.goto(BASE + '#/os');
+    await entrar(q);
+    await q.click('.os-sessao-fechar');
+    await q.click('.os-icone-mesa[data-app="terminal"]');
+    await q.waitForSelector('section[data-janela="terminal"] [role="alert"]:has-text("Esta janela teve um problema")');
+    await q.keyboard.press('Control+F8'); // à direita: os ícones da mesa ficam à vista
+    await q.click('.os-icone-mesa[data-app="correio"]');
+    await janela(q, 'correio').locator('.os-correio-pastas').waitFor();
+    check(await janela(q, 'terminal').count() === 1, 'Terminal sem o pedaço de código mostra o aviso e o Correio ainda abre ao lado');
+    await c.close();
+  });
 
   check(erros.length === 0, `sem erros no console da página ${erros.length ? JSON.stringify(erros) : ''}`);
   await browser.close();

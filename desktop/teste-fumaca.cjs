@@ -1,6 +1,8 @@
 // Fumaça do app empacotado, com Playwright _electron: abre o executável (EXE), confere o endurecimento (origem
-// app://detetive/, sem Node no renderer, preload, CSP, só o DuckDB "eh", nada de rede, links https fora do app),
-// resolve o d1-01 e confere que o progresso sobrevive a uma segunda abertura com o mesmo perfil.
+// app://detetive/, sem Node no renderer, preload, CSP, só o DuckDB "eh", nada de rede, links https fora do app) e o
+// fluxo do AuroraOS: login com o crachá, selo TREINAMENTO, d1-01 resolvido no Correio, "Copiar código" no Meu crachá
+// (a área de transferência recebe o código DD1.) e, na segunda abertura com o mesmo perfil, o crachá com o mesmo nome
+// e o d1-01 resolvido.
 //   EXE=release/linux-unpacked/detetive-de-dados xvfb-run -a node teste-fumaca.cjs
 // DETETIVE_SEM_SANDBOX=1 acrescenta --no-sandbox (só para contêiner que roda como root).
 const { _electron } = require('playwright');
@@ -46,11 +48,17 @@ async function pularCartoes(page) {
   }
 }
 
+const NOME = 'Alex M.';
+const janela = (page, tipo) => page.locator(`section[role="dialog"][data-janela="${tipo}"]`);
+
 (async () => {
   // ---------- Primeira abertura ----------
   let { app, page, erros, pedidos, t } = await abrir();
-  await page.waitForSelector('.map canvas, .case-list', { timeout: 60000 });
-  console.log(`interativo em ${Date.now() - t} ms desde o launch`);
+  await page.waitForSelector('.os-login', { timeout: 60000 });
+  console.log(`login do AuroraOS em ${Date.now() - t} ms desde o launch`);
+  check(await page.locator('.topbar').count() === 0, 'o app instalado abre direto no AuroraOS (sem o site)');
+  check(await page.locator('button:has-text("Primeira vez? Fazer o nivelamento (5 min)")').count() === 1, 'primeira abertura: crachá novo com o convite ao nivelamento');
+  await page.screenshot({ path: path.join(SHOTS, '1-login.png') });
 
   check(await page.evaluate(() => location.href.startsWith('app://detetive/')), 'origem app://detetive/');
   check(
@@ -74,26 +82,46 @@ async function pularCartoes(page) {
   check(fora.every((s) => s === 404), `caminhos fora de web/ e inexistentes dão 404 (${fora.join(', ')})`);
   await page.waitForTimeout(300);
   erros.splice(errosAntes); // os 404 provocados aqui aparecem no console de propósito
-  await page.screenshot({ path: path.join(SHOTS, '1-inicio.png') });
 
-  // Caso d1-01 pelo fluxo do site.
+  // Login com o nome do crachá.
+  await page.fill('.os-login input', NOME);
+  await page.click('button:has-text("Entrar no expediente")');
+  await page.waitForSelector('.os-barra');
+  const selo = (await page.locator('.os-selo').textContent()).trim();
+  check(selo === 'TREINAMENTO', `mesa do AuroraOS com o selo ${selo}`);
+  await page.screenshot({ path: path.join(SHOTS, '2-mesa.png') });
+
+  // Caso d1-01 no Correio, pedido pela ponte de rotas (como os links das telas).
   await page.evaluate(() => {
     location.hash = '#/caso/d1-01';
   });
-  await page.waitForSelector('.case');
+  const J = 'section[data-janela="correio"]';
+  await page.waitForSelector(`${J} .case`);
   await pularCartoes(page);
-  await page.waitForSelector('.cm-content');
-  await page.click('.cm-content');
+  await page.click(`${J} .cm-content`);
   await page.keyboard.press('Control+a');
   await page.keyboard.type("SELECT nome, cidade, segmento FROM clientes WHERE segmento = 'private';");
+  await page.keyboard.press('Escape');
   const tq = Date.now();
-  await page.click('text=Entregar resposta');
-  const pular = page.locator('.previsao >> text=Pular');
+  await page.click(`${J} >> text=Entregar resposta`);
+  await page.waitForTimeout(300);
+  const pular = page.locator(`${J} .previsao >> text=Pular`);
   if (await pular.count()) await pular.click();
-  await page.waitForSelector('text=Caso resolvido', { timeout: 90000 });
+  await page.waitForSelector(`${J} >> text=Caso resolvido`, { timeout: 90000 });
   console.log(`primeira consulta (instancia o wasm e carrega o Aurora) em ${Date.now() - tq} ms`);
-  check(true, 'caso d1-01 resolvido com a consulta digitada');
-  await page.screenshot({ path: path.join(SHOTS, '2-caso-resolvido.png') });
+  check(await page.evaluate(() => location.hash) === '#/os', 'caso d1-01 resolvido no Correio do AuroraOS');
+  await page.screenshot({ path: path.join(SHOTS, '3-correio-resolvido.png') });
+  await page.keyboard.press('Control+F4');
+  await janela(page, 'correio').waitFor({ state: 'detached' });
+
+  // Meu crachá: "Copiar código" põe o código DD1. na área de transferência do sistema.
+  await app.evaluate(({ clipboard }) => clipboard.writeText('vazio'));
+  await page.click('.os-icone-mesa[data-app="perfil"]');
+  await page.click('section[data-janela="perfil"] button:has-text("Copiar código")');
+  await page.waitForSelector('section[data-janela="perfil"] >> text=Código copiado', { timeout: 15000 });
+  const copiado = await app.evaluate(({ clipboard }) => clipboard.readText());
+  check(copiado.startsWith('DD1.'), `"Copiar código" no crachá: a área de transferência recebe o código (${copiado.slice(0, 12)}…, ${copiado.length} caracteres)`);
+  await page.screenshot({ path: path.join(SHOTS, '4-cracha-copiado.png') });
 
   const wasm = pedidos.filter((n) => /\.wasm([?#]|$)/.test(n));
   check(wasm.length > 0 && wasm.every((n) => /\/duckdb-eh[^/]*\.wasm$/.test(n)), `só o DuckDB "eh" baixado (${JSON.stringify(wasm)})`);
@@ -126,11 +154,15 @@ async function pularCartoes(page) {
 
   // ---------- Segunda abertura, mesmo perfil ----------
   ({ app, page, erros, pedidos, t } = await abrir());
-  await page.waitForSelector('.map canvas, .case-list', { timeout: 60000 });
-  console.log(`segunda abertura: interativo em ${Date.now() - t} ms`);
+  await page.waitForSelector('.os-login', { timeout: 60000 });
+  console.log(`segunda abertura: login em ${Date.now() - t} ms`);
+  const nome = (await page.locator('.os-cracha-nome').textContent()).trim();
+  check(nome === NOME && await page.locator('.os-login input').count() === 0, `segunda abertura: o crachá já traz o nome (${nome}), sem pedir de novo`);
   const salvo = JSON.parse(await page.evaluate(() => localStorage.getItem('detetive.progress.v1')) || 'null');
   check(!!salvo?.records?.['d1-01']?.solved, 'segunda abertura com o mesmo perfil mantém o d1-01 resolvido');
-  await page.screenshot({ path: path.join(SHOTS, '3-segunda-abertura.png') });
+  await page.click('button:has-text("Entrar no expediente")');
+  await page.waitForSelector('.os-barra');
+  await page.screenshot({ path: path.join(SHOTS, '5-segunda-abertura.png') });
   check(erros.length === 0, `sem erro no console na segunda abertura (${JSON.stringify(erros)})`);
   await app.close();
   fs.rmSync(PERFIL, { recursive: true, force: true });

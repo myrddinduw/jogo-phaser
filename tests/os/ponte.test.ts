@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseRoute } from '../../src/app/router';
-import { HASH_DO_OS, pedidoDaRota } from '../../src/os/ponteDeRotas';
+import { HASH_DO_OS, acaoDaPonte, ehLinkDoInicio, pedidoDaRota } from '../../src/os/ponteDeRotas';
 import { APPS } from '../../src/os/apps';
 import { TIPOS_JANELA } from '../../src/os/janelas/tipos';
 
@@ -24,6 +24,24 @@ describe('ponte de rotas', () => {
     expect(de('#/')).toBeNull();
     expect(de('#/algo-que-nao-existe')).toBeNull();
     expect(HASH_DO_OS).toBe('#/os');
+  });
+
+  it('#/ depois de começar mostra a Sessão de hoje; no começo e em #/os não faz nada', () => {
+    expect(acaoDaPonte('#/', false)).toEqual({ tipo: 'sessao' });
+    expect(acaoDaPonte('', false)).toEqual({ tipo: 'sessao' });
+    expect(acaoDaPonte('#/', true)).toBeNull();
+    expect(acaoDaPonte('', true)).toBeNull();
+    expect(acaoDaPonte('#/os', false)).toBeNull();
+    expect(acaoDaPonte('#/os', true)).toBeNull();
+    expect(acaoDaPonte('#/algo-que-nao-existe', false)).toBeNull();
+    expect(acaoDaPonte('#/caso/d1-02', false)).toEqual({ tipo: 'janela', janela: 'correio', params: { caso: 'd1-02' } });
+    expect(acaoDaPonte('#/caso/d1-02', true)).toEqual({ tipo: 'janela', janela: 'correio', params: { caso: 'd1-02' } });
+    expect(acaoDaPonte('#/site', false)).toEqual({ tipo: 'site' });
+  });
+
+  it('link do início ("Voltar ao início", "← Sessão de hoje") é reconhecido; os outros não', () => {
+    for (const h of ['#/', '#', '']) expect(ehLinkDoInicio(h)).toBe(true);
+    for (const h of ['#/revisao', '#/caso/d1-01', '#/selecao/testes', '#/os', 'https://duckdb.org', '#/site']) expect(ehLinkDoInicio(h)).toBe(false);
   });
 
   it('APPS: títulos, mesa e encaixe padrão', () => {

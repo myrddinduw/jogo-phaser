@@ -107,7 +107,7 @@ export function Correio({ params, abrir }: PropsConteudoJanela) {
             )}
         </section>
 
-        <div className="os-correio-leitura" ref={leituraRef}>
+        <div className="os-correio-leitura" ref={leituraRef} data-rolagem-principal="">
           <button type="button" className="button os-correio-voltar" onClick={() => setLendo(false)}>← Caixa de entrada</button>
           {leitura.tipo === 'nenhum' && <p className="muted os-correio-vazio">Escolha um e-mail para ler.</p>}
           {leitura.tipo === 'lacrado' && (

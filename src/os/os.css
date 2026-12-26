@@ -27,6 +27,10 @@
   background: repeating-linear-gradient(0deg, rgba(255, 176, 0, 0.035) 0 1px, transparent 1px 3px), var(--os-mesa);
 }
 .os a { color: var(--os-link); }
+.os { accent-color: var(--accent); }
+/* Campos de texto das telas do site (crachá, reflexão, histórias STAR): cores do tema, não as do navegador. */
+.os textarea { background: var(--panel); color: var(--text); border: 1px solid var(--muted); border-radius: 6px; }
+.os input[type='file'] { color: var(--text); }
 .os :focus-visible { outline: 3px solid var(--os-foco); outline-offset: 2px; box-shadow: 0 0 0 5px var(--os-foco-fundo); }
 
 /* Código: JetBrains Mono, sem ligaduras (o "!=" continua dois caracteres). */
@@ -133,7 +137,12 @@
 .os[data-tema='retro'] .os-janela { border: 2px solid var(--line); }
 .os[data-tema='retro'] .os-janela.os-ativa { border-color: var(--accent); }
 .os[data-tema='retro'] .os-janela-titulo { text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 2px solid var(--line); }
-.os-janela-corpo { flex: 1; min-height: 0; overflow: auto; }
+.os-janela-corpo { flex: 1; min-height: 0; overflow: auto; container-type: inline-size; }
+/* Telas com respiro nas bordas (as do site vêm sem o <main> que dá a margem); Correio e Terminal ocupam o corpo todo. */
+.os-janela:not([data-janela='correio']):not([data-janela='terminal']) > .os-janela-corpo { padding: 14px 20px 20px; }
+@container (max-width: 700px) {
+  .os-janela:not([data-janela='correio']):not([data-janela='terminal']) > .os-janela-corpo { padding: 10px 12px 16px; }
+}
 .os-janela-aviso { padding: 24px; max-width: 60ch; }
 .os-janela-aviso p { margin: 0 0 8px; }
 
@@ -183,7 +192,7 @@
 .os-barra-apps { display: flex; gap: 2px; min-width: 0; overflow: hidden; }
 .os .os-barra-app::after { content: ''; position: absolute; bottom: 2px; left: 35%; right: 35%; height: 3px; border-radius: 2px; background: var(--os-foco); }
 .os .os-barra-app.os-minimizado::after { opacity: 0.5; }
-.os-barra-app-nome { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.os-barra-app-nome { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .os-bandeja { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 12.5px; flex: none; }
 .os-selo { padding: 2px 8px; border-radius: 4px; background: var(--os-selo); color: var(--os-texto-selo); font-weight: 700; font-size: 11.5px; letter-spacing: 0.04em; white-space: nowrap; }
 .os-expediente { display: flex; flex-direction: column; gap: 3px; white-space: nowrap; }

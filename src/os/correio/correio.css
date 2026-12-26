@@ -58,9 +58,10 @@
 /* Janela encaixada em meia tela: lista ou leitura, com "← Caixa de entrada" para voltar. */
 @container (max-width: 899px) {
   .os-correio-grade { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  .os-correio-pastas { border-right: 0; border-bottom: 1px solid var(--line); padding: 6px; display: flex; gap: 4px; overflow-x: auto; }
-  .os-correio-pastas ul { display: flex; gap: 4px; }
-  .os-correio-pasta { white-space: nowrap; }
+  .os-correio-pastas { border-right: 0; border-bottom: 1px solid var(--line); padding: 6px; display: flex; flex-wrap: wrap; gap: 4px; overflow: visible; }
+  /* As pastas quebram em mais de uma linha: nenhuma fica escondida fora da janela. */
+  .os-correio-pastas ul { display: flex; flex-wrap: wrap; gap: 4px; }
+  .os-correio-pasta { white-space: nowrap; width: auto; padding: 4px 10px; margin: 0; min-height: 34px; align-items: center; }
   .os-correio-secao { display: none; }
   .os-correio-grade[data-lendo='nao'] .os-correio-leitura { display: none; }
   .os-correio-grade[data-lendo='sim'] { grid-template-rows: minmax(0, 1fr); }

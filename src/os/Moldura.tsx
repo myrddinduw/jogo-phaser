@@ -1,7 +1,8 @@
-import { Component, Suspense, lazy, useEffect, useId, useRef, type ComponentType, type KeyboardEvent, type LazyExoticComponent, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useEffect, useId, useRef, type ComponentType, type KeyboardEvent, type LazyExoticComponent, type MouseEvent, type ReactNode } from 'react';
 import { APPS } from './apps';
 import { proximoFoco } from './janelas/atalhos';
 import type { Encaixe, Janela, PropsConteudoJanela, TipoJanela } from './janelas/tipos';
+import { ehLinkDoInicio } from './ponteDeRotas';
 import { carregadorDoApp } from './registro';
 import { Icone } from './icones';
 
@@ -38,9 +39,13 @@ interface Props {
   fechar: () => void;
   minimizar: () => void;
   encaixar: (e: Encaixe) => void;
+  /** Toque ou clique dentro da janela (fecha o widget da Sessão de hoje, que fica por cima). */
+  tocada: () => void;
+  /** Link para o início do site (`#/`) clicado dentro da janela: ela fecha e a Sessão de hoje aparece. */
+  voltarAoInicio: () => void;
 }
 
-export function Moldura({ janela, ativa, camada, abrir, focar, fechar, minimizar, encaixar }: Props) {
+export function Moldura({ janela, ativa, camada, abrir, focar, fechar, minimizar, encaixar, tocada, voltarAoInicio }: Props) {
   const { tipo, encaixe, minimizada, params } = janela;
   const app = APPS[tipo];
   const idTitulo = useId();
@@ -65,10 +70,19 @@ export function Moldura({ janela, ativa, camada, abrir, focar, fechar, minimizar
     lista[i].focus();
   };
 
+  // "Voltar ao início" e "← Sessão de hoje" das telas do site: no AuroraOS o início é a mesa com a Sessão de hoje.
+  const aoClicar = (e: MouseEvent<HTMLElement>) => {
+    const a = (e.target as Element).closest?.('a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!ehLinkDoInicio(a.getAttribute('href') ?? '')) return;
+    e.preventDefault();
+    voltarAoInicio();
+  };
+
   return (
     <section ref={ref} role="dialog" aria-modal="false" aria-labelledby={idTitulo} data-janela={tipo} tabIndex={-1} hidden={minimizada}
       className={`os-janela os-encaixe-${encaixe}${ativa ? ' os-ativa' : ''}`} style={{ zIndex: camada }}
-      onMouseDownCapture={() => { if (!ativa) focar(); }} onFocusCapture={() => { if (!ativa) focar(); }} onKeyDown={aoTeclar}>
+      onMouseDownCapture={() => { tocada(); if (!ativa) focar(); }} onClick={aoClicar} onFocusCapture={() => { if (!ativa) focar(); }} onKeyDown={aoTeclar}>
       <header className="os-janela-titulo">
         <Icone nome={tipo} />
         <h2 id={idTitulo} className="os-janela-nome">{app.titulo}</h2>
@@ -80,7 +94,7 @@ export function Moldura({ janela, ativa, camada, abrir, focar, fechar, minimizar
           <button type="button" aria-label="Fechar (Ctrl+F4)" title="Fechar (Ctrl+F4)" className="os-fechar" onClick={fechar}>✕</button>
         </span>
       </header>
-      <div className="os-janela-corpo">
+      <div className="os-janela-corpo" data-rolagem-principal="">
         <LimiteDeErro>
           {Conteudo
             ? <Suspense fallback={<p className="os-janela-aviso muted">Abrindo {app.titulo}…</p>}>

@@ -1,0 +1,52 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { allCases, casesOfDistrict } from '../../src/content';
+import { TIPOS_JANELA } from '../../src/os/janelas/tipos';
+import { concluirPromocao, promocaoPendente } from '../../src/progress/carreira';
+import { emptyProgress, withPlacement, type Progress } from '../../src/progress/model';
+import { codigoDeProgresso, importarProgresso } from '../../src/progress/transferencia';
+
+const cases = allCases();
+const conceitosAte = (n: number) => [...new Set(Array.from({ length: n }, (_, i) => casesOfDistrict(i + 1)).flat().flatMap((c) => c.conceitos))];
+const resolver = (p: Progress, id: string, quando: Date): Progress => ({
+  ...p, records: { ...p.records, [id]: { caseId: id, solved: true, hintsUsed: 0, wrongAttempts: 0, errosTolerados: 2, versaoRegra: 2, solvedAt: quando.toISOString(), updatedAt: quando.toISOString() } },
+});
+function fontes(dir: string): string[] {
+  return readdirSync(dir).flatMap((n) => {
+    const c = join(dir, n);
+    return statSync(c).isDirectory() ? fontes(c) : /\.(ts|tsx)$/.test(n) ? [c] : [];
+  });
+}
+
+describe('AuroraOS: integração', () => {
+  it('todo TipoJanela tem src/os/apps/<tipo>.tsx e nada além', () => {
+    const arquivos = readdirSync('src/os/apps').filter((n) => n.endsWith('.tsx')).map((n) => n.replace(/\.tsx$/, '')).sort();
+    expect(arquivos).toEqual([...TIPOS_JANELA].sort());
+  });
+
+  it('promoções vistas sobrevivem a exportar e importar', async () => {
+    const agora = new Date('2026-12-26T12:00:00Z');
+    let p = withPlacement(emptyProgress(), conceitosAte(3), agora);
+    for (const id of ['d1-15', 'd2-18', 'd3-18']) p = resolver(p, id, agora);
+    expect(promocaoPendente(p, cases)).toBe('promocao-1');
+    const vista = concluirPromocao(p, 'promocao-1', ['sql-count'], agora);
+    expect(promocaoPendente(vista, cases)).toBeNull();
+    const codigo = await codigoDeProgresso(vista, agora);
+    const outroAparelho = await importarProgresso(emptyProgress(), codigo, agora);
+    expect(outroAparelho.promocoesVistas).toEqual(['promocao-1']);
+    expect(promocaoPendente(outroAparelho, cases)).toBeNull();
+    expect(outroAparelho.reviews['tec:sql-count']).toBeDefined();
+    // Importar o código antigo (sem a promoção vista) num aparelho que já a viu não a traz de volta.
+    const antigo = await codigoDeProgresso(p, agora);
+    const depois = await importarProgresso(vista, antigo, agora);
+    expect(depois.promocoesVistas).toEqual(['promocao-1']);
+    expect(promocaoPendente(depois, cases)).toBeNull();
+  });
+
+  it('nenhum arquivo de src/os importa src/map/CityMap, CityScene ou phaser', () => {
+    const proibido = /from\s+['"](?:[^'"]*\/map\/(?:CityMap|CityScene|mapaJogo)[^'"]*|phaser)['"]|import\(\s*['"](?:[^'"]*\/map\/(?:CityMap|CityScene)[^'"]*|phaser)['"]/;
+    const culpados = fontes('src/os').filter((f) => proibido.test(readFileSync(f, 'utf8')));
+    expect(culpados).toEqual([]);
+  });
+});
