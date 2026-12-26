@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { allCases, allConceptCards, placementOf } from '../src/content/index';
+import { allCases, allConceptCards, allMissoes, placementOf } from '../src/content/index';
+import { casoDaEtapa } from '../src/ui/etapas';
 import { allSelecaoCases, type Escolha, type EtapaIndicadores } from '../src/selecao/cases';
 import { applyVariant, ordemDasOpcoes, posicaoExibida } from '../src/ui/logic';
 
@@ -61,6 +62,13 @@ describe('embaralhamento das opções na exibição', () => {
       return { id: v.id, opcoes: v.opcoes!, resposta: v.resposta! };
     })));
   }
+
+  // Etapas de escolha das missões: a tela embaralha pelo id da etapa (`m-NN-eK`, de casoDaEtapa).
+  confereConjunto('etapas de escolha das missões', allMissoes().flatMap((m) => (m.etapas ?? []).flatMap((e, i) => {
+    if (e.tipo !== 'escolha') return [];
+    const c = casoDaEtapa(m, i);
+    return [{ id: c.id, opcoes: c.opcoes!, resposta: c.resposta! }];
+  })));
 
   const etapas = allSelecaoCases().flatMap((c) => c.etapas);
   const unicas = etapas.flatMap((e): Escolha[] => (e.tipo === 'pedido' || e.tipo === 'estrutura' ? [e] : e.tipo === 'grafico' ? e.itens : []));

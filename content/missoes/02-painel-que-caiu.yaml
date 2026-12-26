@@ -1,0 +1,67 @@
+id: m-02
+distrito: 0
+ordem: 2
+titulo: Painel que caiu
+tipo: investigacao
+conceitos: [group-by, where-filtros]
+area: transacoes
+remetente: Produtos · Pix
+ambiente: portal
+chamado: CH-1202
+dificuldade: 2
+minutos: 10
+historia: |
+  O painel de Pix mostra só 5.849 Pix em 16 de dezembro de 2024, cerca de 41% abaixo da média dos 15 dias
+  anteriores. Produtos quer saber se os clientes pararam de usar o Pix. O painel lê analitica_pix_diario, que é
+  montada por lotes, e cada lote fica registrado em controle_cargas. Antes de responder, você confere a carga.
+pergunta: Descubra se a queda do painel é real ou se a carga do dia ficou incompleta.
+pistas:
+  - Em controle_cargas, a coluna tabela diz qual tabela o lote alimenta, e status diz como o lote terminou.
+  - "Um dia completo de analitica_pix_diario tem 5 lotes com status = 'concluida'."
+dicas:
+  - Compare o último dia com os anteriores pela quantidade de lotes, não pelo número de Pix.
+  - "Etapa 1: GROUP BY data_referencia, com COUNT(*) e SUM(linhas), filtrando tabela e status no WHERE. Etapa 2: só WHERE, com status <> 'concluida'."
+  - "Etapa 1: SELECT data_referencia, COUNT(*) AS lotes, SUM(linhas) AS linhas FROM controle_cargas WHERE tabela = 'analitica_pix_diario' AND status = 'concluida' GROUP BY … ORDER BY …"
+correcao:
+  anti_decoreba: true
+etapas:
+  - titulo: Lotes por dia
+    pergunta: "Em controle_cargas, para a tabela analitica_pix_diario, liste data_referencia, quantos lotes concluídos (status = 'concluida') e a soma das linhas desses lotes, por data."
+    consulta_oficial: |
+      SELECT data_referencia, COUNT(*) AS lotes, SUM(linhas) AS linhas
+      FROM controle_cargas
+      WHERE tabela = 'analitica_pix_diario' AND status = 'concluida'
+      GROUP BY data_referencia
+      ORDER BY data_referencia
+    correcao:
+      ordem: true
+  - titulo: Lotes que faltaram
+    pergunta: "Liste id, lote, status e data_carga dos lotes de analitica_pix_diario de 2024-12-16 que não terminaram como concluida, por lote."
+    consulta_oficial: |
+      SELECT id, lote, status, data_carga
+      FROM controle_cargas
+      WHERE tabela = 'analitica_pix_diario' AND data_referencia = DATE '2024-12-16' AND status <> 'concluida'
+      ORDER BY lote, id
+    correcao:
+      ordem: true
+  - tipo: escolha
+    titulo: Resposta à área
+    pergunta: O que você responde a Produtos?
+    opcoes:
+      - Que os Pix caíram de verdade e que vale investigar o aplicativo.
+      - Que vai completar o dia com a média dos 15 dias anteriores, para o painel não assustar ninguém.
+      - Que vai tirar o dia 16 do painel e não falar mais nisso.
+      - Que o dia está incompleto, que não houve queda real e que o reprocessamento dos lotes foi pedido.
+    resposta: 3
+    por_que:
+      0: Os 15 dias anteriores têm 5 lotes cada e o dia 16 tem 3. A queda vem da carga, não dos clientes.
+      1: Média não é dado. Um número inventado no painel engana quem decide; o certo é reprocessar e avisar.
+      2: Esconder o dia sem explicar deixa a área sem resposta, e os lotes continuam sem rodar.
+    explicacao: |
+      Dois lotes não rodaram. Você pede o reprocessamento à equipe da carga e avisa Produtos que o dia 16 está
+      incompleto até lá. A queda do painel era da carga, não dos clientes.
+explicacao: |
+  Os 15 primeiros dias de dezembro têm 5 lotes concluídos cada; 16 de dezembro tem só 3, que somam 5.849 linhas,
+  contra uma média de 9.965,6 nos dias anteriores. Os lotes 2 e 3 ficaram nao_executada na carga de 2024-12-17. Não
+  houve queda de Pix: o painel mostrava um dia pela metade. Antes de explicar um número que caiu, confira se a carga
+  rodou inteira.
