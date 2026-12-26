@@ -155,8 +155,16 @@ const CAMPOS_ESTRELA = ['hintsUsed', 'wrongAttempts', 'errosTolerados', 'revelad
  * daria menos (quem joga não perde estrela por importar um progresso antigo). Importar de novo não muda nada.
  */
 export async function importarProgresso(local: Progress, texto: string, now = new Date()): Promise<Progress> {
+  return juntarImportado(local, await lerProgresso(texto, now));
+}
+
+/**
+ * Parte síncrona da importação, para rodar dentro de update(p => …) com o progresso atual (o que outra janela ou
+ * a sincronização gravou enquanto o código era lido não se perde).
+ */
+export function juntarImportado(local: Progress, importado: Progress): Progress {
   const base = local ?? emptyProgress();
-  const junto = mergeProgress(base, await lerProgresso(texto, now));
+  const junto = mergeProgress(base, importado);
   for (const [id, daqui] of Object.entries(base.records)) {
     const r = junto.records[id];
     if (!daqui.solved || !r || stars(r) >= stars(daqui)) continue;

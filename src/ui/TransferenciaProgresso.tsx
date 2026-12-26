@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useProgress } from '../progress/useProgress';
-import { arquivoDeProgresso, codigoDeProgresso, importarProgresso, nomeDoArquivo, resumoDaImportacao, textoDoResumo } from '../progress/transferencia';
+import { arquivoDeProgresso, codigoDeProgresso, juntarImportado, lerProgresso, nomeDoArquivo, resumoDaImportacao, textoDoResumo } from '../progress/transferencia';
 import { baixarTexto, copyCsv } from './exportCsv';
 
 /**
@@ -9,7 +9,7 @@ import { baixarTexto, copyCsv } from './exportCsv';
  * Usada no Perfil do site e na janela de perfil do AuroraOS.
  */
 export function TransferenciaProgresso() {
-  const { progress, replace } = useProgress();
+  const { progress, update } = useProgress();
   const [codigo, setCodigo] = useState('');
   const [aviso, setAviso] = useState<string | null>(null);
   const [colado, setColado] = useState('');
@@ -30,9 +30,11 @@ export function TransferenciaProgresso() {
       const texto = arquivo ? await arquivo.text() : colado;
       if (!texto.trim()) { setErro('Cole o código ou escolha o arquivo do progresso antes de importar.'); return; }
       setOcupado(true);
-      const depois = await importarProgresso(progress, texto);
-      replace(depois);
-      setStatus(textoDoResumo(resumoDaImportacao(progress, depois)));
+      const importado = await lerProgresso(texto);
+      // Junta sobre o progresso de agora, não sobre o capturado antes dos awaits.
+      let resumo = '';
+      update((atual) => { const depois = juntarImportado(atual, importado); resumo = textoDoResumo(resumoDaImportacao(atual, depois)); return depois; });
+      setStatus(resumo);
       setColado(''); setArquivo(null);
     } catch (e) {
       setErro((e as Error).message || 'Não consegui importar.');

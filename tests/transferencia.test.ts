@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { emptyProgress, type Progress } from '../src/progress/model';
 import { stars } from '../src/progress/model';
-import { arquivoDeProgresso, codigoDeProgresso, importarProgresso, lerProgresso, LIMITE_TEXTO, nomeDoArquivo, resumoDaImportacao, textoDoResumo } from '../src/progress/transferencia';
+import { readFileSync } from 'node:fs';
+import { arquivoDeProgresso, codigoDeProgresso, importarProgresso, juntarImportado, lerProgresso, LIMITE_TEXTO, nomeDoArquivo, resumoDaImportacao, textoDoResumo } from '../src/progress/transferencia';
 
 const NOW = new Date('2026-12-26T12:00:00Z');
 function progressoGrande(nCasos: number, nEventos: number): Progress {
@@ -151,6 +152,25 @@ describe('transferência de progresso', () => {
       const codigo = 'DD1.' + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       expect(codigo.length).toBeLessThan(LIMITE_TEXTO);
       await expect(lerProgresso(codigo, NOW)).rejects.toThrow(/grande demais/);
+    });
+  });
+
+  describe('importar enquanto outra janela ou a sincronização grava', () => {
+    it('juntarImportado junta ao progresso atual (relido depois da espera), sem perder o que foi gravado no meio', async () => {
+      const capturado = progressoGrande(1, 0);
+      const importado = await lerProgresso(arquivoDeProgresso(progressoGrande(3, 5), NOW), NOW);
+      // durante a espera, a sincronização trouxe um caso novo
+      const atual: Progress = { ...capturado, records: { ...capturado.records, 'd9-77': { caseId: 'd9-77', solved: true, hintsUsed: 0, wrongAttempts: 0, solvedAt: NOW.toISOString(), updatedAt: NOW.toISOString() } } };
+      const depois = juntarImportado(atual, importado);
+      expect(depois.records['d9-77']?.solved).toBe(true);
+      expect(Object.keys(depois.records)).toHaveLength(4);
+      expect(depois.events).toHaveLength(5);
+    });
+    it('a tela junta dentro de update(p => …), não sobre o progresso capturado antes dos awaits', () => {
+      const tela = readFileSync('src/ui/TransferenciaProgresso.tsx', 'utf8');
+      expect(tela).not.toMatch(/importarProgresso\(progress/);
+      expect(tela).not.toMatch(/\breplace\(/);
+      expect(tela).toMatch(/update\(\(\w+\) => \{[^}]*juntarImportado\(/);
     });
   });
 });
