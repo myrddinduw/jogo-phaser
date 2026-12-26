@@ -121,4 +121,87 @@ export const DICIONARIO: Record<string, { descricao: string; colunas: Record<str
       status: { oQueE: 'Situação: liquidada ou cancelada.' },
     },
   },
+  tratada_clientes_contato: {
+    descricao: 'Camada tratada: um registro por cliente, sem os cadastros duplicados, com segmento padronizado e a permissão de contato.',
+    colunas: {
+      cliente_id: { oQueE: 'Cliente (liga com clientes.id).', chave: 'FK' },
+      segmento: { oQueE: 'Segmento já padronizado: varejo, alta_renda ou private.' },
+      uf: { oQueE: 'Sigla do estado, copiada do cadastro.' },
+      aceita_contato: { oQueE: 'Verdadeiro se o cliente aceita receber contato do banco.' },
+    },
+  },
+  analitica_clientes_segmento: {
+    descricao: 'Camada analítica: contagem de clientes por segmento e estado, para painel, sem dado pessoal.',
+    colunas: {
+      segmento: { oQueE: 'Segmento padronizado.' },
+      uf: { oQueE: 'Sigla do estado.' },
+      clientes: { oQueE: 'Quantos clientes há no grupo.' },
+      aceitam_contato: { oQueE: 'Quantos clientes do grupo aceitam contato.' },
+    },
+  },
+  bruta_pix_carga: {
+    descricao: 'Camada bruta: o arquivo do Pix como chegou da fonte, antes da validação. Tem linhas repetidas, datas impossíveis e contas que não existem.',
+    colunas: {
+      codigo_pix: { oQueE: 'Código do Pix; deveria ser único, e o mesmo código repetido indica linha duplicada no arquivo.' },
+      conta_id: { oQueE: 'Conta movimentada (liga com contas.id); algumas não têm par.', chave: 'FK' },
+      data_movimento: { oQueE: 'Dia do movimento; deveria ser o dia da carga, e há datas no futuro.' },
+      valor: { oQueE: 'Valor do Pix, em reais.' },
+      canal: { oQueE: 'Canal usado: app ou internet.' },
+    },
+  },
+  analitica_pix_diario: {
+    descricao: 'Camada analítica: quantidade e valor de Pix por dia, a fonte do painel. Só soma os lotes que terminaram a carga.',
+    colunas: {
+      data_referencia: { oQueE: 'Dia a que os números se referem.' },
+      qtd_pix: { oQueE: 'Quantidade de Pix do dia, somada dos lotes concluídos.' },
+      valor_total: { oQueE: 'Valor total do dia, em reais.' },
+    },
+  },
+  controle_cargas: {
+    descricao: 'Camada de controle: o registro de cada carga, com o lote, a situação e quantas linhas entraram.',
+    colunas: {
+      id: { oQueE: 'Identificador do registro de carga.', chave: 'PK' },
+      tabela: { oQueE: 'Tabela que a carga alimenta.' },
+      data_referencia: { oQueE: 'Dia dos dados carregados.' },
+      lote: { oQueE: 'Número do lote dentro do dia.' },
+      status: { oQueE: 'Situação: concluida, nao_executada ou parou_na_validacao.' },
+      linhas: { oQueE: 'Quantas linhas o lote trouxe; zero quando não rodou.' },
+      data_carga: { oQueE: 'Dia em que a carga rodou.' },
+    },
+  },
+  bruta_recebimentos: {
+    descricao: 'Camada bruta: recebimentos no layout novo, com valor bruto e tarifa separados. O layout antigo trazia só a coluna valor, já sem a tarifa.',
+    colunas: {
+      id: { oQueE: 'Identificador do recebimento.', chave: 'PK' },
+      data_recebimento: { oQueE: 'Dia do recebimento.' },
+      valor_bruto: { oQueE: 'Valor recebido antes da tarifa, em reais.' },
+      tarifa: { oQueE: 'Tarifa cobrada, em reais; o valor líquido é o bruto menos a tarifa.' },
+      canal: { oQueE: 'Por onde entrou: boleto, maquininha ou pix_cobranca.' },
+    },
+  },
+  bruta_razao_cartoes: {
+    descricao: 'Camada bruta: lançamentos contábeis das compras aprovadas no cartão em dezembro, com os estornos.',
+    colunas: {
+      id: { oQueE: 'Identificador do lançamento.', chave: 'PK' },
+      compra_id: { oQueE: 'Compra lançada (liga com cartoes_transacoes.id).', chave: 'FK' },
+      data_contabil: { oQueE: 'Dia em que o lançamento entrou na contabilidade.' },
+      tipo: { oQueE: 'Tipo do lançamento: compra ou estorno.' },
+      valor: { oQueE: 'Valor lançado, em reais; negativo no estorno.' },
+    },
+  },
+  tratada_parcelas: {
+    descricao: 'Camada tratada: parcelas das compras do razão. Cada parcela é o valor dividido e arredondado ao centavo, então a soma pode não fechar com a compra.',
+    colunas: {
+      compra_id: { oQueE: 'Compra parcelada (liga com cartoes_transacoes.id).', chave: 'FK' },
+      parcela: { oQueE: 'Número da parcela, começando na primeira.' },
+      valor: { oQueE: 'Valor da parcela, em reais, arredondado ao centavo.' },
+    },
+  },
+  tratada_estornos: {
+    descricao: 'Camada tratada: estornos das compras, que chegam à área um dia depois do lançamento contábil.',
+    colunas: {
+      compra_id: { oQueE: 'Compra estornada (liga com cartoes_transacoes.id).', chave: 'FK' },
+      data_estorno: { oQueE: 'Dia em que o estorno chegou à área.' },
+    },
+  },
 };
