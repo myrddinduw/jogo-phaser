@@ -27,6 +27,12 @@ describe('ponte de rotas', () => {
     expect(acaoDaPonte('#/missao/m-02', false, 'popstate')).toBeNull();
   });
 
+  it('#/caso/m-01 (id de missão) abre o Pipeline na missão, não o Correio', () => {
+    expect(de('#/caso/m-01')).toEqual({ janela: 'pipeline', params: { missao: 'm-01' } });
+    expect(acaoDaPonte('#/caso/m-05', false)).toEqual({ tipo: 'janela', janela: 'pipeline', params: { missao: 'm-05' } });
+    expect(de('#/caso/d3-15')).toEqual({ janela: 'correio', params: { caso: 'd3-15' } });
+  });
+
   it('#/ não abre janela', () => {
     expect(de('#/')).toBeNull();
     expect(de('#/algo-que-nao-existe')).toBeNull();

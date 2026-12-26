@@ -1,5 +1,6 @@
 import type { Route } from '../app/router';
 import { parseRoute } from '../app/router';
+import { ehIdDeMissao } from '../progress/model';
 import type { ParamsJanela, TipoJanela } from './janelas/tipos';
 
 /** Hash que abre o AuroraOS no navegador (rota de teste; no app instalado ele abre sempre). */
@@ -7,11 +8,12 @@ export const HASH_DO_OS = '#/os';
 
 /**
  * Os links `#/…` das telas reaproveitadas viram pedidos de janela, para nunca trocar o AuroraOS pelo site.
- * `#/` (início) não abre nada: a mesa já é o início.
+ * `#/` (início) não abre nada: a mesa já é o início. `#/caso/m-NN` (id de missão) vai para o Pipeline, onde a missão é
+ * jogada: o Correio não tem missão e mostraria só "Escolha um e-mail para ler.".
  */
 export function pedidoDaRota(r: Route): { janela: TipoJanela; params: ParamsJanela } | null {
   switch (r.name) {
-    case 'caso': return { janela: 'correio', params: { caso: r.id } };
+    case 'caso': return ehIdDeMissao(r.id) ? { janela: 'pipeline', params: { missao: r.id } } : { janela: 'correio', params: { caso: r.id } };
     case 'revisao': return { janela: 'agenda', params: r.item ? { item: r.item } : {} };
     case 'nivelamento': return { janela: 'nivelamento', params: { distrito: r.distrito ?? 1 } };
     case 'perfil': return { janela: 'perfil', params: {} };
