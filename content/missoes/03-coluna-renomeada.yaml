@@ -38,10 +38,10 @@ etapas:
     titulo: Para não quebrar de novo
     pergunta: O que evita que a próxima mudança na fonte quebre o relatório sem ninguém perceber?
     opcoes:
-      - Trocar valor por valor_bruto na consulta antiga, porque o nome era o único problema.
-      - Combinar com a área dona da fonte o formato da tabela e um teste que avisa, antes da carga, quando uma coluna some ou muda.
-      - Pedir que a fonte volte para o formato antigo e não mude mais.
-      - Usar SELECT * na consulta, para ela pegar sozinha as colunas novas.
+      - Trocar valor por valor_bruto na consulta antiga, porque o nome da coluna era o único problema.
+      - Combinar o formato com a área dona da fonte e testar as colunas antes de cada carga.
+      - Pedir que a área dona da fonte volte para o formato antigo e não mude mais a tabela.
+      - Usar SELECT * na consulta, para ela pegar sozinha as colunas novas que aparecerem.
     resposta: 1
     por_que:
       0: Rodaria sem erro, mas mostraria o bruto como se fosse líquido, com a tarifa somada de volta. Erro silencioso é pior que erro na tela.

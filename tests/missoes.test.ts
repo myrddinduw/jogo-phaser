@@ -68,6 +68,20 @@ describe('missões: formato', () => {
       expect(Object.keys(e.porQue).map(Number).sort(), `${c.id}: ${e.pergunta}`).toEqual(erradas);
     }
   });
+  it('escolha: a certa não se entrega pelo tamanho', () => {
+    // Quem joga não pode acertar "pela mais completa": a certa é a mais longa em no máximo metade das etapas de
+    // escolha, e nenhuma certa passa de 1,4× a média das erradas da mesma etapa.
+    const todas = missoes.flatMap((c) => escolhas(c).map((e) => ({ id: c.id, e })));
+    let maisLonga = 0;
+    for (const { id, e } of todas) {
+      const certa = e.opcoes[e.resposta].length;
+      const erradas = e.opcoes.filter((_, i) => i !== e.resposta).map((o) => o.length);
+      const media = erradas.reduce((a, b) => a + b, 0) / erradas.length;
+      expect(certa / media, `${id}: ${e.pergunta}`).toBeLessThanOrEqual(1.4);
+      if (certa > Math.max(...erradas)) maisLonga++;
+    }
+    expect(maisLonga, `${maisLonga} de ${todas.length} etapas com a certa mais longa`).toBeLessThanOrEqual(todas.length / 2);
+  });
   it('missão com etapa de SQL tem anti-decoreba (vale em todas as etapas)', () => {
     for (const c of missoes) if (c.etapas!.some((e) => e.tipo === 'sql')) expect(c.correcao.antiDecoreba, c.id).toBe(true);
   });

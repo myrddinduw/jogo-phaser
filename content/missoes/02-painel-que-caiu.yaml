@@ -48,10 +48,10 @@ etapas:
     titulo: Resposta à área
     pergunta: O que você responde a Produtos?
     opcoes:
-      - Que os Pix caíram de verdade e que vale investigar o aplicativo.
+      - Que os Pix caíram de verdade e que vale investigar o aplicativo com a equipe.
       - Que vai completar o dia com a média dos 15 dias anteriores, para o painel não assustar ninguém.
       - Que vai tirar o dia 16 do painel e não falar mais nisso.
-      - Que o dia está incompleto, que não houve queda real e que o reprocessamento dos lotes foi pedido.
+      - Que o dia está incompleto, sem queda real, e que o reprocessamento dos lotes foi pedido.
     resposta: 3
     por_que:
       0: Os 15 dias anteriores têm 5 lotes cada e o dia 16 tem 3. A queda vem da carga, não dos clientes.

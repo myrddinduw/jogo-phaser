@@ -60,9 +60,9 @@ etapas:
     tipo: escolha
     pergunta: "As três listas barraram a carga. O que você faz com cada tipo de problema antes de liberar o resto do arquivo?"
     opcoes:
-      - Apagar do arquivo todas as linhas das três listas e carregar o resto.
+      - Apagar do arquivo todas as linhas das três listas e carregar o resto, que já passou.
       - Carregar o arquivo inteiro e deixar o painel mostrar se algum número parecer estranho.
-      - "Das cópias idênticas, carregar uma; as datas impossíveis e as contas inexistentes vão para a quarentena, sem apagar nem carregar, e a área dona do arquivo recebe o aviso."
+      - "Carregar uma de cada cópia; mandar datas impossíveis e contas inexistentes à quarentena e avisar a área dona."
       - Trocar o ano das datas impossíveis, carregar tudo e avisar a área dona do arquivo depois.
     resposta: 2
     por_que:

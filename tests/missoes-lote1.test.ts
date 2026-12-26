@@ -76,6 +76,12 @@ describe('m-01: pedido de acesso', () => {
     const cli = await colunas(A, 'clientes');
     for (const k of ['nome', 'telefone', 'cpf_mascarado']) expect(cli).toContain(k);
   });
+  it('o texto não fala de CPF aberto: o Aurora só tem cpf_mascarado, e nenhuma opção errada descreve o estado normal', () => {
+    const c = missao('m-01');
+    expect(texto(c)).not.toMatch(/CPF aberto/i);
+    expect(c.historia).toMatch(/CPF, nome e telefone/);
+    expect(escolha(c, 1).pergunta).toBe('Que tabela você libera para Marketing contar, por UF, os clientes alta_renda que aceitam contato?');
+  });
   it('números citados batem com a semente 1: 86 clientes alta_renda, 52 aceitam contato', async () => {
     const t = texto(missao('m-01'));
     expect(await linhas(A, `SELECT SUM(clientes), SUM(aceitam_contato) FROM analitica_clientes_segmento WHERE segmento = 'alta_renda'`)).toEqual([['86', '52']]);

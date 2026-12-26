@@ -51,10 +51,10 @@ etapas:
     tipo: escolha
     pergunta: "A diferença é a soma das duas causas. O que você pede para o fechamento bater?"
     opcoes:
-      - Lançar na área um ajuste de R$ 6.179,28 para zerar a diferença.
-      - "Corrigir o arredondamento das parcelas (o resto vai na última) e conciliar os estornos pela data contábil, não pela data de chegada."
-      - Arredondar os valores do razão para bater com a soma das parcelas.
-      - Tirar os estornos do razão até eles chegarem à área.
+      - Lançar na área um ajuste de R$ 6.179,28 para zerar a diferença do fechamento.
+      - "Corrigir a divisão das parcelas (o resto vai na última) e conciliar estornos pela data contábil."
+      - Arredondar os valores do razão para bater com a soma das parcelas da área.
+      - Tirar os estornos do razão até eles chegarem à área, para as datas baterem.
     resposta: 1
     por_que:
       0: "O ajuste esconde as causas: no mês seguinte os centavos voltam, e o estorno de dezembro entra de novo, agora em janeiro."
