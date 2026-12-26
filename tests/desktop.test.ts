@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parse } from 'yaml';
+
+const raiz = path.resolve(__dirname, '..');
+const require = createRequire(import.meta.url);
+
+interface Seguranca {
+  CSP: string;
+  MIME: Record<string, string>;
+  caminhoSeguro(dist: string, url: string, host: string): string | null;
+  linkExternoPermitido(url: string): boolean;
+  permissaoPermitida(permissao: string): boolean;
+}
+const carregar = (): Seguranca => require(path.join(raiz, 'desktop/seguranca.cjs')) as Seguranca;
+
+describe('app desktop', () => {
+  it('CSP do app: só self, wasm-unsafe-eval e nenhuma origem de rede', () => {
+    const { CSP } = carregar();
+    expect(CSP).toContain("script-src 'self' 'wasm-unsafe-eval'");
+    expect(CSP).toContain("connect-src 'self' blob: data:");
+    expect(CSP).toContain("object-src 'none'");
+    expect(CSP).not.toMatch(/https?:/);
+  });
+
+  it('caminhoSeguro serve index.html na raiz e arquivos de web/', () => {
+    const { caminhoSeguro } = carregar();
+    const dist = path.join(path.sep, 'app', 'web');
+    expect(caminhoSeguro(dist, 'app://detetive/', 'detetive')).toBe(path.join(dist, 'index.html'));
+    expect(caminhoSeguro(dist, 'app://detetive/assets/a.js?v=1#x', 'detetive')).toBe(path.join(dist, 'assets', 'a.js'));
+  });
+
+  it('caminhoSeguro recusa outro host, ../ codificado e caminho absoluto', () => {
+    const { caminhoSeguro } = carregar();
+    const dist = path.join(path.sep, 'app', 'web');
+    expect(caminhoSeguro(dist, 'app://outro/x', 'detetive')).toBeNull();
+    expect(caminhoSeguro(dist, 'app://detetive/%2e%2e/%2e%2e/etc/passwd', 'detetive')).toBeNull();
+    expect(caminhoSeguro(dist, 'app://detetive/..%2f..%2fetc', 'detetive')).toBeNull();
+    expect(caminhoSeguro(dist, 'app://detetive//etc/passwd', 'detetive')).toBeNull();
+    expect(caminhoSeguro(dist, 'app://detetive/%2fetc%2fpasswd', 'detetive')).toBeNull();
+    expect(caminhoSeguro(dist, 'app://detetive/..%5c..%5cetc', 'detetive')).toBeNull();
+    expect(caminhoSeguro(dist, 'nao é url', 'detetive')).toBeNull();
+  });
+
+  it('só links https saem do app', () => {
+    const { linkExternoPermitido } = carregar();
+    expect(linkExternoPermitido('https://duckdb.org')).toBe(true);
+    for (const u of ['http://x', 'file:///etc', 'javascript:alert(1)', 'app://detetive/', 'lixo']) {
+      expect(linkExternoPermitido(u)).toBe(false);
+    }
+  });
+
+  it('só a permissão de escrever na área de transferência é aceita', () => {
+    const { permissaoPermitida } = carregar();
+    expect(permissaoPermitida('clipboard-sanitized-write')).toBe(true);
+    for (const p of ['media', 'notifications', 'geolocation', 'clipboard-read']) expect(permissaoPermitida(p)).toBe(false);
+  });
+
+  it('MIME cobre html, js, css, wasm e fontes', () => {
+    const { MIME } = carregar();
+    expect(MIME['.wasm']).toBe('application/wasm');
+    expect(MIME['.html']).toMatch(/^text\/html/);
+    expect(MIME['.js']).toMatch(/^text\/javascript/);
+    expect(MIME['.woff2']).toBe('font/woff2');
+  });
+
+  it('package.json do desktop: versões do spike, alvos, fuses e sem publicar', () => {
+    const pkg = JSON.parse(readFileSync(path.join(raiz, 'desktop/package.json'), 'utf8'));
+    expect(pkg.main).toBe('main.cjs');
+    expect(pkg.devDependencies).toEqual({ electron: '45.8.2', 'electron-builder': '26.18.0', playwright: '1.63.0' });
+    expect(pkg.build.files).toEqual(['main.cjs', 'preload.cjs', 'seguranca.cjs', 'web/**', 'package.json']);
+    expect(pkg.build.linux.target).toEqual(['AppImage', 'deb']);
+    expect(pkg.build.win.target).toEqual(['nsis', 'zip']);
+    expect(pkg.build.publish).toBeNull();
+    expect(pkg.build.electronFuses).toEqual({
+      runAsNode: false,
+      enableNodeOptionsEnvironmentVariable: false,
+      enableCookieEncryption: true,
+      enableEmbeddedAsarIntegrityValidation: true,
+      onlyLoadAppFromAsar: true,
+      enableNodeCliInspectArguments: true,
+    });
+  });
+
+  it('workflow do desktop: push em computador-banco e manual, sem publicar e sem segredos', () => {
+    const texto = readFileSync(path.join(raiz, '.github/workflows/desktop.yml'), 'utf8');
+    const wf = parse(texto);
+    expect(wf.on.push.branches).toEqual(['computador-banco']);
+    expect('workflow_dispatch' in wf.on).toBe(true);
+    expect(wf.permissions.contents).toBe('read');
+    const sistemas = Object.values(wf.jobs).flatMap((j) =>
+      ((j as { strategy?: { matrix?: { include?: { os: string }[] } } }).strategy?.matrix?.include ?? []).map((m) => m.os),
+    );
+    expect(sistemas).toEqual(expect.arrayContaining(['ubuntu-latest', 'windows-latest']));
+    expect(texto).not.toContain('secrets.');
+    expect(texto).not.toContain('--publish always');
+    expect(texto).toContain('actions/upload-artifact');
+  });
+});

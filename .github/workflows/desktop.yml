@@ -1,0 +1,74 @@
+# App desktop (Electron): testa, empacota (AppImage + .deb no Ubuntu; instalador NSIS + .zip no Windows), roda a
+# fumaça do app empacotado e guarda os pacotes como artifacts da execução. Não publica release, não assina e não
+# usa segredos.
+name: desktop
+on:
+  push:
+    branches: ['computador-banco']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pacote:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            alvo: --linux AppImage deb
+            exe: release/linux-unpacked/detetive-de-dados
+            nome: detetive-linux
+          - os: windows-latest
+            alvo: --win nsis zip
+            exe: release/win-unpacked/Detetive de Dados.exe
+            nome: detetive-windows
+    runs-on: ${{ matrix.os }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - name: Testes (Vitest)
+        if: runner.os == 'Linux'
+        run: npm test
+      - name: Empacotar
+        shell: bash
+        run: bash scripts/desktop.sh ${{ matrix.alvo }}
+      - name: Fumaça do app empacotado (Linux)
+        if: runner.os == 'Linux'
+        working-directory: desktop
+        env:
+          EXE: ${{ matrix.exe }}
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a node teste-fumaca.cjs
+      - name: Fumaça do app empacotado (Windows)
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        env:
+          EXE: ${{ matrix.exe }}
+        run: node teste-fumaca.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.nome }}
+          path: |
+            desktop/release/*.AppImage
+            desktop/release/*.deb
+            desktop/release/*.exe
+            desktop/release/*.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.nome }}-shots
+          path: desktop/shots/
+          if-no-files-found: ignore
