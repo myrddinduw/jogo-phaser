@@ -7,7 +7,7 @@ import { resumoDasMissoes } from '../../progress/missoes';
 import { useProgress } from '../../progress/useProgress';
 import { DICIONARIO } from '../arquivos/dicionario';
 import type { PropsConteudoJanela } from '../janelas/tipos';
-import { ROTULO_CLASSIFICACAO, acessoDaTabela, catalogoPorCamada, type EntradaCatalogo } from './catalogo';
+import { ROTULO_CLASSIFICACAO, ROTULO_PEDIDO_PENDENTE, TEXTO_PEDIDO_PENDENTE, acessoDaTabela, catalogoPorCamada, type EntradaCatalogo } from './catalogo';
 import { PortalTrancado } from './Trancado';
 import './portal.css';
 
@@ -123,7 +123,7 @@ export function Portal({ params, abrir }: PropsConteudoJanela) {
                         <td><span className="os-portal-classe" data-classe={e.classificacao}>{ROTULO_CLASSIFICACAO[e.classificacao]}</span></td>
                         <td>
                           {acesso === 'leitura' ? <span>✓ leitura</span> : (
-                            <button type="button" onClick={() => solicitar(e)}>Solicitar acesso</button>
+                            <button type="button" onClick={() => solicitar(e)}>{ROTULO_PEDIDO_PENDENTE}</button>
                           )}
                         </td>
                       </tr>
@@ -174,9 +174,10 @@ function PainelDaTabela({ e, acesso, abrir, solicitar }: {
       <h3>Colunas sensíveis</h3>
       <p>{e.sensiveis.length ? e.sensiveis.map((s) => <code key={s}>{s}</code>) : <span className="muted">Nenhuma.</span>}</p>
 
+      {acesso === 'solicitar' && <p className="os-portal-pedido">{TEXTO_PEDIDO_PENDENTE}</p>}
       <div className="os-portal-acoes">
         <button type="button" onClick={() => abrir('servidor', { tabela: e.tabela })}>Abrir no Servidor</button>
-        {acesso === 'solicitar' && <button type="button" className="primary" onClick={() => solicitar(e)}>Solicitar acesso</button>}
+        {acesso === 'solicitar' && <button type="button" className="primary" onClick={() => solicitar(e)}>{ROTULO_PEDIDO_PENDENTE}</button>}
       </div>
     </aside>
   );

@@ -2,8 +2,8 @@
 // login com crachá, mesa, barra de tarefas, molduras, atalhos, ponte de rotas e o site sem o pacote do AuroraOS.
 // Depois, o expediente completo em 1280×720 e 1920×1080 nos dois temas: Correio (d1-01 resolvido e "Próximo caso →"),
 // Terminal, Arquivos, Manual, Agenda, Intranet RH, Prédio, Relatório, Meu crachá (exportar e importar) e a conversa de
-// promoção (que abre o Portal de Dados) e uma missão de ponta a ponta (Sessão de hoje → Pipeline, Portal → Solicitar
-// acesso → m-01, Correio → m-02 no Pipeline com fechar e reabrir, Servidor); cada janela maximizada e em meia tela passa
+// promoção (que abre o Portal de Dados) e uma missão de ponta a ponta (Sessão de hoje → Pipeline, Portal → Ver pedido
+// de acesso pendente → m-01, Correio → m-02 no Pipeline com fechar e reabrir, Servidor); cada janela maximizada e em meia tela passa
 // por uma auditoria de texto cortado e de contraste (WCAG AA). Antes da promoção, a mesa não tem as janelas das missões.
 // Roda depois do smoke e da Trilha (scripts/e2e.sh). Cada verificação imprime ✓ ou ✗; sai com código 1 se alguma
 // falhar. SHOTS=<pasta>: salva as telas. COMBOS=corporativo-1280x720,…: só essas combinações do expediente completo.
@@ -685,7 +685,7 @@ async function auditar(page) {
       await c.close();
     });
 
-    await etapa(`${tag} missões: Sessão de hoje → Pipeline, Portal → Solicitar acesso → m-01, Correio → m-02, Servidor`, async () => {
+    await etapa(`${tag} missões: Sessão de hoje → Pipeline, Portal → Ver pedido de acesso pendente → m-01, Correio → m-02, Servidor`, async () => {
       const c = await novoContexto(browser, { w, h, tema, prog: PROGRESSO_MISSOES });
       const q = await c.newPage();
       vigiar(q, `missões ${tema} ${w}×${h}`);
@@ -715,10 +715,10 @@ async function auditar(page) {
       await conferirJanela(q, 'portal', '22-portal');
       await q.click(`${PO} .os-portal-camada:has-text("Tratada")`);
       const linhaContato = q.locator(`${PO} tr:has(button.os-portal-tabela:text-is("tratada_clientes_contato"))`);
-      await linhaContato.locator('button:has-text("Solicitar acesso")').click();
+      await linhaContato.locator('button:has-text("Ver pedido de acesso pendente")').click();
       await janela(q, 'pipeline').waitFor();
       await q.waitForSelector(`${P} .os-pipeline-titulo:has-text("${MISSOES['m-01'].chamado}")`);
-      check(true, `${tag} Portal: "Solicitar acesso" em tratada_clientes_contato abre o Pipeline do m-01`);
+      check(true, `${tag} Portal: "Ver pedido de acesso pendente" em tratada_clientes_contato abre o Pipeline do m-01`);
       check(JSON.stringify(await estadosDaEsteira(q)) === JSON.stringify(['atual', 'pendente', 'pendente']), `${tag} esteira do m-01: 3 cartões, o 1º atual`);
       await acaoVisivel(q, `${P} button:has-text("Confirmar resposta")`, 'Pipeline: "Confirmar resposta"');
       await conferirJanela(q, 'pipeline', '23-pipeline-m01');
@@ -728,7 +728,7 @@ async function auditar(page) {
       await q.keyboard.press('Control+F4');
       await janela(q, 'pipeline').waitFor({ state: 'detached' });
       await q.waitForSelector(`${PO} tr:has(button.os-portal-tabela:text-is("tratada_clientes_contato")) >> text=leitura`);
-      check(await linhaContato.locator('button:has-text("Solicitar acesso")').count() === 0, `${tag} depois do m-01, o Portal mostra leitura em tratada_clientes_contato`);
+      check(await linhaContato.locator('button:has-text("Ver pedido de acesso pendente")').count() === 0, `${tag} depois do m-01, o Portal mostra leitura em tratada_clientes_contato`);
       await q.click(`${PO} .os-portal-camada:has-text("Chamados das áreas")`);
       await q.waitForSelector(`${PO} .os-portal-chamados`);
       await conferirJanela(q, 'portal', '25-portal-chamados');

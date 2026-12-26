@@ -1,8 +1,9 @@
 /**
  * Catálogo do Portal de Dados: dono, classificação, atualização, linhagem e colunas sensíveis de cada tabela com
  * camada (prefixo bruta_/tratada_/analitica_/controle_). Textos sem algarismo (nada que mude com a semente) e sem
- * citar norma. O acesso é narrativa: o Servidor de dados e o Terminal leem todas as tabelas; "Solicitar acesso" leva
- * à missão do pedido (m-01) e vira leitura quando ela é resolvida.
+ * citar norma. O acesso é narrativa: o Servidor de dados e o Terminal leem todas as tabelas; "Ver pedido de acesso
+ * pendente" leva à missão do pedido (m-01, em que quem joga responde ao pedido de Marketing) e vira leitura quando
+ * ela é resolvida.
  */
 import { CAMADAS, camadaDaTabela, type IdCamada } from '../../data/camadas';
 import { auroraSchema } from '../../data/schema';
@@ -19,6 +20,11 @@ export interface EntradaCatalogo {
   /** Missão que trata o pedido de acesso (só nas confidenciais). */
   missao?: string;
 }
+
+/** Botão da tabela confidencial com pedido de acesso esperando resposta (leva ao Pipeline da missão do pedido). */
+export const ROTULO_PEDIDO_PENDENTE = 'Ver pedido de acesso pendente';
+/** Texto do painel da tabela com pedido pendente. */
+export const TEXTO_PEDIDO_PENDENTE = 'Marketing pediu acesso a esta tabela para uma campanha. O pedido espera a sua resposta no Pipeline.';
 
 export const ROTULO_CLASSIFICACAO: Record<Classificacao, string> = { publica: 'Pública', interna: 'Interna', confidencial: 'Confidencial' };
 

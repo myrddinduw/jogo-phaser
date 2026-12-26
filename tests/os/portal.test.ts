@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CAMADAS, camadaDaTabela } from '../../src/data/camadas';
 import { auroraSchema } from '../../src/data/schema';
-import { CATALOGO, acessoDaTabela, catalogoPorCamada } from '../../src/os/portal/catalogo';
+import { readFileSync } from 'node:fs';
+import { CATALOGO, ROTULO_PEDIDO_PENDENTE, TEXTO_PEDIDO_PENDENTE, acessoDaTabela, catalogoPorCamada } from '../../src/os/portal/catalogo';
 import { emptyProgress, type Progress } from '../../src/progress/model';
 
 const comCamada = auroraSchema().filter((t) => camadaDaTabela(t.name) !== null);
@@ -70,5 +71,18 @@ describe('Portal de Dados: catálogo', () => {
     for (const e of todas.filter((x) => x.classificacao !== 'confidencial')) expect(acessoDaTabela(e, vazio), e.tabela).toBe('leitura');
     // Confidencial sem missão de pedido: leitura (o acesso é narrativa; o Servidor lê tudo).
     expect(acessoDaTabela({ ...contato, missao: undefined }, vazio)).toBe('leitura');
+  });
+});
+
+describe('Portal de Dados: pedido de acesso pendente', () => {
+  // No m-01 quem joga responde ao pedido de Marketing (não pede acesso): o botão leva ao pedido que espera resposta.
+  it('o botão e o painel falam do pedido pendente, não de solicitar acesso', () => {
+    expect(ROTULO_PEDIDO_PENDENTE).toBe('Ver pedido de acesso pendente');
+    expect(TEXTO_PEDIDO_PENDENTE).toMatch(/Marketing/);
+    expect(TEXTO_PEDIDO_PENDENTE).toMatch(/sua resposta/);
+    const fonte = readFileSync(new URL('../../src/os/portal/Portal.tsx', import.meta.url), 'utf8');
+    expect(fonte).not.toMatch(/Solicitar acesso/i);
+    expect(fonte).toContain('ROTULO_PEDIDO_PENDENTE');
+    expect(fonte).toContain('TEXTO_PEDIDO_PENDENTE');
   });
 });

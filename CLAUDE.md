@@ -16,7 +16,7 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas e o expediente completo em 1280×720 e 1920×1080 nos dois
   temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Relatório, crachá
   exportando e importando, promoção que abre o Portal, e a missão de ponta a ponta: "Chamado aberto" da Sessão de hoje →
-  Pipeline, Portal → "Solicitar acesso" → m-01 resolvida → leitura, Correio (Chamados do Portal) → m-02 no Pipeline,
+  Pipeline, Portal → "Ver pedido de acesso pendente" → m-01 resolvida → leitura, Correio (Chamados do Portal) → m-02 no Pipeline,
   fechar e reabrir por `#/missao/m-02` na mesma etapa, Servidor com consulta em `controle_cargas`, Terminal com as
   tabelas de camada — com auditoria de texto cortado, contraste AA e link fora da ponte em cada janela, maximizada e em
   meia tela; antes da promoção a mesa não tem Portal, Pipeline nem Servidor; `SHOTS=<pasta>` salva as telas,
@@ -96,7 +96,7 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   (títulos e ícones; `soComMissoes` e `appsDaMesa`) e `registro.ts` (`import.meta.glob('./apps/*.tsx')`)
 - Portal de Dados, Pipeline e Servidor (janelas `portal`, `pipeline`, `servidor`, só na mesa com as missões abertas; antes,
   o link direto mostra o que falta): Portal (`src/os/portal/`) = catálogo por camada (`CATALOGO`, `acessoDaTabela`:
-  confidencial com missão não resolvida pede "Solicitar acesso" → Pipeline) e "Chamados das áreas"; Pipeline
+  confidencial com missão não resolvida mostra "Ver pedido de acesso pendente" → Pipeline) e "Chamados das áreas"; Pipeline
   (`src/os/pipeline/`) = esteira das etapas (`esteiraDaMissao`, lida da etapa guardada no aparelho por `ouvirEtapas`) com
   a `CaseScreen` embaixo — a missão só é jogada aqui; Correio (pasta "Chamados do Portal") e Portal só levam até ela;
   Servidor (`src/os/servidor/`) = Terminal com o selo do ambiente, rascunho próprio e tabelas por camada (lê tudo: o
