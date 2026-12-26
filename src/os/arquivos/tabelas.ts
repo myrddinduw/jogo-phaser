@@ -1,0 +1,28 @@
+import type { Case } from '../../content/schema';
+
+/** Tabelas do Banco Aurora pelo andar (distrito) em que aparecem pela primeira vez. */
+export const TABELAS_POR_ANDAR: Record<number, string[]> = {
+  1: ['agencias', 'clientes', 'contas', 'cartoes', 'transacoes'],
+  2: ['campanhas', 'ofertas'],
+  3: ['estabelecimentos', 'cartoes_transacoes', 'liquidacoes'],
+};
+
+/** Andar da tabela; tabela desconhecida fica no andar 1 (nunca trancada). */
+export function andarDaTabela(t: string): number {
+  for (const [andar, tabelas] of Object.entries(TABELAS_POR_ANDAR)) if (tabelas.includes(t)) return Number(andar);
+  return 1;
+}
+
+const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Consultas de um caso: oficial, das etapas, a de prever-saída e a errada (achar-erro). */
+function consultasDoCaso(c: Case): string[] {
+  return [c.consultaOficial, ...(c.etapas ?? []).map((e) => e.consultaOficial), c.consulta, c.consultaErrada]
+    .filter((s): s is string => typeof s === 'string');
+}
+
+/** Quantos casos citam a tabela como palavra inteira (`cartoes` não conta `cartoes_transacoes`). */
+export function casosQueCitam(tabela: string, cases: Case[]): number {
+  const re = new RegExp(`(?<![\\w])${escapar(tabela)}(?![\\w])`, 'i');
+  return cases.filter((c) => consultasDoCaso(c).some((sql) => re.test(sql))).length;
+}
