@@ -1,0 +1,7 @@
+.os-relatorio h2 { margin-top: 0; }
+.os-relatorio-expediente { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.os-relatorio-expediente progress { width: min(240px, 100%); accent-color: var(--accent); }
+.os-relatorio-carreira { border-left: 3px solid var(--accent); padding-left: 8px; }
+.os-relatorio-itens { padding-left: 1.4em; }
+.os-relatorio-itens li { margin: 4px 0; }
+.os-relatorio-itens a { color: var(--os-link); }

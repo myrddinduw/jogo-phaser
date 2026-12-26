@@ -1,0 +1,7 @@
+.os-promocao { max-width: 72ch; }
+.os-promocao h2 { margin-top: 0; }
+.os-promocao-andares, .os-promocao-perguntas { padding-left: 1.4em; }
+.os-promocao-andares li, .os-promocao-perguntas li { margin: 8px 0; }
+.os-promocao-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.os-promocao-anuncio { border-left: 3px solid var(--accent); padding: 6px 10px; background: var(--panel2); }
+.os-promocao-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
