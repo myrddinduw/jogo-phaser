@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ProgressProvider, useProgress } from '../progress/useProgress';
 import { localDay, reviewQueue } from '../progress/model';
 import { allCases } from '../content/index';
@@ -11,6 +11,10 @@ import { parseRoute, type Route } from './router';
 import { useLightMode } from './useMobile';
 import { TituloDaTela } from './TituloDaTela';
 import { TelasSelecao } from './TelasSelecao';
+import { escolherCasca, rodandoNoDesktop, type Casca } from './casca';
+
+/** AuroraOS (computador do banco): pacote próprio, baixado só quando a casca escolhida é o AuroraOS. */
+const AuroraOS = lazy(() => import('../os/AuroraOS'));
 
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
@@ -49,6 +53,21 @@ function Shell() {
   );
 }
 
+/** Casca escolhida uma vez, ao abrir: o app instalado e `#/os` abrem o AuroraOS; o resto é o site de sempre. */
+function cascaAoAbrir(): Casca {
+  let sessao: Storage | undefined;
+  try { sessao = window.sessionStorage; } catch { sessao = undefined; }
+  return escolherCasca({ desktop: rodandoNoDesktop(window), hash: location.hash, sessao });
+}
+
 export function App() {
+  const [casca] = useState(cascaAoAbrir);
+  if (casca === 'os') {
+    return (
+      <ProgressProvider>
+        <Suspense fallback={<p className="muted">AuroraOS · iniciando…</p>}><AuroraOS /></Suspense>
+      </ProgressProvider>
+    );
+  }
   return <ProgressProvider><Shell /></ProgressProvider>;
 }

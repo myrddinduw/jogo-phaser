@@ -1,0 +1,200 @@
+/*
+ * Casco do AuroraOS (login, mesa, barra de tarefas, molduras). Tudo dentro de `.os` e com o prefixo `os-`, para não
+ * colidir com as telas reaproveitadas do site. Cores só pelas variáveis de variaveisDoTema (src/os/temas.ts),
+ * aplicadas no `div.os`; os ajustes abaixo por tema são só de forma (fonte, cantos, contorno de foco).
+ */
+.os {
+  --os-fonte: 'Inter', 'Segoe UI', 'Ubuntu', 'Cantarell', system-ui, sans-serif;
+  --os-fonte-codigo: 'JetBrains Mono', 'Cascadia Mono', 'Ubuntu Mono', Consolas, monospace;
+  --os-altura-barra: 44px;
+  --os-raio: 8px;
+  --os-sombra: 0 18px 40px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --os-foco: #f0b429;
+  --os-foco-fundo: #0a1923;
+  position: fixed; inset: 0; overflow: hidden;
+  font-family: var(--os-fonte); font-size: 14px; line-height: 1.45; color: var(--text);
+  background: radial-gradient(120% 90% at 80% 0%, color-mix(in srgb, var(--os-mesa) 80%, #2bb59a), var(--os-mesa));
+}
+.os[data-tema='corporativo'] { color-scheme: light; }
+.os[data-tema='retro'] {
+  color-scheme: dark;
+  --os-fonte: var(--os-fonte-codigo);
+  --os-raio: 0;
+  --os-sombra: 6px 6px 0 rgba(0, 0, 0, 0.6);
+  --os-foco: #6fd08c;
+  --os-foco-fundo: #000000;
+  font-size: 13px;
+  background: repeating-linear-gradient(0deg, rgba(255, 176, 0, 0.035) 0 1px, transparent 1px 3px), var(--os-mesa);
+}
+.os a { color: var(--os-link); }
+.os :focus-visible { outline: 3px solid var(--os-foco); outline-offset: 2px; box-shadow: 0 0 0 5px var(--os-foco-fundo); }
+
+/* Código: JetBrains Mono, sem ligaduras (o "!=" continua dois caracteres). */
+.os code, .os pre, .os kbd, .os .code, .os .mono, .os .cm-content, .os .cm-editor .cm-scroller, .os .cm-editor .cm-content {
+  font-family: var(--os-fonte-codigo);
+  font-variant-ligatures: none;
+  font-feature-settings: 'calt' 0, 'liga' 0;
+}
+
+/* Botões do casco (o site dá 44px de altura e margem a todo botão; aqui cada um tem a sua medida). */
+.os .os-botao, .os .os-botao-principal, .os .os-botao-link {
+  margin: 0; min-height: 36px; padding: 6px 14px; border-radius: 6px; font: inherit; cursor: pointer;
+}
+.os .os-botao { background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
+.os .os-botao-principal { background: var(--accent); color: var(--os-texto-destaque); border: 1px solid var(--accent); font-weight: 600; }
+.os .os-botao-link { background: transparent; border: 0; color: var(--os-link); text-decoration: underline; padding: 6px 0; min-height: 0; text-align: left; }
+.os[data-tema='retro'] .os-botao, .os[data-tema='retro'] .os-botao-principal { border-radius: 0; text-transform: uppercase; letter-spacing: 0.04em; }
+
+.os .os-icone { width: 18px; height: 18px; flex: none; }
+.os-titulo-sec { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; margin: 0 0 6px; }
+
+/* ---------- Login com crachá ---------- */
+.os-login { position: absolute; inset: 0; display: grid; place-items: center; overflow: auto; padding: 24px 16px 48px; }
+.os-login-cartao { display: grid; grid-template-columns: 300px minmax(0, 380px); background: var(--panel); border-radius: calc(var(--os-raio) + 6px); box-shadow: var(--os-sombra); overflow: hidden; }
+.os-cracha { position: relative; padding: 22px; background: linear-gradient(160deg, var(--os-titulo), var(--os-mesa)); color: var(--os-texto-titulo); }
+.os[data-tema='retro'] .os-cracha { background: var(--os-barra); color: var(--os-texto-barra); border-right: 2px dashed var(--line); }
+.os-cracha::before { content: ''; position: absolute; top: 0; left: 50%; width: 70px; height: 14px; margin-left: -35px; background: var(--os-barra); border-radius: 0 0 10px 10px; }
+.os-cracha-topo { display: flex; align-items: center; gap: 8px; font-weight: 700; margin-top: 10px; }
+.os-cracha-topo .os-icone { width: 26px; height: 26px; color: var(--os-foco); }
+.os-cracha-foto { width: 120px; height: 140px; margin: 20px auto 14px; border-radius: 10px; border: 3px solid var(--os-foco); display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); }
+.os-cracha-foto .os-icone { width: 80px; height: 80px; opacity: 0.8; }
+.os-cracha-nome { text-align: center; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.os-cracha-cargo { text-align: center; font-weight: 600; margin: 2px 0 14px; color: var(--os-foco); }
+.os-cracha dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12.5px; margin: 0; }
+.os-cracha dt { opacity: 0.8; }
+.os-cracha dd { margin: 0; }
+.os-cracha-barras { margin-top: 16px; height: 28px; opacity: 0.75; background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px, currentColor 4px 5px, transparent 5px 9px); }
+.os-login-form { display: flex; flex-direction: column; padding: 30px 30px 24px; gap: 4px; }
+.os-login-form h1 { font-size: 22px; line-height: 1.25; margin: 0 0 6px; }
+.os-login-form p { margin: 0 0 8px; }
+.os-login-form label { font-weight: 600; margin: 10px 0 4px; }
+.os-login-form input { font: inherit; width: 100%; padding: 9px 10px; border: 1px solid var(--muted); border-radius: 6px; background: var(--panel); color: var(--text); margin: 0; min-height: 40px; }
+.os[data-tema='retro'] .os-login-form input { border-radius: 0; }
+.os-login-form .os-botao-principal { margin-top: 16px; min-height: 42px; font-size: 15px; justify-content: center; }
+.os-login-form .os-botao-link { margin-top: 12px; font-size: 13px; }
+.os-login-erro { color: var(--bad); font-weight: 600; }
+.os-login-rodape { position: absolute; bottom: 10px; left: 0; right: 0; margin: 0; text-align: center; font-size: 12.5px; color: var(--os-texto-barra); }
+.os-login-rodape a { color: var(--os-texto-barra); }
+@media (max-width: 720px) {
+  .os-login-cartao { grid-template-columns: minmax(0, 380px); }
+  .os-cracha { display: none; }
+}
+
+/* ---------- Mesa ---------- */
+.os-mesa { position: absolute; inset: 0 0 var(--os-altura-barra) 0; overflow: hidden; }
+.os-marca { position: absolute; right: 24px; bottom: 24px; display: flex; flex-direction: column; align-items: flex-end; color: var(--os-texto-barra); opacity: 0.16; pointer-events: none; }
+.os-marca .os-icone { width: 120px; height: 120px; }
+.os-marca span { font-size: 22px; font-weight: 700; letter-spacing: 0.04em; }
+.os-icones { position: absolute; left: 14px; top: 14px; bottom: 14px; display: grid; grid-template-rows: repeat(auto-fill, 96px); grid-auto-flow: column; grid-auto-columns: 92px; gap: 4px 8px; }
+.os .os-icone-mesa {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; margin: 0; min-height: 0; height: 96px;
+  padding: 6px 2px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--os-texto-barra);
+  font: inherit; font-size: 12.5px; line-height: 1.25; text-align: center; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); cursor: pointer;
+}
+.os .os-icone-mesa:hover { background: rgba(255, 255, 255, 0.12); }
+.os-chip { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 12px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); }
+.os-chip .os-icone { width: 30px; height: 30px; }
+.os[data-tema='retro'] .os-icone-mesa { text-shadow: none; }
+.os[data-tema='retro'] .os-chip { border-radius: 0; background: transparent; border: 1px dashed var(--line); }
+/* Tinta de cada ícone (decorativa, sobre a mesa escura nos dois temas). */
+.os-icone-mesa[data-app='correio'] .os-chip { color: #9fd0ff; }
+.os-icone-mesa[data-app='terminal'] .os-chip { color: #c9f1dd; }
+.os-icone-mesa[data-app='arquivos'] .os-chip { color: #ffd27a; }
+.os-icone-mesa[data-app='manual'] .os-chip { color: #a8f0c6; }
+.os-icone-mesa[data-app='agenda'] .os-chip { color: #ffb3d0; }
+.os-icone-mesa[data-app='rh'] .os-chip { color: #d6c3ff; }
+.os-icone-mesa[data-app='predio'] .os-chip { color: #b8d4ff; }
+.os-icone-mesa[data-app='relatorio'] .os-chip { color: #ffc59e; }
+.os-icone-mesa[data-app='perfil'] .os-chip { color: #9ff0e2; }
+
+/* ---------- Janelas (geometria só por CSS, em frações da mesa) ---------- */
+.os-janela {
+  position: absolute; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--os-raio); box-shadow: var(--os-sombra);
+}
+.os-janela[hidden] { display: none; }
+.os-janela:focus { outline: none; }
+.os-encaixe-max { inset: 0; border-radius: 0; }
+.os-encaixe-esquerda { top: 0; bottom: 0; left: 0; width: 50%; border-radius: 0; }
+.os-encaixe-direita { top: 0; bottom: 0; right: 0; width: 50%; border-radius: 0; }
+.os-janela-titulo {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 4px 0 12px;
+  background: var(--panel2); color: var(--text); border-bottom: 1px solid var(--line); user-select: none;
+}
+.os-ativa > .os-janela-titulo { background: var(--os-titulo); color: var(--os-texto-titulo); }
+.os-janela-nome { flex: 1; min-width: 0; margin: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.os-janela-controles { display: flex; gap: 2px; }
+.os .os-janela-controles button {
+  width: 30px; height: 26px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center;
+  background: transparent; border: 0; border-radius: 4px; color: inherit; font-size: 14px; line-height: 1; cursor: pointer;
+}
+.os .os-janela-controles button:hover { background: rgba(127, 127, 127, 0.25); }
+.os .os-janela-controles button[aria-pressed='true'] { box-shadow: inset 0 -2px 0 currentColor; }
+.os[data-tema='retro'] .os-janela { border: 2px solid var(--line); }
+.os[data-tema='retro'] .os-janela.os-ativa { border-color: var(--accent); }
+.os[data-tema='retro'] .os-janela-titulo { text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 2px solid var(--line); }
+.os-janela-corpo { flex: 1; min-height: 0; overflow: auto; }
+.os-janela-aviso { padding: 24px; max-width: 60ch; }
+.os-janela-aviso p { margin: 0 0 8px; }
+
+/* ---------- Widget "Sessão de hoje" (por cima das janelas) ---------- */
+.os-sessao {
+  position: absolute; right: 16px; top: 16px; width: min(420px, calc(100% - 32px)); max-height: calc(100% - 32px); z-index: 500;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--os-raio); box-shadow: var(--os-sombra);
+}
+.os[data-tema='retro'] .os-sessao { border: 2px solid var(--line); }
+.os-sessao-titulo { flex: none; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 4px 0 12px; background: var(--panel2); border-bottom: 1px solid var(--line); }
+.os-sessao-titulo h2 { flex: 1; min-width: 0; margin: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.os-sessao-titulo h2 span { font-weight: 400; color: var(--muted); }
+.os[data-tema='retro'] .os-sessao-titulo { text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 2px solid var(--line); }
+.os-sessao-corpo { flex: 1; min-height: 0; overflow: auto; }
+.os-sessao section.today { margin: 0; border: 0; border-radius: 0; background: transparent; padding: 12px 16px; }
+/* O título já está na barra do widget. */
+.os-sessao section.today > h2 { display: none; }
+.os .os-sessao-fechar {
+  width: 30px; height: 26px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center;
+  background: transparent; border: 0; border-radius: 4px; color: var(--text); cursor: pointer;
+}
+.os .os-sessao-fechar:hover { background: rgba(127, 127, 127, 0.25); }
+
+/* ---------- Avisos (toasts) ---------- */
+.os-avisos { position: absolute; right: 14px; bottom: 14px; width: min(340px, calc(100% - 28px)); display: flex; flex-direction: column; gap: 8px; z-index: 600; }
+.os-aviso { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--os-raio); padding: 10px 12px; box-shadow: var(--os-sombra); }
+.os-aviso p { margin: 2px 0 6px; }
+.os-aviso-de { font-size: 11.5px; color: var(--muted); }
+.os-aviso-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- Barra de tarefas ---------- */
+.os-barra {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--os-altura-barra); z-index: 1000;
+  display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--os-barra); color: var(--os-texto-barra);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.os[data-tema='retro'] .os-barra { border-top: 2px solid var(--accent); }
+.os .os-barra button {
+  display: flex; align-items: center; gap: 6px; height: 34px; min-height: 0; margin: 0; padding: 0 10px; position: relative;
+  background: transparent; border: 0; border-radius: 6px; color: var(--os-texto-barra); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.os .os-barra button:hover, .os .os-barra button.os-ativo { background: rgba(255, 255, 255, 0.12); }
+.os .os-barra .os-barra-inicio { font-weight: 700; }
+.os-barra-inicio .os-icone { width: 22px; height: 22px; }
+.os-barra-sep { width: 1px; height: 24px; background: rgba(255, 255, 255, 0.15); margin: 0 4px; flex: none; }
+.os-barra-apps { display: flex; gap: 2px; min-width: 0; overflow: hidden; }
+.os .os-barra-app::after { content: ''; position: absolute; bottom: 2px; left: 35%; right: 35%; height: 3px; border-radius: 2px; background: var(--os-foco); }
+.os .os-barra-app.os-minimizado::after { opacity: 0.5; }
+.os-barra-app-nome { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.os-bandeja { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 12.5px; flex: none; }
+.os-selo { padding: 2px 8px; border-radius: 4px; background: var(--os-selo); color: var(--os-texto-selo); font-weight: 700; font-size: 11.5px; letter-spacing: 0.04em; white-space: nowrap; }
+.os-expediente { display: flex; flex-direction: column; gap: 3px; white-space: nowrap; }
+.os-trilho { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.os-trilho i { display: block; height: 100%; background: var(--os-foco); }
+.os-relogio { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.os-relogio b { font-size: 13.5px; }
+@media (max-width: 1100px) {
+  .os-barra-app-nome { display: none; }
+}
+@media (max-width: 800px) {
+  .os-expediente-texto { display: none; }
+  .os-barra-sessao span { display: none; }
+}
