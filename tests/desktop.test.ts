@@ -81,6 +81,7 @@ describe('app desktop', () => {
       enableEmbeddedAsarIntegrityValidation: true,
       onlyLoadAppFromAsar: true,
       enableNodeCliInspectArguments: true,
+      grantFileProtocolExtraPrivileges: false,
     });
   });
 
@@ -97,5 +98,18 @@ describe('app desktop', () => {
     expect(texto).not.toContain('secrets.');
     expect(texto).not.toContain('--publish always');
     expect(texto).toContain('actions/upload-artifact');
+  });
+
+  it('empacotamento sem publicar: todo electron-builder do workflow e de scripts/desktop.sh leva --publish never', () => {
+    const wf = parse(readFileSync(path.join(raiz, '.github/workflows/desktop.yml'), 'utf8'));
+    const runs = Object.values(wf.jobs).flatMap((j) => ((j as { steps?: { run?: string }[] }).steps ?? []).map((s) => s.run ?? ''));
+    const empacota = runs.filter((r) => /electron-builder|scripts\/desktop\.sh/.test(r));
+    expect(empacota.length).toBeGreaterThan(0);
+    const script = readFileSync(path.join(raiz, 'scripts/desktop.sh'), 'utf8');
+    const chamadas = [...runs, script].flatMap((t) => t.split('\n')).filter((l) => /(^|[\s;&|])electron-builder\s/.test(l) && !/^\s*#/.test(l));
+    expect(chamadas.length).toBeGreaterThan(0);
+    for (const l of chamadas) expect(l).toMatch(/--publish never\b/);
+    // o workflow empacota pelo script (que tem --publish never) ou chama o electron-builder com a opção
+    for (const r of empacota) expect(/scripts\/desktop\.sh/.test(r) || /--publish never\b/.test(r)).toBe(true);
   });
 });

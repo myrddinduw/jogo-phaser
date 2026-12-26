@@ -30,7 +30,8 @@
       "enableCookieEncryption": true,
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true,
-      "enableNodeCliInspectArguments": true
+      "enableNodeCliInspectArguments": true,
+      "grantFileProtocolExtraPrivileges": false
     },
     "linux": {
       "target": [
