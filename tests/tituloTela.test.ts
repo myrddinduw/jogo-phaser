@@ -27,3 +27,11 @@ describe('título de cada tela', () => {
     expect(tituloDaAba({ name: 'nova-tela' } as unknown as Route)).toBe('Detetive de Dados');
   });
 });
+
+describe('título das telas de missão', () => {
+  it('lista e missão', () => {
+    expect(tituloDaTela({ name: 'missoes' })).toBe('Missões de dados');
+    expect(tituloDaTela({ name: 'missao', id: 'm-02' })).toBe('Missão m-02');
+    expect(tituloDaAba({ name: 'missao', id: 'm-02' })).toBe('Missão m-02 · Detetive de Dados');
+  });
+});

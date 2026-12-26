@@ -279,7 +279,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
                 </>
               )}
               {c.alternativa && (<><h4>Outra forma de resolver</h4><pre className="code">{c.alternativa}</pre></>)}
-              {multi ? (<><h4>Solução oficial</h4>{etapas.map((e, j) => <div key={j}><p className="muted">Etapa {j + 1}</p><pre className="code">{e.consultaOficial}</pre></div>)}</>)
+              {multi ? (<><h4>Solução oficial</h4>{etapas.map((e, j) => <div key={j}><p className="muted">Etapa {j + 1}</p><pre className="code">{e.tipo === 'sql' ? e.consultaOficial : ''}</pre></div>)}</>)
                 : c.consultaOficial && c.tipo !== 'achar-erro' && (<><h4>Solução oficial</h4><pre className="code">{c.consultaOficial}</pre></>)}
               {notas.length > 0 && <aside className="portability">{notas.map((n) => <p key={n}>ℹ️ {n}</p>)}</aside>}
               {pedeReflexao && c.reflexao && <Reflection pergunta={c.reflexao} onDone={gravarReflexao} />}

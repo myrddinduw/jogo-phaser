@@ -1,4 +1,5 @@
 import type { Case } from '../../content/schema';
+import { consultasDasEtapas } from '../../ui/etapas';
 
 /** Tabelas do Banco Aurora pelo andar (distrito) em que aparecem pela primeira vez. */
 export const TABELAS_POR_ANDAR: Record<number, string[]> = {
@@ -17,9 +18,9 @@ export function andarDaTabela(t: string): number {
 
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Consultas de um caso: oficial, das etapas, a de prever-saída e a errada (achar-erro). */
+/** Consultas de um caso: oficial, das etapas SQL, a de prever-saída e a errada (achar-erro). */
 function consultasDoCaso(c: Case): string[] {
-  return [c.consultaOficial, ...(c.etapas ?? []).map((e) => e.consultaOficial), c.consulta, c.consultaErrada]
+  return [c.consultaOficial, ...consultasDasEtapas(c), c.consulta, c.consultaErrada]
     .filter((s): s is string => typeof s === 'string');
 }
 

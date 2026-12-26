@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ehRotaDeSelecao, parseRoute, routeToHash, type Route } from '../src/app/router';
+import { ehRotaDeSelecao, parseRoute, rotaDoCaso, routeToHash, type Route } from '../src/app/router';
 
 describe('router', () => {
   it('lê a rota de caso', () => {
@@ -157,5 +157,20 @@ describe('rotas da Trilha de Seleção', () => {
     const outras: Route[] = [{ name: 'inicio' }, { name: 'caso', id: 'd1-01' }, { name: 'revisao', item: 'apt:matrizes' }, { name: 'nivelamento', distrito: 2 }, { name: 'perfil' }];
     for (const r of selecao) expect(ehRotaDeSelecao(r), r.name).toBe(true);
     for (const r of outras) expect(ehRotaDeSelecao(r), r.name).toBe(false);
+  });
+});
+
+describe('rotas das missões', () => {
+  it('#/missoes e #/missao/m-02 ida e volta', () => {
+    expect(parseRoute('#/missoes')).toEqual({ name: 'missoes' });
+    expect(parseRoute('#/missao/m-02')).toEqual({ name: 'missao', id: 'm-02' });
+    for (const h of ['#/missoes', '#/missao/m-02']) expect(routeToHash(parseRoute(h))).toBe(h);
+    expect(parseRoute('#/missao')).toEqual({ name: 'inicio' });
+    expect(parseRoute('#/missoes/x')).toEqual({ name: 'inicio' });
+    expect(ehRotaDeSelecao({ name: 'missoes' })).toBe(false);
+  });
+  it('rotaDoCaso: missão vai para #/missao, caso para #/caso', () => {
+    expect(rotaDoCaso({ id: 'm-03', missao: { remetente: 'Governança de Dados', ambiente: 'portal', chamado: 'CH-1001' } })).toEqual({ name: 'missao', id: 'm-03' });
+    expect(rotaDoCaso({ id: 'd1-01' })).toEqual({ name: 'caso', id: 'd1-01' });
   });
 });

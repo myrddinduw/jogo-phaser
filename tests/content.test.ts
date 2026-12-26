@@ -98,7 +98,7 @@ variantes:
   });
 
   it('as etapas de investigação rodam nas bases A e B e dão resultado estável', async () => {
-    for (const c of cases) for (const [i, e] of (c.etapas ?? []).entries()) {
+    for (const c of cases) for (const [i, e] of (c.etapas ?? []).flatMap((x) => (x.tipo === 'sql' ? [x] : [])).entries()) {
       for (const db of [A, B]) expect((await db.run(e.consultaOficial)).rows.length, `${c.id} etapa ${i + 1}`).toBeGreaterThan(0);
       expect(await resultadoEstavel(e.consultaOficial, e.correcao.ordem), `${c.id} etapa ${i + 1}`).toBe(true);
     }
@@ -107,7 +107,7 @@ variantes:
   it('nenhuma consulta oficial usa sintaxe que portabilityNotes marca, salvo com permite_duckdb e explicação citando a diferença', () => {
     // LIMIT é só uma nota (funciona em PostgreSQL, MySQL, SQLite e DuckDB), não sintaxe exclusiva.
     for (const c of cases) {
-      const consultas = [c.consultaOficial, ...(c.etapas ?? []).map((e) => e.consultaOficial)].filter(Boolean) as string[];
+      const consultas = [c.consultaOficial, ...consultasDasEtapas(c)].filter(Boolean) as string[];
       for (const sql of consultas) {
         const notas = portabilityNotes(sql, { ignorar: ['limit'] });
         if (c.permiteDuckdb) expect(c.explicacao, `${c.id}: explicação deve citar o DuckDB`).toMatch(/DuckDB/);
@@ -259,7 +259,7 @@ describe('Distrito 2', () => {
   });
   it('nenhuma consulta oficial do D2 cita duas tabelas', () => {
     for (const c of cs()) {
-      const consultas = [c.consultaOficial, ...(c.etapas ?? []).map((e) => e.consultaOficial)].filter(Boolean) as string[];
+      const consultas = [c.consultaOficial, ...consultasDasEtapas(c)].filter(Boolean) as string[];
       for (const sql of consultas) {
         expect(sql, `${c.id}: JOIN`).not.toMatch(/\bJOIN\b/i);
         expect(sql.match(/\bFROM\b/gi) ?? [], `${c.id}: um FROM só`).toHaveLength(1);
@@ -276,7 +276,7 @@ describe('Distrito 3', () => {
   const D3 = ['chaves', 'inner-join', 'cardinalidade', 'left-join', 'anti-join', 'self-join'];
   const cs = () => casesOfDistrict(3);
   /** Consultas oficiais do caso e das etapas. */
-  const oficiais = (c: Case) => [c.consultaOficial, ...(c.etapas ?? []).map((e) => e.consultaOficial)].filter(Boolean) as string[];
+  const oficiais = (c: Case) => [c.consultaOficial, ...consultasDasEtapas(c)].filter(Boolean) as string[];
   it('cada conceito em ≥ 3 casos e só os 6 do spec', () => {
     for (const k of D3) expect(cs().filter((c) => c.conceitos.includes(k)).length, k).toBeGreaterThanOrEqual(3);
     expect([...new Set(cs().flatMap((c) => c.conceitos))].sort()).toEqual([...D3].sort());
@@ -335,7 +335,7 @@ describe('Distrito 3', () => {
     for (const c of cs()) {
       const todas: [string, string | undefined][] = [
         ['consulta_oficial', c.consultaOficial], ['consulta_errada', c.consultaErrada], ['consulta', c.consulta],
-        ...(c.etapas ?? []).map((e, i): [string, string] => [`etapa ${i + 1}`, e.consultaOficial]),
+        ...consultasDasEtapas(c).map((q, i): [string, string] => [`etapa ${i + 1}`, q]),
         ...c.variantes.map((v, i): [string, string | undefined] => [`variante ${i + 1}`, v.consulta]),
       ];
       for (const [onde, sql] of todas) if (sql && (sql.match(/\bSELECT\b/gi) ?? []).length > 1) comSub.push(`${c.id} ${onde}`);
@@ -347,8 +347,19 @@ describe('Distrito 3', () => {
     const d315 = cs().find((c) => c.id === 'd3-15')!;
     expect(d315.tipo).toBe('investigacao');
     expect(d315.etapas).toHaveLength(2);
-    for (const e of d315.etapas!) expect(e.consultaOficial).toMatch(/\bLEFT JOIN\b[\s\S]*\bIS NULL\b/i);
+    for (const q of consultasDasEtapas(d315)) expect(q).toMatch(/\bLEFT JOIN\b[\s\S]*\bIS NULL\b/i);
     expect(cs().filter((c) => (c.etapas ?? []).length > 0).map((c) => c.id)).toEqual(['d3-15']);
+  });
+});
+
+describe('missões fora dos distritos', () => {
+  it('nenhum caso dos distritos é missão nem tem etapa de escolha (d2-14 e d3-15 só com etapas SQL)', () => {
+    for (const c of cases) {
+      expect(c.missao, c.id).toBeUndefined();
+      expect(c.id, c.id).not.toMatch(/^m-/);
+      for (const e of c.etapas ?? []) expect(e.tipo, c.id).toBe('sql');
+    }
+    expect(cases.filter((c) => (c.etapas ?? []).length > 0).map((c) => c.id).sort()).toEqual(['d2-14', 'd3-15']);
   });
 });
 
@@ -442,6 +453,7 @@ describe('anti-decoreba', () => {
 import { fillGap, type ConceptCard } from '../src/content/concepts';
 import { allConceptCards, conceptCard } from '../src/content/index';
 import { auroraSchema } from '../src/data/schema';
+import { consultasDasEtapas } from '../src/ui/etapas';
 
 describe('cartões de conceito', () => {
   const cards = allConceptCards();

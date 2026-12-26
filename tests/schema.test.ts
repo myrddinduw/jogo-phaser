@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isMobileFriendly, parseCase, parsePlacement, serializeRows } from '../src/content/schema';
+import { isMobileFriendly, parseCase, type EtapaSql, parseMissao, parsePlacement, ROTULO_AMBIENTE, serializeRows } from '../src/content/schema';
+import { FASES } from '../src/progress/carreira';
 import { applyVariant } from '../src/ui/logic';
 
 const base = `
@@ -168,7 +169,7 @@ describe('campos para ensinar (Prompt 2)', () => {
     correcao: { ordem: true }
 `, 'x.yaml');
     expect(c.etapas).toHaveLength(2);
-    expect(c.etapas![0].correcao).toEqual({ ordem: false, tolerancia: 0.001, nomesColunas: false });
+    expect((c.etapas![0] as EtapaSql).correcao).toEqual({ ordem: false, tolerancia: 0.001, nomesColunas: false });
     expect(c.etapas![1]).toMatchObject({ pergunta: 'Quais?', consultaOficial: 'SELECT id FROM clientes ORDER BY id', correcao: { ordem: true } });
     expect(() => parseCase(semOficial + 'etapas: []\n', 'c.yaml')).toThrow(/etapas/);
     expect(() => parseCase(semOficial + 'etapas:\n  - pergunta: p\n', 'c.yaml')).toThrow(/etapa 1: .*consulta_oficial/);
@@ -276,5 +277,113 @@ ${outra}    opcoes: ["2, b@x", "1, b@x"]
     expect(applyVariant(c, 0).tabela2?.nome).toBe('fones_mini');
     expect(applyVariant(c, 1).tabela2?.nome).toBe('fones_mini');
     expect(applyVariant(c, 2).tabela2?.nome).toBe('emails_mini');
+  });
+});
+
+describe('missões', () => {
+  const missao = `
+id: m-01
+distrito: 0
+ordem: 1
+titulo: Pedido de acesso
+tipo: investigacao
+conceitos: [select-colunas]
+area: cadastro
+remetente: Governança de Dados
+ambiente: portal
+chamado: CH-1042
+historia: h
+pergunta: p
+dicas: [d1, d2, d3]
+explicacao: e
+etapas:
+  - tipo: escolha
+    titulo: Escopo do pedido
+    pergunta: Qual coluna pedir?
+    opcoes: [segmento, cpf, nome]
+    resposta: 0
+    por_que:
+      1: CPF é dado pessoal.
+    explicacao: O mínimo necessário.
+  - pergunta: Quantos?
+    consulta_oficial: SELECT 1
+`;
+  /** Troca a etapa de escolha (a primeira) por outro texto. */
+  const comEscolha = (etapa: string) => missao.replace(/  - tipo: escolha[\s\S]*?(?=  - pergunta: Quantos)/, etapa);
+
+  it('etapa de escolha lida com opções, resposta, por_que e explicação', () => {
+    const c = parseMissao(missao, 'm.yaml');
+    expect(c.etapas![0]).toEqual({
+      tipo: 'escolha', titulo: 'Escopo do pedido', pergunta: 'Qual coluna pedir?', opcoes: ['segmento', 'cpf', 'nome'], resposta: 0,
+      porQue: { 1: 'CPF é dado pessoal.' }, explicacao: 'O mínimo necessário.',
+    });
+    expect(c.missao).toEqual({ remetente: 'Governança de Dados', ambiente: 'portal', chamado: 'CH-1042' });
+    const semPorQue = parseMissao(comEscolha('  - tipo: escolha\n    pergunta: Q?\n    opcoes: [a, b]\n    resposta: 1\n    explicacao: x\n'), 'm.yaml');
+    expect(semPorQue.etapas![0]).toMatchObject({ tipo: 'escolha', porQue: {}, resposta: 1 });
+    expect(() => parseMissao(comEscolha('  - tipo: escolha\n    pergunta: Q?\n    opcoes: [a, b]\n    resposta: 1\n    por_que: { 1: x }\n    explicacao: x\n'), 'm.yaml')).toThrow(/etapa 1: .*por_que/);
+  });
+
+  it('etapa sem tipo é SQL', () => {
+    const c = parseMissao(missao, 'm.yaml');
+    expect(c.etapas![1]).toEqual({ tipo: 'sql', pergunta: 'Quantos?', consultaOficial: 'SELECT 1', correcao: { ordem: false, tolerancia: 0.001, nomesColunas: false } });
+    expect(parseMissao(missao.replace('  - pergunta: Quantos?', '  - tipo: sql\n    pergunta: Quantos?'), 'm.yaml').etapas![1].tipo).toBe('sql');
+    expect(() => parseMissao(missao.replace('  - pergunta: Quantos?', '  - tipo: grafico\n    pergunta: Quantos?'), 'm.yaml')).toThrow(/etapa 2: .*tipo/);
+    const d214 = base.replace('consulta_oficial: SELECT 1\n', 'etapas:\n  - pergunta: A?\n    consulta_oficial: SELECT 1\n');
+    expect(parseCase(d214, 'c.yaml').etapas![0].tipo).toBe('sql');
+  });
+
+  it('escolha fora de missão é recusada', () => {
+    const semMissao = missao.replace('remetente: Governança de Dados\nambiente: portal\nchamado: CH-1042\n', '');
+    expect(() => parseCase(semMissao, 'c.yaml')).toThrow(/etapa 1: etapa de escolha só vale em missão \(content\/missoes\)/);
+  });
+
+  it('escolha sem explicação, com opção repetida ou resposta fora das opções é recusada', () => {
+    const e = (corpo: string) => () => parseMissao(comEscolha(`  - tipo: escolha\n    pergunta: Q?\n${corpo}`), 'm.yaml');
+    expect(e('    opcoes: [a, b]\n    resposta: 0\n')).toThrow(/etapa 1: .*explicacao/);
+    expect(e('    opcoes: [a, a]\n    resposta: 0\n    explicacao: x\n')).toThrow(/etapa 1: .*repetid/);
+    expect(e('    opcoes: [a, b]\n    resposta: 2\n    explicacao: x\n')).toThrow(/etapa 1: .*resposta/);
+    expect(e('    opcoes: [a]\n    resposta: 0\n    explicacao: x\n')).toThrow(/etapa 1: .*opcoes/);
+    expect(() => parseMissao(comEscolha('  - tipo: escolha\n    opcoes: [a, b]\n    resposta: 0\n    explicacao: x\n'), 'm.yaml')).toThrow(/etapa 1: .*pergunta/);
+  });
+
+  it('título de etapa com mais de 24 caracteres é recusado', () => {
+    expect(() => parseMissao(missao.replace('Escopo do pedido', 'Um título comprido demais aqui'), 'm.yaml')).toThrow(/etapa 1: .*24 caracteres/);
+    expect(() => parseMissao(missao.replace('  - pergunta: Quantos?', '  - titulo: Um título comprido demais aqui\n    pergunta: Quantos?'), 'm.yaml')).toThrow(/etapa 2: .*24 caracteres/);
+    expect(parseMissao(missao.replace('  - pergunta: Quantos?', '  - titulo: Contagem\n    pergunta: Quantos?'), 'm.yaml').etapas![1].titulo).toBe('Contagem');
+  });
+
+  it('remetente sem chamado é recusado', () => {
+    expect(() => parseCase(missao.replace('chamado: CH-1042\n', ''), 'c.yaml')).toThrow(/missão precisa de remetente, ambiente e chamado/);
+    expect(() => parseCase(missao.replace('remetente: Governança de Dados\n', ''), 'c.yaml')).toThrow(/missão precisa de remetente, ambiente e chamado/);
+    expect(() => parseCase(missao.replace('CH-1042', 'CH-42'), 'c.yaml')).toThrow(/chamado/);
+  });
+
+  it('parseMissao exige id m-NN, distrito 0, área no YAML e 2 etapas', () => {
+    expect(parseMissao(missao, 'm.yaml').id).toBe('m-01');
+    expect(() => parseMissao(missao.replace('id: m-01', 'id: d3-01'), 'm.yaml')).toThrow(/m-NN/);
+    expect(() => parseMissao(missao.replace('distrito: 0', 'distrito: 3'), 'm.yaml')).toThrow(/distrito/);
+    expect(() => parseMissao(missao.replace('area: cadastro\n', ''), 'm.yaml')).toThrow(/area/);
+    expect(() => parseMissao(missao.replace(/  - pergunta: Quantos\?[\s\S]*$/, ''), 'm.yaml')).toThrow(/2 etapas/);
+    expect(() => parseMissao(base, 'm.yaml')).toThrow(/m\.yaml/);
+    const logica = missao.replace('tipo: investigacao', 'tipo: logica');
+    expect(() => parseMissao(logica, 'm.yaml')).toThrow();
+  });
+
+  it('ambiente fora da lista é recusado', () => {
+    expect(() => parseMissao(missao.replace('ambiente: portal', 'ambiente: producao'), 'm.yaml')).toThrow(/ambiente/);
+    expect(parseMissao(missao.replace('ambiente: portal', 'ambiente: homologacao'), 'm.yaml').missao!.ambiente).toBe('homologacao');
+  });
+
+  it('ROTULO_AMBIENTE usa os selos de FASES', () => {
+    expect(ROTULO_AMBIENTE.portal).toBe(FASES[2].selo);
+    expect(ROTULO_AMBIENTE.homologacao).toBe(FASES[1].selo);
+  });
+
+  it('isMobileFriendly: missão só de escolha sim, missão com uma etapa SQL não', () => {
+    const comSql = parseMissao(missao, 'm.yaml');
+    expect(isMobileFriendly(comSql)).toBe(false);
+    const soEscolha = parseMissao(missao.replace(/  - pergunta: Quantos\?[\s\S]*$/, '  - tipo: escolha\n    pergunta: E agora?\n    opcoes: [x, y]\n    resposta: 1\n    explicacao: z\n'), 'm.yaml');
+    expect(isMobileFriendly(soEscolha)).toBe(true);
+    expect(isMobileFriendly({ ...soEscolha, etapas: undefined })).toBe(false);
   });
 });
