@@ -5,6 +5,8 @@ export const TABELAS_POR_ANDAR: Record<number, string[]> = {
   1: ['agencias', 'clientes', 'contas', 'cartoes', 'transacoes'],
   2: ['campanhas', 'ofertas'],
   3: ['estabelecimentos', 'cartoes_transacoes', 'liquidacoes'],
+  4: ['tratada_clientes_contato', 'analitica_clientes_segmento', 'bruta_pix_carga', 'analitica_pix_diario', 'controle_cargas',
+    'bruta_recebimentos', 'bruta_razao_cartoes', 'tratada_parcelas', 'tratada_estornos'],
 };
 
 /** Andar da tabela; tabela desconhecida fica no andar 1 (nunca trancada). */

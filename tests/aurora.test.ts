@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { CAMPANHA_PEQUENA, CAMPANHA_SIMPSON, ESTAB_HOMONIMOS, generateAurora, type Table } from '../src/data/aurora';
+import { CAMPANHA_PEQUENA, CAMPANHA_SIMPSON, DATA_CARGA_PIX, ESTAB_HOMONIMOS, generateAurora, type Cell, type Table } from '../src/data/aurora';
 import { auroraToSql } from '../src/data/toSql';
 import { mulberry32 } from '../src/data/rng';
 import { createNodeRunner } from './node/duckNode';
@@ -183,7 +183,7 @@ describe('ampliação do Distrito 2', () => {
 
   it('campanhas e ofertas têm o esquema do spec', () => {
     const db = generateAurora(1);
-    expect(db.map((x) => x.name)).toEqual(['agencias', 'clientes', 'contas', 'cartoes', 'transacoes', 'campanhas', 'ofertas',
+    expect(db.slice(0, 10).map((x) => x.name)).toEqual(['agencias', 'clientes', 'contas', 'cartoes', 'transacoes', 'campanhas', 'ofertas',
       'estabelecimentos', 'cartoes_transacoes', 'liquidacoes']);
     expect(t('campanhas').columns).toEqual([{ name: 'id', type: 'INTEGER' }, { name: 'nome', type: 'VARCHAR' },
       { name: 'produto', type: 'VARCHAR' }, { name: 'data_inicio', type: 'DATE' }, { name: 'data_fim', type: 'DATE' },
@@ -322,7 +322,7 @@ describe('ampliação do Distrito 3', () => {
   });
 
   it('estabelecimentos, cartoes_transacoes e liquidacoes têm o esquema do spec', () => {
-    expect(generateAurora(1).slice(7).map((x) => x.name)).toEqual(['estabelecimentos', 'cartoes_transacoes', 'liquidacoes']);
+    expect(generateAurora(1).slice(7, 10).map((x) => x.name)).toEqual(['estabelecimentos', 'cartoes_transacoes', 'liquidacoes']);
     expect(t('estabelecimentos').columns).toEqual([{ name: 'id', type: 'INTEGER' }, { name: 'nome', type: 'VARCHAR' },
       { name: 'categoria', type: 'VARCHAR' }, { name: 'cidade', type: 'VARCHAR' }]);
     expect(t('cartoes_transacoes').columns).toEqual([{ name: 'id', type: 'INTEGER' }, { name: 'cartao_id', type: 'INTEGER' },
@@ -495,5 +495,258 @@ describe('ampliação do Distrito 3', () => {
         expect(r, nome).not.toEqual(ids);
       }
     }, 120000);
+  });
+});
+
+describe('missões de dados', () => {
+  // Hash do SQL das 10 tabelas do D1–D3 antes das missões (base 49e7082): as missões só acrescentam tabelas.
+  const ANTES_MISSOES: Record<number, string> = {
+    1: '2ff6ee506c864388098524c490166ce60f286c155df13f47e021a2a2b2985632',
+    2: 'e691750589d3d9be7fd4abac9e449f0cac9fd371e0591a105e1f83d8b5e95073',
+  };
+  const SEEDS = [1, 2, 3, 4, 5];
+  const cache = new Map<number, Table[]>();
+  const db = (seed: number) => { if (!cache.has(seed)) cache.set(seed, generateAurora(seed)); return cache.get(seed)!; };
+  const tb = (name: string, seed: number) => db(seed).find((x) => x.name === name)!;
+  /** Linhas como objetos pelo nome da coluna. */
+  const objs = (name: string, seed: number): Record<string, Cell>[] => {
+    const x = tb(name, seed);
+    return x.rows.map((r) => Object.fromEntries(x.columns.map((c, i) => [c.name, r[i]])));
+  };
+  const cent = (v: unknown) => Math.round(Number(v) * 100);
+  const SEGMENTOS = ['varejo', 'alta_renda', 'private'];
+
+  it.each([1, 2])('as 10 tabelas do D1–D3 não mudam com as missões (semente %i)', (seed) => {
+    expect(createHash('sha256').update(auroraToSql(generateAurora(seed).slice(0, 10))).digest('hex')).toBe(ANTES_MISSOES[seed]);
+  });
+
+  it('as 9 tabelas novas vêm depois das 10 antigas, com as colunas da tabela do plano', () => {
+    const esperado: [string, string][][] = [
+      [['cliente_id', 'INTEGER'], ['segmento', 'VARCHAR'], ['uf', 'VARCHAR'], ['aceita_contato', 'BOOLEAN']],
+      [['segmento', 'VARCHAR'], ['uf', 'VARCHAR'], ['clientes', 'INTEGER'], ['aceitam_contato', 'INTEGER']],
+      [['codigo_pix', 'VARCHAR'], ['conta_id', 'INTEGER'], ['data_movimento', 'DATE'], ['valor', 'DECIMAL(12,2)'], ['canal', 'VARCHAR']],
+      [['data_referencia', 'DATE'], ['qtd_pix', 'INTEGER'], ['valor_total', 'DECIMAL(12,2)']],
+      [['id', 'INTEGER'], ['tabela', 'VARCHAR'], ['data_referencia', 'DATE'], ['lote', 'INTEGER'], ['status', 'VARCHAR'],
+        ['linhas', 'INTEGER'], ['data_carga', 'DATE']],
+      [['id', 'INTEGER'], ['data_recebimento', 'DATE'], ['valor_bruto', 'DECIMAL(12,2)'], ['tarifa', 'DECIMAL(12,2)'], ['canal', 'VARCHAR']],
+      [['id', 'INTEGER'], ['compra_id', 'INTEGER'], ['data_contabil', 'DATE'], ['tipo', 'VARCHAR'], ['valor', 'DECIMAL(12,2)']],
+      [['compra_id', 'INTEGER'], ['parcela', 'INTEGER'], ['valor', 'DECIMAL(12,2)']],
+      [['compra_id', 'INTEGER'], ['data_estorno', 'DATE']],
+    ];
+    const nomes = ['tratada_clientes_contato', 'analitica_clientes_segmento', 'bruta_pix_carga', 'analitica_pix_diario',
+      'controle_cargas', 'bruta_recebimentos', 'bruta_razao_cartoes', 'tratada_parcelas', 'tratada_estornos'];
+    for (const seed of [1, 2]) {
+      const d = db(seed);
+      expect(d.map((x) => x.name)).toEqual(['agencias', 'clientes', 'contas', 'cartoes', 'transacoes', 'campanhas', 'ofertas',
+        'estabelecimentos', 'cartoes_transacoes', 'liquidacoes', ...nomes]);
+      d.slice(10).forEach((x, i) => {
+        expect(x.columns.map((c) => [c.name, c.type]), x.name).toEqual(esperado[i]);
+        expect(x.rows.length, x.name).toBeGreaterThan(0);
+        for (const r of x.rows) expect(r.length, x.name).toBe(esperado[i].length);
+      });
+    }
+    expect(DATA_CARGA_PIX).toBe('2024-12-16');
+  });
+
+  it.each(SEEDS)('tratada_clientes_contato tem um cliente de 1 a 294 com segmento limpo (semente %i)', (seed) => {
+    const cli = objs('clientes', seed);
+    const tc = objs('tratada_clientes_contato', seed);
+    expect(tc.map((r) => r.cliente_id)).toEqual(Array.from({ length: 294 }, (_, i) => i + 1));
+    for (const r of tc) {
+      const c = cli[(r.cliente_id as number) - 1];
+      expect(SEGMENTOS).toContain(r.segmento);
+      expect(r.uf).toBe(c.uf);
+      expect(typeof r.aceita_contato).toBe('boolean');
+    }
+    // o segmento sujo do cadastro vira o limpo
+    const sujos = cli.filter((c) => (c.id as number) <= 294 && !SEGMENTOS.includes(c.segmento as string));
+    expect(sujos.length).toBe(5);
+    for (const c of sujos) expect(SEGMENTOS).toContain(tc[(c.id as number) - 1].segmento);
+    const aceitam = tc.filter((r) => r.aceita_contato).length / tc.length;
+    expect(aceitam).toBeGreaterThan(0.5);
+    expect(aceitam).toBeLessThan(0.7);
+  });
+
+  it.each(SEEDS)('analitica_clientes_segmento é a contagem por segmento e uf (semente %i)', (seed) => {
+    const conta = new Map<string, [number, number]>();
+    for (const r of objs('tratada_clientes_contato', seed)) {
+      const k = `${r.segmento}|${r.uf}`;
+      const [n, a] = conta.get(k) ?? [0, 0];
+      conta.set(k, [n + 1, a + (r.aceita_contato ? 1 : 0)]);
+    }
+    const an = objs('analitica_clientes_segmento', seed);
+    expect(an.length).toBe(conta.size);
+    for (const r of an) expect([r.clientes, r.aceitam_contato]).toEqual(conta.get(`${r.segmento}|${r.uf}`));
+  });
+
+  it.each(SEEDS)('bruta_pix_carga planta cópias idênticas, datas em 2025-12-16 e contas inexistentes em linhas distintas, nas faixas (semente %i)', (seed) => {
+    const maxConta = Math.max(...tb('contas', seed).rows.map((r) => r[0] as number));
+    const pix = tb('bruta_pix_carga', seed).rows;
+    const porLinha = new Map<string, number>();
+    for (const r of pix) porLinha.set(JSON.stringify(r), (porLinha.get(JSON.stringify(r)) ?? 0) + 1);
+    const repetidas = [...porLinha.values()].filter((n) => n > 1);
+    const copias = repetidas.reduce((s, n) => s + n - 1, 0);
+    expect(copias).toBeGreaterThanOrEqual(4);
+    expect(copias).toBeLessThanOrEqual(7);
+    expect(repetidas.filter((n) => n === 3)).toHaveLength(1);
+    expect(repetidas.every((n) => n <= 3)).toBe(true);
+    // código repetido só nas cópias idênticas
+    const codigos = new Map<string, number>();
+    for (const r of pix) codigos.set(r[0] as string, (codigos.get(r[0] as string) ?? 0) + 1);
+    expect(codigos.size).toBe(porLinha.size);
+    const comuns = porLinha.size;
+    expect(comuns).toBeGreaterThanOrEqual(380);
+    expect(comuns).toBeLessThanOrEqual(460);
+    for (const r of pix) {
+      expect(r[0]).toMatch(/^PIX-[A-Z0-9]{6}$/);
+      expect(['app', 'internet']).toContain(r[4]);
+      expect(Number(r[3])).toBeGreaterThan(0);
+    }
+    const datas = pix.filter((r) => r[2] !== DATA_CARGA_PIX);
+    expect(datas.every((r) => r[2] === '2025-12-16')).toBe(true);
+    expect(datas.length).toBeGreaterThanOrEqual(3);
+    expect(datas.length).toBeLessThanOrEqual(5);
+    const orfas = pix.filter((r) => (r[1] as number) > maxConta);
+    expect(orfas.length).toBeGreaterThanOrEqual(2);
+    expect(orfas.length).toBeLessThanOrEqual(4);
+    for (const r of pix) expect(r[1] as number).toBeGreaterThanOrEqual(1);
+    // em linhas distintas: nenhuma linha tem dois padrões
+    for (const r of datas) {
+      expect(r[1] as number).toBeLessThanOrEqual(maxConta);
+      expect(porLinha.get(JSON.stringify(r))).toBe(1);
+    }
+    for (const r of orfas) expect(porLinha.get(JSON.stringify(r))).toBe(1);
+  });
+
+  it.each(SEEDS)('analitica_pix_diario: 16 dias, qtd = soma dos lotes concluídos, o último cai de 35% a 45% contra a média dos 15 anteriores (semente %i)', (seed) => {
+    const dias = objs('analitica_pix_diario', seed);
+    expect(dias.map((d) => d.data_referencia)).toEqual(Array.from({ length: 16 }, (_, i) => `2024-12-${String(i + 1).padStart(2, '0')}`));
+    expect(dias[15].data_referencia).toBe(DATA_CARGA_PIX);
+    const cargas = objs('controle_cargas', seed).filter((c) => c.tabela === 'analitica_pix_diario' && c.status === 'concluida');
+    for (const d of dias) {
+      const soma = cargas.filter((c) => c.data_referencia === d.data_referencia).reduce((s, c) => s + (c.linhas as number), 0);
+      expect(d.qtd_pix).toBe(soma);
+      expect(Number(d.valor_total)).toBeGreaterThan(0);
+    }
+    const media = dias.slice(0, 15).reduce((s, d) => s + (d.qtd_pix as number), 0) / 15;
+    const queda = 1 - (dias[15].qtd_pix as number) / media;
+    expect(queda).toBeGreaterThanOrEqual(0.35);
+    expect(queda).toBeLessThanOrEqual(0.45);
+  });
+
+  it.each(SEEDS)('controle_cargas: 5 lotes por dia, só DATA_CARGA_PIX com 2 nao_executada, e a linha parou_na_validacao com o total da carga (semente %i)', (seed) => {
+    const cc = objs('controle_cargas', seed);
+    expect(cc.map((c) => c.id)).toEqual(Array.from({ length: cc.length }, (_, i) => i + 1));
+    const diario = cc.filter((c) => c.tabela === 'analitica_pix_diario');
+    expect(diario).toHaveLength(16 * 5);
+    const addDia = (d: string) => new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10);
+    for (const c of diario) {
+      expect(c.lote as number).toBeGreaterThanOrEqual(1);
+      expect(c.lote as number).toBeLessThanOrEqual(5);
+      expect(c.data_carga).toBe(addDia(c.data_referencia as string));
+      if (c.status === 'concluida') {
+        expect(c.linhas as number).toBeGreaterThanOrEqual(1900);
+        expect(c.linhas as number).toBeLessThanOrEqual(2100);
+      } else {
+        expect(c.status).toBe('nao_executada');
+        expect(c.linhas).toBe(0);
+        expect(c.data_referencia).toBe(DATA_CARGA_PIX);
+      }
+    }
+    expect(diario.filter((c) => c.status === 'nao_executada')).toHaveLength(2);
+    const outras = cc.filter((c) => c.tabela !== 'analitica_pix_diario');
+    expect(outras).toHaveLength(1);
+    expect(outras[0]).toMatchObject({ tabela: 'bruta_pix_carga', lote: 1, status: 'parou_na_validacao',
+      linhas: tb('bruta_pix_carga', seed).rows.length, data_referencia: DATA_CARGA_PIX });
+  });
+
+  it.each(SEEDS)('bruta_recebimentos: tarifa entre zero e o valor bruto, datas de 1 a 15 de dezembro (semente %i)', (seed) => {
+    const rec = objs('bruta_recebimentos', seed);
+    expect(rec.length).toBeGreaterThanOrEqual(250);
+    expect(rec.length).toBeLessThanOrEqual(350);
+    expect(rec.map((r) => r.id)).toEqual(Array.from({ length: rec.length }, (_, i) => i + 1));
+    for (const r of rec) {
+      expect(cent(r.tarifa)).toBeGreaterThan(0);
+      expect(cent(r.tarifa)).toBeLessThan(cent(r.valor_bruto));
+      expect(r.data_recebimento as string >= '2024-12-01' && r.data_recebimento as string <= '2024-12-15').toBe(true);
+      expect(['boleto', 'maquininha', 'pix_cobranca']).toContain(r.canal);
+    }
+    expect(new Set(rec.map((r) => r.canal)).size).toBe(3);
+  });
+
+  it.each(SEEDS)('razão, parcelas e estornos: uma compra por aprovada de dezembro, pelo menos 3 compras com soma das parcelas diferente do valor, 1–2 estornos em 2024-12-31 que chegam em 2025-01-01 (semente %i)', (seed) => {
+    const dez = objs('cartoes_transacoes', seed).filter((c) => c.status === 'aprovada' && (c.data_compra as string).startsWith('2024-12'));
+    const razao = objs('bruta_razao_cartoes', seed);
+    expect(razao.map((r) => r.id)).toEqual(Array.from({ length: razao.length }, (_, i) => i + 1));
+    const compras = razao.filter((r) => r.tipo === 'compra');
+    expect(compras.map((r) => [r.compra_id, r.data_contabil, cent(r.valor)]))
+      .toEqual(dez.map((c) => [c.id, c.data_compra, cent(c.valor)]));
+    const estornos = razao.filter((r) => r.tipo === 'estorno');
+    expect(estornos.length + compras.length).toBe(razao.length);
+    expect(estornos.length).toBeGreaterThanOrEqual(1);
+    expect(estornos.length).toBeLessThanOrEqual(2);
+    expect(new Set(estornos.map((e) => e.compra_id)).size).toBe(estornos.length);
+    const valorDe = new Map(compras.map((c) => [c.compra_id, cent(c.valor)]));
+    for (const e of estornos) {
+      expect(e.data_contabil).toBe('2024-12-31');
+      expect(cent(e.valor)).toBe(-valorDe.get(e.compra_id)!);
+    }
+    const te = objs('tratada_estornos', seed);
+    expect(te.map((e) => [e.compra_id, e.data_estorno])).toEqual(estornos.map((e) => [e.compra_id, '2025-01-01']));
+    // parcelas: as mesmas compras, cada parcela = valor ÷ parcelas arredondado, sem jogar o resto na última
+    const parc = objs('tratada_parcelas', seed);
+    const porCompra = new Map<Cell, number[]>();
+    for (const p of parc) porCompra.set(p.compra_id, [...(porCompra.get(p.compra_id) ?? []), cent(p.valor)]);
+    expect([...porCompra.keys()]).toEqual(dez.map((c) => c.id));
+    let diferentes = 0;
+    for (const [id, vs] of porCompra) {
+      const v = valorDe.get(id)!;
+      expect(new Set(vs).size).toBe(1);
+      expect(vs[0]).toBe(Math.round(v / vs.length));
+      if (vs.reduce((s, x) => s + x, 0) !== v) diferentes++;
+    }
+    expect(diferentes).toBeGreaterThanOrEqual(3);
+    for (const id of porCompra.keys()) {
+      expect(parc.filter((p) => p.compra_id === id).map((p) => p.parcela))
+        .toEqual(Array.from({ length: porCompra.get(id)!.length }, (_, i) => i + 1));
+    }
+  });
+
+  // Números definitivos por semente que as missões podem citar (conferidos no DuckDB).
+  const NUM: Record<number, string[][]> = {
+    1: [['458', '452', '5', '5', '3'], ['9965.6', '5849', '41.31'], ['77, 2', '78, 3'], ['80', '2', '23'], ['277', '678791.73', '8431.06'], ['294', '176', '27']],
+    2: [['418', '412', '5', '3', '3'], ['9971.6', '6054', '39.29'], ['79, 4', '80, 5'], ['99', '1', '33'], ['294', '756005.75', '9620.66'], ['294', '167', '29']],
+  };
+  it.each([1, 2])('números plantados para as missões, no DuckDB (semente %i)', async (seed) => {
+    const R = await createNodeRunner(seed);
+    const um = async (sql: string) => (await R.run(sql)).rows.map((r) => r.map(String));
+    const [pix] = await um(`SELECT count(*), count(DISTINCT p.codigo_pix),
+        (SELECT count(*) FROM (SELECT codigo_pix FROM bruta_pix_carga GROUP BY codigo_pix HAVING count(*) > 1)),
+        count(*) FILTER (WHERE p.data_movimento > DATE '2024-12-16'),
+        count(*) FILTER (WHERE c.id IS NULL)
+      FROM bruta_pix_carga p LEFT JOIN contas c ON c.id = p.conta_id`);
+    expect(pix).toEqual(NUM[seed][0]);
+    const [painel] = await um(`SELECT round(avg(qtd_pix) FILTER (WHERE data_referencia < DATE '2024-12-16'), 2),
+        max(qtd_pix) FILTER (WHERE data_referencia = DATE '2024-12-16'),
+        round(100 * (1 - max(qtd_pix) FILTER (WHERE data_referencia = DATE '2024-12-16')
+          / avg(qtd_pix) FILTER (WHERE data_referencia < DATE '2024-12-16')), 2)
+      FROM analitica_pix_diario`);
+    expect(painel).toEqual(NUM[seed][1]);
+    expect((await um("SELECT id, lote FROM controle_cargas WHERE status = 'nao_executada' ORDER BY id")).map((r) => r.join(', ')))
+      .toEqual(NUM[seed][2]);
+    const [razao] = await um(`SELECT count(*) FILTER (WHERE tipo = 'compra'), count(*) FILTER (WHERE tipo = 'estorno'),
+        (SELECT count(*) FROM (SELECT r.compra_id FROM bruta_razao_cartoes r JOIN tratada_parcelas p ON p.compra_id = r.compra_id
+          WHERE r.tipo = 'compra' GROUP BY r.compra_id, r.valor HAVING sum(p.valor) <> r.valor))
+      FROM bruta_razao_cartoes`);
+    expect(razao).toEqual(NUM[seed][3]);
+    const [rec] = await um('SELECT count(*), sum(valor_bruto), sum(tarifa) FROM bruta_recebimentos');
+    expect(rec).toEqual(NUM[seed][4]);
+    const [cont] = await um(`SELECT count(*), count(*) FILTER (WHERE aceita_contato),
+      (SELECT count(*) FROM analitica_clientes_segmento) FROM tratada_clientes_contato`);
+    expect(cont).toEqual(NUM[seed][5]);
+  }, 120000);
+
+  it('plantarMissoes só lê as tabelas antigas (gerar de novo dá o mesmo SQL completo)', () => {
+    expect(auroraToSql(generateAurora(3))).toBe(auroraToSql(generateAurora(3)));
   });
 });

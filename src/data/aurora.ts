@@ -155,7 +155,8 @@ export function generateAurora(seed: number): AuroraDb {
   plantarAnomaliasD1(seed, clientes, contas, new Set([...negRenda, ...futuro, ...dupSrc]));
   const [campanhas, ofertas] = plantarD2(seed, clientes, contas, transacoes);
   const [estabelecimentos, cartoesTransacoes, liquidacoes] = plantarD3(seed, cartoes);
-  return [agencias, clientes, contas, cartoes, transacoes, campanhas, ofertas, estabelecimentos, cartoesTransacoes, liquidacoes];
+  return [agencias, clientes, contas, cartoes, transacoes, campanhas, ofertas, estabelecimentos, cartoesTransacoes, liquidacoes,
+    ...plantarMissoes(seed, clientes, contas, cartoesTransacoes)];
 }
 
 const SEGMENTOS_SUJOS = ['Varejo', 'VAREJO', 'alta renda', 'Alta_Renda', 'privado'];
@@ -466,4 +467,182 @@ function plantarD3(seed: number, cartoes: Table): [Table, Table, Table] {
     liquidar(tid, 1, dia(), centavos(20, 900) / 100, 'liquidada');
   }
   return [estabelecimentos, compras, liquidacoes];
+}
+
+/** Dia da carga do Pix que parou (missões m-02 e m-04): o painel cai neste dia e o arquivo bruto é desta data. */
+export const DATA_CARGA_PIX = '2024-12-16';
+const LETRAS_PIX = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+
+/**
+ * Tabelas das missões de dados (Portal de Dados), com prefixo de camada (`src/data/camadas.ts`), só por acréscimo e
+ * com sorteio próprio, depois de tudo: só lê `clientes`, `contas` e `cartoes_transacoes`, nenhuma linha antiga muda.
+ * - `tratada_clientes_contato`: um por cliente 1–294 (sem os duplicados), segmento limpo, uf do cadastro e
+ *   `aceita_contato` com chance 0,6. `analitica_clientes_segmento`: a contagem exata dela por segmento e uf.
+ * - `bruta_pix_carga`: o arquivo da carga de `DATA_CARGA_PIX`, 380–460 linhas comuns (código `PIX-` + 6 caracteres,
+ *   únicos; conta existente; canal app ou internet). Em linhas distintas: 4–7 cópias idênticas de linhas comuns (a
+ *   primeira copiada duas vezes), espalhadas pelo arquivo; 3–5 com `data_movimento` = 2025-12-16 (data impossível:
+ *   o ano errado); 2–4 com `conta_id` acima do maior id de `contas` (órfãs).
+ * - `controle_cargas`: para `analitica_pix_diario`, lotes 1–5 por dia de 2024-12-01 a `DATA_CARGA_PIX`, 1.900–2.100
+ *   linhas, `concluida`, `data_carga` = dia seguinte; em `DATA_CARGA_PIX`, 2 lotes `nao_executada` com 0 linhas (o
+ *   sorteio dos 3 restantes se repete até a queda do dia contra a média dos 15 anteriores ficar entre 37% e 43%); por
+ *   fim uma linha de `bruta_pix_carga`, lote 1, `parou_na_validacao`, com o total de linhas do arquivo.
+ * - `analitica_pix_diario`: 16 dias, `qtd_pix` = soma das linhas dos lotes concluídos do dia; `valor_total` = qtd ×
+ *   ticket médio sorteado (R$ 180–260).
+ * - `bruta_recebimentos`: 250–350 recebimentos de 1 a 15 de dezembro de 2024 (boleto, maquininha, pix_cobranca),
+ *   ordenados pela data, com `valor_bruto` e `tarifa` (0 < tarifa < valor_bruto). Coluna renomeada: o layout antigo
+ *   trazia só `valor`, já sem a tarifa (valor_bruto − tarifa).
+ * - `bruta_razao_cartoes`: uma linha `compra` por compra `aprovada` de `cartoes_transacoes` em dezembro de 2024, na
+ *   ordem do id; depois 1–2 dessas compras ganham `estorno` em 2024-12-31 com o valor negativo.
+ * - `tratada_parcelas`: as mesmas compras. Nenhuma compra de dezembro é parcelada em `cartoes_transacoes` (a última
+ *   parcela passaria de 2024-12-31), então o parcelamento da área tratada é sorteado aqui: acima de R$ 100, metade em
+ *   2–6 parcelas; cada parcela = valor ÷ parcelas arredondado ao centavo, sem jogar o resto na última (centavos de
+ *   arredondamento: se menos de 3 compras ficam com soma diferente do valor, outras à vista viram 3 parcelas).
+ *   Estornos não geram parcela.
+ * - `tratada_estornos`: os estornos do razão, chegando à área em 2025-01-01 (um dia depois da data contábil).
+ */
+function plantarMissoes(seed: number, clientes: Table, contas: Table, compras: Table): Table[] {
+  const rnd = mulberry32(seed * 15485863 + 59);
+  const int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)];
+  const centavos = (a: number, b: number) => Math.round((a + rnd() * (b - a)) * 100);
+  const addDias = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+
+  // Clientes e contato.
+  const contato: Table = {
+    name: 'tratada_clientes_contato',
+    columns: [{ name: 'cliente_id', type: 'INTEGER' }, { name: 'segmento', type: 'VARCHAR' }, { name: 'uf', type: 'VARCHAR' },
+      { name: 'aceita_contato', type: 'BOOLEAN' }],
+    rows: clientes.rows.slice(0, 294).map((c) => [c[0], SEGMENTO_LIMPO[c[9] as string], c[4], rnd() < 0.6]),
+  };
+  const grupos = new Map<string, [string, string, number, number]>();
+  for (const [, seg, uf, aceita] of contato.rows) {
+    const k = `${seg}|${uf}`;
+    const g = grupos.get(k) ?? [seg as string, uf as string, 0, 0];
+    g[2]++;
+    if (aceita) g[3]++;
+    grupos.set(k, g);
+  }
+  const porSegmento: Table = {
+    name: 'analitica_clientes_segmento',
+    columns: [{ name: 'segmento', type: 'VARCHAR' }, { name: 'uf', type: 'VARCHAR' }, { name: 'clientes', type: 'INTEGER' },
+      { name: 'aceitam_contato', type: 'INTEGER' }],
+    rows: [...grupos.values()].sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1])),
+  };
+
+  // Arquivo bruto da carga do Pix.
+  const idsConta = contas.rows.map((r) => r[0] as number);
+  const maxConta = Math.max(...idsConta);
+  const usados = new Set<string>();
+  const codigo = () => {
+    let c: string;
+    do c = 'PIX-' + Array.from({ length: 6 }, () => pick([...LETRAS_PIX])).join(''); while (usados.has(c));
+    usados.add(c);
+    return c;
+  };
+  const comuns: Cell[][] = [];
+  for (let k = int(380, 460); k > 0; k--) {
+    comuns.push([codigo(), pick(idsConta), DATA_CARGA_PIX, centavos(5, 3000) / 100, pick(['app', 'internet'])]);
+  }
+  const livres = comuns.slice();
+  const tirar = () => livres.splice(int(0, livres.length - 1), 1)[0];
+  for (let k = int(3, 5); k > 0; k--) tirar()[2] = '2025-12-16';
+  const orfas = new Set<number>();
+  for (let k = int(2, 4); k > 0; k--) {
+    let id: number;
+    do id = maxConta + int(1, 50); while (orfas.has(id));
+    orfas.add(id);
+    tirar()[1] = id;
+  }
+  const nCopias = int(4, 7);
+  const fontes = Array.from({ length: nCopias - 1 }, tirar);
+  const pix = comuns.slice();
+  for (const r of [fontes[0], ...fontes]) pix.splice(int(0, pix.length), 0, r.slice());
+  const pixCarga: Table = {
+    name: 'bruta_pix_carga',
+    columns: [{ name: 'codigo_pix', type: 'VARCHAR' }, { name: 'conta_id', type: 'INTEGER' }, { name: 'data_movimento', type: 'DATE' },
+      { name: 'valor', type: 'DECIMAL(12,2)' }, { name: 'canal', type: 'VARCHAR' }],
+    rows: pix,
+  };
+
+  // Lotes do painel diário do Pix e o registro das cargas.
+  const dias = Array.from({ length: 16 }, (_, i) => addDias('2024-12-01', i));
+  const lotes = dias.map(() => Array.from({ length: 5 }, () => int(1900, 2100)));
+  const parados = new Set<number>();
+  while (parados.size < 2) parados.add(int(1, 5));
+  const media = lotes.slice(0, 15).reduce((s, l) => s + l.reduce((a, b) => a + b, 0), 0) / 15;
+  const ultimo = lotes[15];
+  for (;;) {
+    for (let k = 0; k < 5; k++) ultimo[k] = parados.has(k + 1) ? 0 : int(1900, 2100);
+    const queda = 1 - ultimo.reduce((a, b) => a + b, 0) / media;
+    if (queda >= 0.37 && queda <= 0.43) break;
+  }
+  const cargas: Table = {
+    name: 'controle_cargas',
+    columns: [{ name: 'id', type: 'INTEGER' }, { name: 'tabela', type: 'VARCHAR' }, { name: 'data_referencia', type: 'DATE' },
+      { name: 'lote', type: 'INTEGER' }, { name: 'status', type: 'VARCHAR' }, { name: 'linhas', type: 'INTEGER' },
+      { name: 'data_carga', type: 'DATE' }],
+    rows: [],
+  };
+  dias.forEach((d, i) => lotes[i].forEach((n, k) => {
+    const parado = i === 15 && parados.has(k + 1);
+    cargas.rows.push([cargas.rows.length + 1, 'analitica_pix_diario', d, k + 1, parado ? 'nao_executada' : 'concluida', n, addDias(d, 1)]);
+  }));
+  cargas.rows.push([cargas.rows.length + 1, 'bruta_pix_carga', DATA_CARGA_PIX, 1, 'parou_na_validacao', pix.length,
+    addDias(DATA_CARGA_PIX, 1)]);
+  const pixDiario: Table = {
+    name: 'analitica_pix_diario',
+    columns: [{ name: 'data_referencia', type: 'DATE' }, { name: 'qtd_pix', type: 'INTEGER' }, { name: 'valor_total', type: 'DECIMAL(12,2)' }],
+    rows: dias.map((d, i) => {
+      const qtd = lotes[i].reduce((a, b) => a + b, 0);
+      return [d, qtd, (qtd * centavos(180, 260)) / 100];
+    }),
+  };
+
+  // Recebimentos no layout novo (valor bruto e tarifa separados).
+  const recs: [string, number, number, string][] = [];
+  for (let k = int(250, 350); k > 0; k--) {
+    const canal = pick(['boleto', 'maquininha', 'pix_cobranca']);
+    const bruto = centavos(20, 5000);
+    const tarifa = canal === 'boleto' ? int(150, 450)
+      : Math.max(1, Math.round(bruto * (canal === 'maquininha' ? 0.015 + rnd() * 0.025 : 0.005 + rnd() * 0.01)));
+    recs.push([addDias('2024-12-01', int(0, 14)), bruto, Math.min(tarifa, bruto - 1), canal]);
+  }
+  recs.sort((a, b) => a[0].localeCompare(b[0]));
+  const recebimentos: Table = {
+    name: 'bruta_recebimentos',
+    columns: [{ name: 'id', type: 'INTEGER' }, { name: 'data_recebimento', type: 'DATE' }, { name: 'valor_bruto', type: 'DECIMAL(12,2)' },
+      { name: 'tarifa', type: 'DECIMAL(12,2)' }, { name: 'canal', type: 'VARCHAR' }],
+    rows: recs.map(([d, b, t, c], i) => [i + 1, d, b / 100, t / 100, c]),
+  };
+
+  // Razão contábil dos cartões, parcelas e estornos de dezembro.
+  const dez = compras.rows.filter((r) => r[6] === 'aprovada' && (r[3] as string).startsWith('2024-12'));
+  const razao: Table = {
+    name: 'bruta_razao_cartoes',
+    columns: [{ name: 'id', type: 'INTEGER' }, { name: 'compra_id', type: 'INTEGER' }, { name: 'data_contabil', type: 'DATE' },
+      { name: 'tipo', type: 'VARCHAR' }, { name: 'valor', type: 'DECIMAL(12,2)' }],
+    rows: dez.map((r, i) => [i + 1, r[0], r[3], 'compra', r[4]]),
+  };
+  const estornadas = new Set<Cell[]>();
+  const nEstornos = int(1, 2);
+  while (estornadas.size < nEstornos) estornadas.add(pick(dez));
+  for (const r of estornadas) razao.rows.push([razao.rows.length + 1, r[0], '2024-12-31', 'estorno', -(r[4] as number)]);
+  const cent = (r: Cell[]) => Math.round((r[4] as number) * 100);
+  const nParcelas = dez.map((r) => (cent(r) > 10000 && rnd() < 0.5 ? int(2, 6) : 1));
+  const comResto = () => dez.filter((r, i) => cent(r) % nParcelas[i] !== 0).length;
+  while (comResto() < 3) {
+    const i = int(0, dez.length - 1);
+    if (nParcelas[i] === 1 && cent(dez[i]) % 3 !== 0) nParcelas[i] = 3;
+  }
+  const parcelas: Table = {
+    name: 'tratada_parcelas',
+    columns: [{ name: 'compra_id', type: 'INTEGER' }, { name: 'parcela', type: 'INTEGER' }, { name: 'valor', type: 'DECIMAL(12,2)' }],
+    rows: dez.flatMap((r, i) => Array.from({ length: nParcelas[i] }, (_, k) => [r[0], k + 1, Math.round(cent(r) / nParcelas[i]) / 100])),
+  };
+  const estornos: Table = {
+    name: 'tratada_estornos',
+    columns: [{ name: 'compra_id', type: 'INTEGER' }, { name: 'data_estorno', type: 'DATE' }],
+    rows: [...estornadas].map((r) => [r[0], '2025-01-01']),
+  };
+  return [contato, porSegmento, pixCarga, pixDiario, cargas, recebimentos, razao, parcelas, estornos];
 }

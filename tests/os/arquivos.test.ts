@@ -25,6 +25,12 @@ describe('Arquivos: tabelas por andar', () => {
     expect(andarDaTabela('clientes')).toBe(1);
     expect(andarDaTabela('ofertas')).toBe(2);
     expect(andarDaTabela('liquidacoes')).toBe(3);
+    expect(andarDaTabela('controle_cargas')).toBe(4);
+    expect(andarDaTabela('tratada_estornos')).toBe(4);
+  });
+
+  it('o andar 4 tem as 9 tabelas das missões, na ordem do gerador', () => {
+    expect(TABELAS_POR_ANDAR[4]).toEqual(auroraSchema().slice(10).map((t) => t.name));
   });
 
   it('casosQueCitam: clientes aparece no D1, liquidacoes só no D3, cartoes não conta cartoes_transacoes', () => {
@@ -79,6 +85,15 @@ describe('Arquivos: dicionário de dados', () => {
       "SELECT 1 FROM cartoes_transacoes WHERE status = 'negada'",
       "SELECT 1 FROM liquidacoes l LEFT JOIN cartoes_transacoes ct ON ct.id = l.transacao_id WHERE ct.id IS NULL",
       "SELECT 1 FROM liquidacoes WHERE status = 'cancelada'",
+      "SELECT 1 FROM bruta_pix_carga GROUP BY codigo_pix HAVING count(*) > 1",
+      "SELECT 1 FROM bruta_pix_carga WHERE data_movimento > DATE '2024-12-16'",
+      "SELECT 1 FROM bruta_pix_carga p LEFT JOIN contas c ON c.id = p.conta_id WHERE c.id IS NULL",
+      "SELECT 1 FROM controle_cargas WHERE status = 'nao_executada' AND linhas = 0",
+      "SELECT 1 FROM controle_cargas WHERE status = 'parou_na_validacao'",
+      "SELECT 1 FROM bruta_razao_cartoes r JOIN tratada_estornos e ON e.compra_id = r.compra_id WHERE r.tipo = 'estorno' AND e.data_estorno > r.data_contabil",
+      "SELECT 1 FROM bruta_recebimentos WHERE tarifa > 0 AND tarifa < valor_bruto",
+      "SELECT 1 FROM tratada_clientes_contato WHERE NOT aceita_contato",
+      "SELECT 1 FROM bruta_razao_cartoes r JOIN tratada_parcelas p ON p.compra_id = r.compra_id WHERE r.tipo = 'compra' GROUP BY r.compra_id, r.valor HAVING sum(p.valor) <> r.valor",
     ];
     for (const b of bancos) for (const sql of afirmacoes) expect((await b.run(sql)).rows.length, sql).toBeGreaterThan(0);
   });
