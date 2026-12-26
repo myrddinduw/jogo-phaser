@@ -6,6 +6,7 @@ import { caseById } from '../src/content/index';
 import type { Case } from '../src/content/schema';
 import { compareResults } from '../src/engine/compare';
 import { createNodeRunner, type NodeRunner } from './node/duckNode';
+import { consultasDasEtapas } from '../src/ui/etapas';
 
 let A: NodeRunner, B: NodeRunner;
 beforeAll(async () => {
@@ -23,7 +24,7 @@ const col = async (db: NodeRunner, sql: string, i = 0) => (await linhas(db, sql)
 /** Texto da tela (história, pergunta, explicação, pistas, dicas, etapas) para conferir os números citados. */
 const texto = (c: Case) =>
   [c.historia, c.pergunta, c.explicacao, ...c.pistas, ...c.dicas, ...(c.etapas ?? []).map((e) => e.pergunta)].join('\n');
-const consultas = (c: Case) => [c.consultaOficial, ...(c.etapas ?? []).map((e) => e.consultaOficial)].filter(Boolean) as string[];
+const consultas = (c: Case) => [c.consultaOficial, ...consultasDasEtapas(c)].filter(Boolean) as string[];
 const IDS = ['d3-13', 'd3-14', 'd3-15', 'd3-16', 'd3-17', 'd3-18'];
 
 describe('Distrito 3, lote 3: formato', () => {
@@ -65,7 +66,7 @@ describe('Distrito 3, lote 3: formato', () => {
   it('d3-15 tem 2 etapas e a consulta oficial do caso é a da última', () => {
     const c = caso('d3-15');
     expect(c.etapas).toHaveLength(2);
-    expect(c.consultaOficial).toBe(c.etapas![1].consultaOficial);
+    expect(c.consultaOficial).toBe(consultasDasEtapas(c)[1]);
   });
   it('textos curtos: história com até 4 frases e pergunta com até 2', () => {
     const frases = (s: string) => (s.match(/[.?!:](\s|$)/g) ?? []).length;
@@ -147,20 +148,20 @@ describe('d3-15: duas pontas soltas', () => {
     const c = caso('d3-15');
     const esperado = { 1: [3, 4, 7], 2: [2, 3, 5] } as const;
     for (const [seed, db] of [[1, A], [2, B]] as const) {
-      const e1 = (await linhas(db, c.etapas![0].consultaOficial)).length;
-      const e2 = (await linhas(db, c.etapas![1].consultaOficial)).length;
+      const e1 = (await linhas(db, consultasDasEtapas(c)[0])).length;
+      const e2 = (await linhas(db, consultasDasEtapas(c)[1])).length;
       const f = Number(await um(db, full));
       expect([e1, e2, f], `semente ${seed}`).toEqual(esperado[seed]);
     }
-    expect(await col(A, c.etapas![0].consultaOficial)).toEqual(['41', '862', '863']);
-    expect(await col(B, c.etapas![0].consultaOficial)).toEqual(['230', '339']);
-    expect(await col(A, c.etapas![1].consultaOficial)).toEqual(['1614', '1615', '1616', '1617']);
-    expect(await col(B, c.etapas![1].consultaOficial)).toEqual(['1790', '1791', '1792']);
+    expect(await col(A, consultasDasEtapas(c)[0])).toEqual(['41', '862', '863']);
+    expect(await col(B, consultasDasEtapas(c)[0])).toEqual(['230', '339']);
+    expect(await col(A, consultasDasEtapas(c)[1])).toEqual(['1614', '1615', '1616', '1617']);
+    expect(await col(B, consultasDasEtapas(c)[1])).toEqual(['1790', '1791', '1792']);
   });
   it('sem o filtro de aprovada, a etapa 1 pega as negadas (números da semente 1)', async () => {
     const c = caso('d3-15');
-    const semStatus = c.etapas![0].consultaOficial.replace("t.status = 'aprovada' AND ", '');
-    expect(semStatus).not.toBe(c.etapas![0].consultaOficial);
+    const semStatus = consultasDasEtapas(c)[0].replace("t.status = 'aprovada' AND ", '');
+    expect(semStatus).not.toBe(consultasDasEtapas(c)[0]);
     expect((await linhas(A, semStatus)).length).toBe(113);
     expect(await um(A, "SELECT COUNT(*) FROM cartoes_transacoes WHERE status = 'negada'")).toBe('110');
     const t = texto(c);

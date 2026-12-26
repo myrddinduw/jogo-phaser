@@ -39,8 +39,22 @@ export interface Variante {
   opcoes: string[]; resposta: number; porQue: PorQue;
 }
 
-/** Etapa de um caso de investigação em várias partes: o caso só resolve quando todas passam. */
-export interface Etapa { pergunta: string; consultaOficial: string; correcao: CompareRules }
+/**
+ * Etapa de um caso de investigação em várias partes: o caso só resolve quando todas passam.
+ * - sql (padrão; sem `tipo` no YAML): pergunta, consulta oficial e correção próprias, como no d2-14 e no d3-15.
+ * - escolha (só em missão, content/missoes): pergunta com opções, resposta, por_que e explicação.
+ * `titulo` (opcional, até 24 caracteres) é o rótulo curto da etapa.
+ */
+export interface EtapaSql { tipo: 'sql'; titulo?: string; pergunta: string; consultaOficial: string; correcao: CompareRules }
+export interface EtapaEscolha { tipo: 'escolha'; titulo?: string; pergunta: string; opcoes: string[]; resposta: number; porQue: PorQue; explicacao: string }
+export type Etapa = EtapaSql | EtapaEscolha;
+
+/** Ambiente em que a missão acontece (selo mostrado no chamado); os rótulos são os selos de FASES (carreira.ts). */
+export const AMBIENTES = ['portal', 'homologacao'] as const;
+export type Ambiente = (typeof AMBIENTES)[number];
+export const ROTULO_AMBIENTE: Record<Ambiente, string> = { portal: 'PORTAL DE DADOS', homologacao: 'HOMOLOGAÇÃO' };
+/** Dados do chamado de uma missão de dados: área que pediu, ambiente e número (CH-NNNN). */
+export interface Missao { remetente: string; ambiente: Ambiente; chamado: string }
 
 export interface Case {
   id: string; distrito: number; ordem: number; titulo: string; tipo: Tipo; conceitos: string[]; chefe: boolean;
@@ -64,6 +78,8 @@ export interface Case {
   porQue: PorQue;
   variantes: Variante[];
   etapas?: Etapa[];
+  /** Missão de dados (content/missoes): remetente, ambiente e chamado. Ausente nos casos dos distritos. */
+  missao?: Missao;
   /** A consulta oficial pode usar sintaxe própria do DuckDB (a explicação deve citar a diferença). */
   permiteDuckdb: boolean;
 }
@@ -89,7 +105,9 @@ export interface PlacementItem {
 export interface Placement { distrito: number; nome: string; itens: PlacementItem[] }
 
 const MOBILE: Tipo[] = ['prever-saida', 'logica', 'montar-pecas', 'achar-erro'];
-export const isMobileFriendly = (c: Case): boolean => MOBILE.includes(c.tipo);
+/** Joga no modo leve: tipos de escolha e peças, e a investigação em etapas que são todas de escolha (missões). */
+export const isMobileFriendly = (c: Case): boolean =>
+  MOBILE.includes(c.tipo) || (c.tipo === 'investigacao' && !!c.etapas && c.etapas.length > 0 && c.etapas.every((e) => e.tipo === 'escolha'));
 
 /** Formata linhas como nas opções de "prever a saída": "1, Ana | 2, NULL". */
 export function serializeRows(rows: (string | null)[][]): string {
@@ -163,6 +181,28 @@ function parseOpcoes(raw: Raw, fail: (msg: string) => never): { opcoes: string[]
 }
 
 export function parseCase(text: string, file: string): Case {
+  return lerCaso(text, file).c;
+}
+
+const TITULO_ETAPA_MAX = 24;
+
+/**
+ * Missão de dados (content/missoes/*.yaml): um caso de investigação com id `m-NN`, `distrito: 0`, `area` escrita no
+ * YAML, remetente, ambiente e chamado, e 2 ou mais etapas (SQL ou escolha).
+ */
+export function parseMissao(text: string, file: string): Case {
+  const fail = (msg: string): never => { throw new Error(`${file}: ${msg}`); };
+  const { c, raw } = lerCaso(text, file);
+  if (!/^m-\d{2}$/.test(c.id)) fail(`id de missão deve ser m-NN (é "${c.id}")`);
+  if (c.distrito !== 0) fail('missão tem "distrito: 0"');
+  if (c.tipo !== 'investigacao') fail('missão tem "tipo: investigacao"');
+  if (raw.area === undefined || raw.area === null) fail('campo obrigatório "area" na missão');
+  if (!c.missao) fail('missão precisa de remetente, ambiente e chamado');
+  if (!c.etapas || c.etapas.length < 2) fail('missão precisa de 2 etapas ou mais');
+  return c;
+}
+
+function lerCaso(text: string, file: string): { c: Case; raw: Raw } {
   const fail = (msg: string): never => { throw new Error(`${file}: ${msg}`); };
   let raw: Raw;
   try { raw = parse(text) as Raw; } catch (e) { return fail(`YAML inválido (${(e as Error).message})`); }
@@ -270,23 +310,51 @@ export function parseCase(text: string, file: string): Case {
       return variante;
     });
   }
+  const camposMissao = [raw.remetente, raw.ambiente, raw.chamado].filter((v) => v !== undefined && v !== null).length;
+  if (camposMissao > 0) {
+    if (camposMissao < 3) fail('missão precisa de remetente, ambiente e chamado');
+    const remetente = String(raw.remetente).trim(), ambiente = String(raw.ambiente).trim(), chamado = String(raw.chamado).trim();
+    if (!remetente) fail('"remetente" vazio');
+    if (!AMBIENTES.includes(ambiente as Ambiente)) fail(`ambiente desconhecido "${ambiente}" (use: ${AMBIENTES.join(', ')})`);
+    if (!/^CH-\d{4}$/.test(chamado)) fail(`chamado "${chamado}" deve ter o formato CH-NNNN`);
+    c.missao = { remetente, ambiente: ambiente as Ambiente, chamado };
+  }
   if (raw.etapas !== undefined && raw.etapas !== null) {
     if (tipo !== 'investigacao') fail('"etapas" só vale para investigacao');
     if (!Array.isArray(raw.etapas) || raw.etapas.length === 0) fail('"etapas" deve ser lista com pelo menos uma etapa');
-    c.etapas = (raw.etapas as unknown[]).map((e, i) => {
+    c.etapas = (raw.etapas as unknown[]).map((e, i): Etapa => {
       const efail = (m: string): never => fail(`etapa ${i + 1}: ${m}`);
       const re = (e ?? {}) as Raw;
+      const tipoEtapa = re.tipo === undefined || re.tipo === null ? 'sql' : String(re.tipo);
+      if (tipoEtapa !== 'sql' && tipoEtapa !== 'escolha') efail(`tipo de etapa desconhecido "${tipoEtapa}" (use: sql, escolha)`);
+      let titulo: string | undefined;
+      if (re.titulo !== undefined && re.titulo !== null) {
+        titulo = String(re.titulo).trim();
+        if (!titulo) efail('"titulo" vazio');
+        if (titulo.length > TITULO_ETAPA_MAX) efail(`"titulo" tem mais de ${TITULO_ETAPA_MAX} caracteres`);
+      }
+      const comTitulo = titulo !== undefined ? { titulo } : {};
       if (typeof re.pergunta !== 'string' || !re.pergunta.trim()) efail('campo obrigatório "pergunta"');
+      if (tipoEtapa === 'escolha') {
+        if (!c.missao) efail('etapa de escolha só vale em missão (content/missoes)');
+        const { opcoes, resposta } = parseOpcoes(re, efail);
+        if (new Set(opcoes).size !== opcoes.length) efail('há opções repetidas');
+        if (typeof re.explicacao !== 'string' || !re.explicacao.trim()) efail('campo obrigatório "explicacao"');
+        return {
+          tipo: 'escolha', ...comTitulo, pergunta: prose(String(re.pergunta)), opcoes, resposta,
+          porQue: parsePorQue(re.por_que, opcoes.length, resposta, efail), explicacao: prose(String(re.explicacao)),
+        };
+      }
       if (re.consulta_oficial === undefined || re.consulta_oficial === null) efail('campo obrigatório "consulta_oficial"');
       const { ordem, tolerancia, nomesColunas } = parseCorrecao(re.correcao);
-      return { pergunta: prose(String(re.pergunta)), consultaOficial: String(re.consulta_oficial).trimEnd(), correcao: { ordem, tolerancia, nomesColunas } };
+      return { tipo: 'sql', ...comTitulo, pergunta: prose(String(re.pergunta)), consultaOficial: String(re.consulta_oficial).trimEnd(), correcao: { ordem, tolerancia, nomesColunas } };
     });
   }
   if (tipo === 'montar-pecas') {
     need('pecas', 'pecas'); need('respostaPecas', 'resposta_pecas');
     if (c.respostaPecas!.some((i) => i < 0 || i >= c.pecas!.length)) fail('resposta_pecas aponta para peça inexistente');
   }
-  return c;
+  return { c, raw };
 }
 
 export function parsePlacement(text: string, file: string): Placement {

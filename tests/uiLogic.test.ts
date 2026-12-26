@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Case } from '../src/content/schema';
+import { caseById } from '../src/content/index';
 import {
   applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, deferredConcepts, correctedLines, formatClock, piecesFeedback, piecesInPlace,
   errosToleradosDoDesafio, MAX_TENTATIVAS_ESCOLHA, remainingSeconds, resultSummary, reviewPlan, shuffleOrder,
@@ -84,6 +85,18 @@ describe('tentativas por desafio', () => {
     expect(errosToleradosDoDesafio(base({ tipo: 'achar-erro' }), false)).toBe(2);
     expect(errosToleradosDoDesafio(base({ tipo: 'achar-erro' }), true)).toBe(0); // no celular é tocar na linha
     for (const tipo of ['prever-saida', 'logica', 'montar-pecas'] as const) expect(errosToleradosDoDesafio(base({ tipo }), false)).toBe(0);
+  });
+});
+
+describe('tolerância em etapas', () => {
+  it('tolerância: 2 por etapa SQL; etapas de escolha não somam', () => {
+    const sql = { tipo: 'sql' as const, pergunta: 'q', consultaOficial: 'SELECT 1', correcao: { ordem: false, tolerancia: 0.001, nomesColunas: false } };
+    const esc = { tipo: 'escolha' as const, pergunta: 'q', opcoes: ['a', 'b'], resposta: 0, porQue: {}, explicacao: 'e' };
+    expect(errosToleradosDoDesafio(base({ etapas: [sql, esc, sql] }), false)).toBe(4);
+    expect(errosToleradosDoDesafio(base({ etapas: [esc, esc] }), false)).toBe(0);
+    expect(errosToleradosDoDesafio(base({ etapas: [esc, esc] }), true)).toBe(0);
+    expect(errosToleradosDoDesafio(caseById('d2-14')!, false)).toBe(4);
+    expect(errosToleradosDoDesafio(caseById('d3-15')!, false)).toBe(4);
   });
 });
 

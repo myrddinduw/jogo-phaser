@@ -6,6 +6,7 @@ import { caseById } from '../src/content/index';
 import type { Case } from '../src/content/schema';
 import { compareResults } from '../src/engine/compare';
 import { createNodeRunner, type NodeRunner } from './node/duckNode';
+import { consultasDasEtapas } from '../src/ui/etapas';
 
 let A: NodeRunner, B: NodeRunner;
 beforeAll(async () => {
@@ -37,7 +38,7 @@ describe('Distrito 2, lote 3: formato', () => {
   it('nenhuma consulta oficial cita duas tabelas, usa JOIN ou subconsulta', () => {
     for (const id of ids) {
       const c = caso(id);
-      for (const sql of [c.consultaOficial, ...(c.etapas ?? []).map((e) => e.consultaOficial)].filter(Boolean) as string[]) {
+      for (const sql of [c.consultaOficial, ...consultasDasEtapas(c)].filter(Boolean) as string[]) {
         expect(sql, id).not.toMatch(/\bjoin\b|\(\s*select\b|\bwith\b/i);
         expect((sql.match(/\bfrom\s+\w+/gi) ?? []).length, id).toBe(1);
       }
@@ -102,23 +103,23 @@ describe('d2-14: o canal que parecia pior (Simpson)', () => {
     const c = caso('d2-14');
     expect(c.etapas).toHaveLength(2);
     for (const db of [A, B]) {
-      const e1 = await linhas(db, c.etapas![0].consultaOficial);
+      const e1 = await linhas(db, consultasDasEtapas(c)[0]);
       const taxa1 = Object.fromEntries(e1.map((r) => [r[0], Number(r[2])]));
       expect(taxa1.app).toBeGreaterThan(taxa1.agencia);
-      const e2 = await linhas(db, c.etapas![1].consultaOficial);
+      const e2 = await linhas(db, consultasDasEtapas(c)[1]);
       const taxa2 = new Map(e2.map((r) => [`${r[0]}|${r[1]}`, Number(r[3])]));
       for (const seg of ['alta_renda', 'varejo']) expect(taxa2.get(`${seg}|agencia`)!, seg).toBeGreaterThan(taxa2.get(`${seg}|app`)!);
     }
   });
   it('a consulta oficial do caso é a da etapa final', () => {
     const c = caso('d2-14');
-    expect(c.consultaOficial).toBe(c.etapas![1].consultaOficial);
+    expect(c.consultaOficial).toBe(consultasDasEtapas(c)[1]);
   });
   it('números citados batem com a semente 1', async () => {
     const c = caso('d2-14');
     expect(await um(A, 'SELECT COUNT(*) FROM ofertas WHERE campanha_id = 5')).toBe('146');
-    expect(await linhas(A, c.etapas![0].consultaOficial)).toEqual([['agencia', '84', '13.1'], ['app', '62', '22.6']]);
-    expect(await linhas(A, c.etapas![1].consultaOficial)).toEqual([
+    expect(await linhas(A, consultasDasEtapas(c)[0])).toEqual([['agencia', '84', '13.1'], ['app', '62', '22.6']]);
+    expect(await linhas(A, consultasDasEtapas(c)[1])).toEqual([
       ['alta_renda', 'agencia', '8', '37.5'], ['alta_renda', 'app', '42', '31.0'],
       ['varejo', 'agencia', '76', '10.5'], ['varejo', 'app', '20', '5.0'],
     ]);

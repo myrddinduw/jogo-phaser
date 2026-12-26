@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Case } from '../src/content/schema';
 import { caseById } from '../src/content/index';
-import { avancarEtapa, casoDaEtapa, dicasGuardadas, etapaInicial, lerEtapaGuardada, etapasDoCaso, guardarEtapa, esquecerEtapa, etapaGuardada } from '../src/ui/etapas';
+import { avancarEtapa, casoDaEtapa, consultasDasEtapas, desfechoDaEntrega, dicasGuardadas, etapaInicial, lerEtapaGuardada, etapasDoCaso, guardarEtapa, esquecerEtapa, etapaGuardada, ouvirEtapas } from '../src/ui/etapas';
 import { errosToleradosDoDesafio } from '../src/ui/logic';
 import { ENTREGAS_ERRADAS_TOLERADAS } from '../src/progress/model';
 
@@ -15,15 +15,15 @@ const base = (over: Partial<Case>): Case => ({
 });
 const duas = base({
   etapas: [
-    { pergunta: 'A?', consultaOficial: 'SELECT 1', correcao: { ordem: true, tolerancia: 0.1, nomesColunas: false } },
-    { pergunta: 'B?', consultaOficial: 'SELECT 2', correcao: { ordem: false, tolerancia: 0.1, nomesColunas: true } },
+    { tipo: 'sql', pergunta: 'A?', consultaOficial: 'SELECT 1', correcao: { ordem: true, tolerancia: 0.1, nomesColunas: false } },
+    { tipo: 'sql', pergunta: 'B?', consultaOficial: 'SELECT 2', correcao: { ordem: false, tolerancia: 0.1, nomesColunas: true } },
   ],
 });
 
 describe('etapas de uma investigação', () => {
   it('caso sem etapas vira uma etapa só, com a pergunta e a consulta do caso', () => {
     const c = base({});
-    expect(etapasDoCaso(c)).toEqual([{ pergunta: c.pergunta, consultaOficial: 'SELECT 2', correcao: c.correcao }]);
+    expect(etapasDoCaso(c)).toEqual([{ tipo: 'sql', pergunta: c.pergunta, consultaOficial: 'SELECT 2', correcao: c.correcao }]);
     expect(casoDaEtapa(c, 0)).toBe(c);
   });
 
@@ -103,5 +103,61 @@ describe('I-4: as dicas ficam guardadas junto com a etapa', () => {
     expect(dicasGuardadas('x')).toBe(3);
     esquecerEtapa('x');
     expect(dicasGuardadas('x')).toBe(0);
+  });
+});
+
+describe('etapas de escolha (missões)', () => {
+  const mista = base({
+    id: 'm-01', distrito: 0, consultaOficial: undefined, tempoLimite: 60, pedirConfianca: true,
+    missao: { remetente: 'Governança de Dados', ambiente: 'portal', chamado: 'CH-1042' },
+    etapas: [
+      { tipo: 'escolha', pergunta: 'Qual?', opcoes: ['a', 'b', 'c'], resposta: 2, porQue: { 0: 'não a' }, explicacao: 'é c' },
+      { tipo: 'sql', pergunta: 'Quantos?', consultaOficial: 'SELECT 1', correcao: { ordem: false, tolerancia: 0.001, nomesColunas: false } },
+      { tipo: 'escolha', titulo: 'Fim', pergunta: 'E então?', opcoes: ['x', 'y'], resposta: 0, porQue: {}, explicacao: 'x' },
+    ],
+  });
+
+  it('casoDaEtapa de escolha vira logica sem confiança nem tempo, com id próprio', () => {
+    const e1 = casoDaEtapa(mista, 0);
+    expect(e1).toMatchObject({ id: 'm-01-e1', tipo: 'logica', pergunta: 'Qual?', opcoes: ['a', 'b', 'c'], resposta: 2, porQue: { 0: 'não a' }, pedirConfianca: false });
+    expect(e1.tempoLimite).toBeUndefined();
+    expect(casoDaEtapa(mista, 2).id).toBe('m-01-e3');
+    const e2 = casoDaEtapa(mista, 1);
+    expect(e2).toMatchObject({ id: 'm-01', tipo: 'investigacao', pergunta: 'Quantos?', consultaOficial: 'SELECT 1' });
+    expect(e2.correcao.antiDecoreba).toBe(true);
+  });
+
+  it('desfechoDaEntrega', () => {
+    expect(desfechoDaEntrega(0, 3, { correto: false })).toEqual({ etapa: 0, resolvido: false, avancou: false, gravar: 'erro' });
+    expect(desfechoDaEntrega(0, 3, { correto: false, revelado: true })).toEqual({ etapa: 1, resolvido: false, avancou: true, gravar: 'erro' });
+    expect(desfechoDaEntrega(2, 3, { correto: false, revelado: true })).toEqual({ etapa: 2, resolvido: true, avancou: false, gravar: 'revelado' });
+    expect(desfechoDaEntrega(1, 3, { correto: true })).toEqual({ etapa: 2, resolvido: false, avancou: true, gravar: 'nada' });
+    expect(desfechoDaEntrega(2, 3, { correto: true })).toEqual({ etapa: 2, resolvido: true, avancou: false, gravar: 'acerto' });
+    // caso de uma etapa só: certo resolve, errado fica
+    expect(desfechoDaEntrega(0, 1, { correto: true })).toEqual({ etapa: 0, resolvido: true, avancou: false, gravar: 'acerto' });
+    expect(desfechoDaEntrega(0, 1, { correto: false })).toEqual({ etapa: 0, resolvido: false, avancou: false, gravar: 'erro' });
+  });
+
+  it('ouvirEtapas avisa ao guardar e ao esquecer só o id ouvido e para de avisar depois de desligar', () => {
+    let n = 0;
+    const desligar = ouvirEtapas('m-01', () => { n++; });
+    guardarEtapa('m-01', 1, 0);
+    expect(n).toBe(1);
+    guardarEtapa('m-02', 1, 0);
+    esquecerEtapa('m-02');
+    expect(n).toBe(1);
+    esquecerEtapa('m-01');
+    expect(n).toBe(2);
+    desligar();
+    guardarEtapa('m-01', 2, 0);
+    esquecerEtapa('m-01');
+    expect(n).toBe(2);
+    desligar(); // desligar de novo não quebra
+  });
+
+  it('consultasDasEtapas pula as escolhas', () => {
+    expect(consultasDasEtapas(mista)).toEqual(['SELECT 1']);
+    expect(consultasDasEtapas(duas)).toEqual(['SELECT 1', 'SELECT 2']);
+    expect(consultasDasEtapas(base({}))).toEqual([]);
   });
 });

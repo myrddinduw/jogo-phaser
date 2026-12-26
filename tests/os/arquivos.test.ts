@@ -37,7 +37,7 @@ describe('Arquivos: tabelas por andar', () => {
     const falso = { ...doAndar(3)[0], consultaOficial: 'SELECT ct.id FROM cartoes_transacoes ct', etapas: undefined, consulta: undefined, consultaErrada: undefined };
     expect(casosQueCitam('cartoes', [falso])).toBe(0);
     expect(casosQueCitam('cartoes_transacoes', [falso])).toBe(1);
-    const etapas = { ...falso, consultaOficial: undefined, etapas: [{ pergunta: '', consultaOficial: 'SELECT * FROM cartoes', correcao: falso.correcao }] };
+    const etapas = { ...falso, consultaOficial: undefined, etapas: [{ tipo: 'sql' as const, pergunta: '', consultaOficial: 'SELECT * FROM cartoes', correcao: falso.correcao }] };
     expect(casosQueCitam('cartoes', [etapas])).toBe(1);
   });
 });

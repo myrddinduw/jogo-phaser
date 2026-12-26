@@ -8,6 +8,8 @@ export function tituloDaTela(r: Route): string {
   switch (r.name) {
     case 'inicio': return 'Início';
     case 'caso': return `Caso ${r.id}`;
+    case 'missoes': return 'Missões de dados';
+    case 'missao': return `Missão ${r.id}`;
     case 'revisao': return 'Revisão';
     case 'nivelamento': return `Nivelamento do Distrito ${r.distrito ?? 1}`;
     case 'perfil': return 'Perfil';

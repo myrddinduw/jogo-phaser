@@ -1,8 +1,12 @@
 import type { CategoriaAptidao } from '../aptidao/types';
+import type { Case } from '../content/schema';
 
 export type Route =
   | { name: 'inicio' }
   | { name: 'caso'; id: string }
+  /** Missões de dados (Portal de Dados): a lista em #/missoes e uma missão em #/missao/<id>. */
+  | { name: 'missoes' }
+  | { name: 'missao'; id: string }
   /** `item`: abre a fila nesse item (link do item da Trilha na Sessão de hoje), em #/revisao/<item>. */
   | { name: 'revisao'; item?: string }
   | { name: 'nivelamento'; distrito?: number }
@@ -16,7 +20,7 @@ export type Route =
   /** `sessao`: aberto pelo item da Trilha na Sessão de hoje (#/selecao/treino/<categoria>/sessao). */
   | { name: 'selecao-treino'; categoria: CategoriaAptidao; sessao?: true };
 
-const SIMPLE = ['revisao', 'nivelamento', 'perfil'] as const;
+const SIMPLE = ['revisao', 'nivelamento', 'perfil', 'missoes'] as const;
 
 /** Rotas da Trilha de Seleção (`#/selecao…`), todas carregadas sob demanda em `TelasSelecao`. */
 export const ehRotaDeSelecao = (r: Route): boolean => r.name.startsWith('selecao');
@@ -34,6 +38,7 @@ export function parseRoute(hash: string): Route {
   const h = i >= 0 ? hash.slice(i) : hash.startsWith('?') ? '' : hash;
   const parts = h.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   if (parts[0] === 'caso' && parts[1]) return { name: 'caso', id: decodeURIComponent(parts[1]) };
+  if (parts[0] === 'missao' && parts[1]) return { name: 'missao', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'revisao' && parts.length === 2) return { name: 'revisao', item: decodeURIComponent(parts[1]) };
   if (parts[0] === 'selecao' && parts[1] === 'entrevista' && parts.length === 2) return { name: 'selecao-entrevista' };
   if (parts[0] === 'selecao' && parts[1] === 'cases' && parts.length === 2) return { name: 'selecao-cases' };
@@ -54,6 +59,7 @@ export function parseRoute(hash: string): Route {
 
 export function routeToHash(r: Route): string {
   if (r.name === 'caso') return `#/caso/${encodeURIComponent(r.id)}`;
+  if (r.name === 'missao') return `#/missao/${encodeURIComponent(r.id)}`;
   if (r.name === 'inicio') return '#/';
   if (r.name === 'revisao' && r.item) return `#/revisao/${encodeURIComponent(r.item)}`;
   if (r.name === 'selecao') return '#/selecao';
@@ -65,6 +71,11 @@ export function routeToHash(r: Route): string {
   if (r.name === 'nivelamento' && r.distrito && r.distrito !== 1) return `#/nivelamento/${r.distrito}`;
   if (r.name === 'selecao-treino') return `#/selecao/treino/${r.categoria}${r.sessao ? '/sessao' : ''}`;
   return `#/${r.name}`;
+}
+
+/** Rota de um caso: a missão de dados abre em #/missao/<id>, o caso dos distritos em #/caso/<id>. */
+export function rotaDoCaso(c: Pick<Case, 'id' | 'missao'>): Route {
+  return c.missao ? { name: 'missao', id: c.id } : { name: 'caso', id: c.id };
 }
 
 // ---- Volta do login por link (PKCE) ----

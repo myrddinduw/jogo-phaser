@@ -1,8 +1,9 @@
 import { parseConcepts, type ConceptCard } from './concepts';
-import { parseCase, parsePlacement, type Case, type Placement, type PlacementItem } from './schema';
+import { parseCase, parseMissao, parsePlacement, type Case, type Placement, type PlacementItem } from './schema';
 
 const caseFiles = import.meta.glob('/content/d*/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const placementFiles = import.meta.glob('/content/nivelamento/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const missaoFiles = import.meta.glob('/content/missoes/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const conceptFiles = import.meta.glob('/content/conceitos/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 let cache: Case[] | null = null;
@@ -19,6 +20,21 @@ export function allCases(): Case[] {
 
 export const caseById = (id: string): Case | undefined => allCases().find((c) => c.id === id);
 export const casesOfDistrict = (n: number): Case[] => allCases().filter((c) => c.distrito === n);
+
+/**
+ * Missões de dados (content/missoes/*.yaml), lidas por parseMissao e ordenadas por `ordem`. Ficam fora de allCases():
+ * domínio, desbloqueio, Sessão de hoje e revisão espaçada não as veem.
+ */
+export function carregarMissoes(files: Record<string, string>): Case[] {
+  return Object.entries(files).map(([file, text]) => parseMissao(text, file)).sort((a, b) => a.ordem - b.ordem);
+}
+
+let missaoCache: Case[] | null = null;
+export function allMissoes(): Case[] {
+  missaoCache ??= carregarMissoes(missaoFiles);
+  return missaoCache;
+}
+export const missaoById = (id: string): Case | undefined => allMissoes().find((c) => c.id === id);
 
 let placementCache: Placement[] | null = null;
 
