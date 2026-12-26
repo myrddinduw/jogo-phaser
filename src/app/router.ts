@@ -18,6 +18,9 @@ export type Route =
 
 const SIMPLE = ['revisao', 'nivelamento', 'perfil'] as const;
 
+/** Rotas da Trilha de Seleção (`#/selecao…`), todas carregadas sob demanda em `TelasSelecao`. */
+export const ehRotaDeSelecao = (r: Route): boolean => r.name.startsWith('selecao');
+
 /** Categorias aceitas em #/selecao/treino/<categoria>. Cópia de CATEGORIAS (src/aptidao) para o roteador não
  * puxar os geradores para o pacote principal; um teste confere que as duas listas são iguais. */
 export const CATEGORIAS_ROTA = ['sequencias', 'matrizes', 'porcentagem', 'tabelas', 'logica', 'deducao', 'velocidade', 'metricas'] as const satisfies readonly CategoriaAptidao[];
