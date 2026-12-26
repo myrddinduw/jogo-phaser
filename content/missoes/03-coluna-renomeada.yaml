@@ -1,0 +1,57 @@
+id: m-03
+distrito: 0
+ordem: 3
+titulo: Coluna renomeada
+tipo: investigacao
+conceitos: [group-by, agregacao]
+area: engenharia
+remetente: Tesouraria · Recebimentos
+ambiente: homologacao
+chamado: CH-1203
+dificuldade: 2
+minutos: 8
+historia: |
+  O relatório diário de recebimentos da Tesouraria parou de rodar e acusa uma coluna que não existe. A fonte mudou
+  o formato de bruta_recebimentos sem avisar. A coluna valor, que já vinha sem a tarifa, virou duas: valor_bruto e
+  tarifa. Você corrige a consulta em homologação antes de ela voltar para o relatório.
+pergunta: Reescreva a consulta do relatório para o formato novo e evite que a próxima mudança pegue a Tesouraria de surpresa.
+pistas:
+  - "Consulta antiga: SELECT data_recebimento, SUM(valor) AS total FROM bruta_recebimentos GROUP BY data_recebimento ORDER BY data_recebimento"
+  - O relatório sempre mostrou o valor líquido, isto é, o que entrou depois de descontada a tarifa.
+dicas:
+  - Trocar só o nome da coluna muda o significado do número. Pense no que a coluna valor guardava.
+  - Dentro do SUM cabe uma conta entre colunas da mesma linha, como SUM(a - b).
+  - "SELECT data_recebimento, SUM(valor_bruto - tarifa) AS total_liquido FROM bruta_recebimentos GROUP BY … ORDER BY …"
+correcao:
+  anti_decoreba: true
+etapas:
+  - titulo: Consulta nova
+    pergunta: Liste data_recebimento e o total líquido do dia (valor_bruto menos tarifa) em bruta_recebimentos, por data.
+    consulta_oficial: |
+      SELECT data_recebimento, SUM(valor_bruto - tarifa) AS total_liquido
+      FROM bruta_recebimentos
+      GROUP BY data_recebimento
+      ORDER BY data_recebimento
+    correcao:
+      ordem: true
+  - tipo: escolha
+    titulo: Para não quebrar de novo
+    pergunta: O que evita que a próxima mudança na fonte quebre o relatório sem ninguém perceber?
+    opcoes:
+      - Trocar valor por valor_bruto na consulta antiga, porque o nome era o único problema.
+      - Combinar com a área dona da fonte o formato da tabela e um teste que avisa, antes da carga, quando uma coluna some ou muda.
+      - Pedir que a fonte volte para o formato antigo e não mude mais.
+      - Usar SELECT * na consulta, para ela pegar sozinha as colunas novas.
+    resposta: 1
+    por_que:
+      0: Rodaria sem erro, mas mostraria o bruto como se fosse líquido, com a tarifa somada de volta. Erro silencioso é pior que erro na tela.
+      2: A fonte pode ter bons motivos para mudar. O que falta é a mudança ser combinada e detectada antes de chegar ao relatório.
+      3: O SUM continua precisando do nome da coluna. SELECT * só esconde o problema até a próxima mudança.
+    explicacao: |
+      O formato combinado diz quais colunas a tabela tem e o que cada uma significa. O teste antes da carga confere
+      isso todo dia e avisa a equipe quando algo muda, antes que o relatório saia errado.
+explicacao: |
+  Do dia 1 ao 15 de dezembro, bruta_recebimentos tem 277 recebimentos: R$ 678.791,73 de valor bruto e R$ 8.431,06 de
+  tarifa, ou seja, R$ 670.360,67 líquidos. Quem só troca valor por valor_bruto vê a consulta rodar e entrega um
+  relatório com a tarifa somada de volta. A correção certa refaz a conta do líquido, e o teste antes da carga avisa
+  quando a fonte mudar de novo.

@@ -1,0 +1,78 @@
+id: m-01
+distrito: 0
+ordem: 1
+titulo: Pedido de acesso
+tipo: investigacao
+conceitos: [select-colunas]
+area: marketing
+remetente: Marketing · Campanhas
+ambiente: portal
+chamado: CH-1201
+dificuldade: 1
+minutos: 6
+historia: |
+  Marketing quer lançar uma campanha de investimento para clientes alta_renda e pede acesso à tabela de clientes
+  inteira, com CPF aberto, nome e telefone. No Portal de Dados, você responde aos pedidos de acesso. A LGPD pede
+  que dado pessoal só seja usado com finalidade clara e no mínimo necessário para ela. Antes de liberar, você decide
+  o que a área precisa de verdade.
+pergunta: Responda ao pedido de acesso de Marketing liberando só o que a campanha precisa.
+pistas:
+  - "Camadas do Portal: bruta_ (como chegou da fonte), tratada_ (validada), analitica_ (agregada, para painel e relatório)."
+  - A tabela tratada_clientes_contato tem cliente_id, segmento, uf e aceita_contato, sem nome nem CPF.
+dicas:
+  - Separe as duas necessidades da campanha. Uma é saber quantos clientes há; a outra é saber para quem enviar.
+  - Para contar, uma tabela já agregada basta e não expõe ninguém. Para enviar, o código do cliente basta, porque o sistema de envio busca o contato sozinho.
+  - "Contar: analitica_clientes_segmento. Enviar: cliente_id de tratada_clientes_contato, só de alta_renda e só de quem aceita contato."
+etapas:
+  - tipo: escolha
+    titulo: Resposta ao pedido
+    pergunta: Como você responde ao chamado de Marketing?
+    opcoes:
+      - Libera a tabela inteira, porque Marketing é uma área do próprio banco.
+      - Nega o pedido inteiro, porque dado de cliente nunca sai da área de dados.
+      - Nega o CPF aberto, pergunta a finalidade e oferece só o necessário para a campanha.
+      - Libera tudo, com o CPF mascarado, e pede que Marketing apague depois da campanha.
+    resposta: 2
+    por_que:
+      0: Ser do próprio banco não justifica acesso a tudo. O acesso segue a finalidade, e a campanha não precisa de CPF.
+      1: A campanha é uma finalidade legítima. Negar tudo trava o trabalho da área; o certo é liberar o mínimo.
+      3: Mascarar o CPF ajuda, mas nome e telefone de todos os clientes continuam sendo mais do que a campanha precisa.
+    explicacao: |
+      Pedido de acesso se responde pela finalidade. Marketing precisa dimensionar a campanha e saber para quem enviar;
+      nenhuma das duas coisas pede CPF aberto. Você oferece o mínimo necessário e registra a finalidade no chamado.
+  - tipo: escolha
+    titulo: Tabela certa
+    pergunta: Para dimensionar a campanha, quantos clientes alta_renda aceitam contato em cada UF, qual tabela você libera?
+    opcoes:
+      - clientes, porque tem todos os dados de cada cliente.
+      - bruta_pix_carga, porque a camada bruta é a mais completa.
+      - tratada_clientes_contato, uma linha por cliente.
+      - analitica_clientes_segmento, já contada por segmento e UF.
+    resposta: 3
+    por_que:
+      0: clientes traz nome, CPF mascarado e telefone de cada pessoa. Para uma contagem, isso é exposição sem motivo.
+      1: A camada bruta guarda o arquivo como chegou da fonte, sem validação; não serve para relatório. E essa tabela nem fala de clientes.
+      2: Daria para contar a partir dela, mas expõe cada cliente para uma pergunta que só pede totais.
+    explicacao: |
+      A camada analítica já traz a contagem por segmento e UF, sem nenhuma pessoa identificada. Somando as linhas de
+      alta_renda, são 86 clientes, e 52 aceitam contato. É o número que Marketing precisa para planejar a campanha.
+  - tipo: escolha
+    titulo: Colunas do pedido
+    pergunta: Para o envio da campanha, o que você libera?
+    opcoes:
+      - cliente_id de tratada_clientes_contato, de alta_renda e só de quem aceita contato.
+      - cliente_id de tratada_clientes_contato de todo alta_renda; Marketing filtra o aceite depois.
+      - nome e telefone de clientes, de alta_renda e só de quem aceita contato.
+      - segmento e uf de analitica_clientes_segmento, de alta_renda.
+    resposta: 0
+    por_que:
+      1: Quem não aceita contato não pode receber a campanha. O filtro precisa vir antes de liberar, não depois.
+      2: Nome e telefone são dado pessoal aberto. O sistema de envio acha o contato pelo cliente_id, então eles não precisam sair.
+      3: A tabela agregada não tem cliente nenhum. Serve para contar, não para enviar.
+    explicacao: |
+      Para enviar, basta o código de cada cliente: o sistema de envio busca o contato. Liberando só cliente_id, de
+      alta_renda e com aceita_contato verdadeiro, Marketing recebe 52 clientes e nenhum dado que não precise.
+explicacao: |
+  Você respondeu ao pedido pelo mínimo necessário. Para dimensionar, a tabela analítica dá os totais sem expor
+  ninguém: 86 clientes alta_renda, 52 aceitam contato. Para enviar, só o cliente_id desses 52, da camada tratada. O
+  CPF aberto não saiu, e a finalidade ficou registrada no chamado. É isso que a LGPD pede na prática.
