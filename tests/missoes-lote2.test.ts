@@ -9,6 +9,7 @@ import { portabilityNotes } from '../src/engine/portability';
 import { auroraSchema } from '../src/data/schema';
 import { DATA_CARGA_PIX } from '../src/data/aurora';
 import { createNodeRunner, type NodeRunner } from './node/duckNode';
+import { copiaDecorada } from './node/decoreba';
 
 let A: NodeRunner, B: NodeRunner, Aemb: NodeRunner;
 beforeAll(async () => {
@@ -39,17 +40,9 @@ const texto = (c: Case) => [
 ].join('\n');
 
 /** Cópia "decorada": o resultado da base A escrito como VALUES (passa na A; tem de falhar na B). */
-function copiaDecorada(a: { columns: string[]; rows: (string | null)[][] }): string {
-  const lit = (v: string | null) => (v === null ? 'NULL' : `'${v.replace(/'/g, "''")}'`);
-  const cols = a.columns.map((n) => `"${n.replace(/"/g, '""')}"`);
-  const linhas = a.rows.map((r, i) => `(${[String(i), ...r.map(lit)].join(', ')})`).join(', ');
-  return `SELECT ${cols.join(', ')} FROM (VALUES ${linhas}) AS t(_n, ${cols.join(', ')}) ORDER BY CAST(_n AS INTEGER)`;
-}
-
 describe('missões, lote 2: formato', () => {
   const ids = allMissoes().map((m) => m.id);
-  // As missões m-01 a m-03 vêm na task B1 (em paralelo); sem elas este teste não se aplica ainda.
-  it.runIf(ids.includes('m-01'))('as missões são m-01 a m-05, nesta ordem', () => {
+  it('as missões são m-01 a m-05, nesta ordem', () => {
     expect(ids).toEqual(['m-01', 'm-02', 'm-03', 'm-04', 'm-05']);
     expect(allMissoes().map((m) => m.ordem)).toEqual([1, 2, 3, 4, 5]);
   });
@@ -92,7 +85,7 @@ describe('missões, lote 2: etapas SQL', () => {
   });
   it.each(SQLS)('%s etapa %i: cópia decorada passa na A e falha na B', async (_id, _i, e) => {
     const a = await A.run(e.consultaOficial);
-    const chumbada = copiaDecorada(a);
+    const chumbada = copiaDecorada(e.consultaOficial, a);
     expect(compareResults(await A.run(chumbada), a, e.correcao).ok).toBe(true);
     expect(compareResults(await B.run(chumbada), await B.run(e.consultaOficial), e.correcao).ok).toBe(false);
   });
