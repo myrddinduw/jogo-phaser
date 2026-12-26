@@ -17,7 +17,7 @@ import { Stars } from './Stars';
 import { applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, correctedLines, deferredConcepts, errosToleradosDaEntrega, errosToleradosDoDesafio, nextPlayableCase, reviewPlan } from './logic';
 import { loadSeenConcepts, markConceptSeen } from './seenConcepts';
 import { comparacaoPrevisao } from './previsao';
-import { casoDaEtapa, desfechoDaEntrega, dicasGuardadas, errosEscolhaGuardados, esquecerEtapa, etapaGuardada, etapaInicial, etapasDoCaso, guardarEtapa } from './etapas';
+import { casoDaEtapa, desfechoDaEntrega, dicasGuardadas, errosEscolhaGuardados, esquecerEtapa, etapaGuardada, etapaInicial, etapasDoCaso, guardarEtapa, guardarInicioDaRejogada } from './etapas';
 import { ResultTable } from './ResultTable';
 import type { QueryResult } from '../engine/types';
 import { usePreaquecerBanco } from './usePreaquecerBanco';
@@ -118,6 +118,8 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const multi = c.tipo === 'investigacao' && etapas.length > 1;
   const [etapa, setEtapa] = useState(() => (multi && !review ? etapaInicial(etapaGuardada(original.id), etapas.length) : 0));
   const [retomada] = useState(() => etapa > 0);
+  // Rejogada de caso em etapas já resolvido: a etapa fica guardada desde o começo (a esteira do Pipeline a segue).
+  useEffect(() => { if (multi && !review && jaResolvido.current) guardarInicioDaRejogada(original.id); }, [multi, review, original.id]);
   // As dicas abertas voltam junto com a etapa (sair e voltar não as zera).
   const [hints, setHints] = useState(() => (multi && !review ? dicasGuardadas(original.id) : 0));
   // Erros nas etapas de escolha (missões): contam à parte da tolerância das etapas SQL e ficam guardados com a etapa.

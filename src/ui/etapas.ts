@@ -138,6 +138,14 @@ export function guardarEtapa(id: string, etapa: number, dicas = 0, errosEscolha 
   avisar(id);
 }
 
+/**
+ * Começo de uma rejogada (missão já resolvida): guarda a etapa 1 se nada estiver guardado, para a esteira do Pipeline
+ * mostrar a etapa em que quem joga está, e não a missão toda feita. Rejogada em andamento (etapa guardada) fica.
+ */
+export function guardarInicioDaRejogada(id: string): void {
+  if (guardado(id) === undefined) guardarEtapa(id, 0, 0);
+}
+
 export function esquecerEtapa(id: string): void {
   memoria.delete(id);
   try { localStorage.removeItem(KEY(id)); } catch { /* sem armazenamento */ }

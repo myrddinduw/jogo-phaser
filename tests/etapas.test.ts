@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Case } from '../src/content/schema';
 import { caseById } from '../src/content/index';
-import { avancarEtapa, casoDaEtapa, consultasDasEtapas, desfechoDaEntrega, dicasGuardadas, errosEscolhaGuardados, etapaInicial, lerEtapaGuardada, etapasDoCaso, guardarEtapa, esquecerEtapa, etapaGuardada, ouvirEtapas } from '../src/ui/etapas';
+import { avancarEtapa, casoDaEtapa, consultasDasEtapas, desfechoDaEntrega, dicasGuardadas, errosEscolhaGuardados, etapaInicial, guardarInicioDaRejogada, lerEtapaGuardada, etapasDoCaso, guardarEtapa, esquecerEtapa, etapaGuardada, ouvirEtapas } from '../src/ui/etapas';
 import { errosToleradosDaEntrega, errosToleradosDoDesafio } from '../src/ui/logic';
 import { ENTREGAS_ERRADAS_TOLERADAS, stars, type CaseRecord } from '../src/progress/model';
 import { missaoById } from '../src/content/index';
@@ -200,5 +200,19 @@ describe('erro de etapa de escolha conta à parte da tolerância das etapas SQL'
     expect(lerEtapaGuardada('{"etapa":2,"dicas":0,"errosEscolha":2}')).toEqual({ etapa: 2, dicas: 0, errosEscolha: 2 });
     esquecerEtapa('x');
     expect(errosEscolhaGuardados('x')).toBe(0);
+  });
+});
+
+describe('rejogar missão resolvida: a etapa em que você está fica guardada desde o começo', () => {
+  beforeEach(() => { esquecerEtapa('x'); });
+  it('sem nada guardado, guarda a etapa 1 (índice 0), para a esteira do Pipeline mostrá-la', () => {
+    guardarInicioDaRejogada('x');
+    expect(etapaGuardada('x')).toBe(0);
+  });
+  it('com etapa já guardada (rejogada em andamento), não mexe', () => {
+    guardarEtapa('x', 2, 1);
+    guardarInicioDaRejogada('x');
+    expect(etapaGuardada('x')).toBe(2);
+    expect(dicasGuardadas('x')).toBe(1);
   });
 });

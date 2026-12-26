@@ -83,7 +83,7 @@ export function Pipeline({ params, abrir }: PropsConteudoJanela) {
   const m = estado.missao;
   const info = m.missao!;
   const resolvida = !!progress.records[m.id]?.solved;
-  const cartoes = esteiraDaMissao(m, etapaGuardada(m.id) ?? 0, resolvida);
+  const cartoes = esteiraDaMissao(m, etapaGuardada(m.id), resolvida);
 
   return (
     <div className="os-pipeline">

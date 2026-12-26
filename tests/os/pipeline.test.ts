@@ -50,9 +50,17 @@ describe('esteira do Pipeline', () => {
     expect(esteiraDaMissao(m, 0, false).map((c) => c.estado)).toEqual(['atual', 'pendente', 'pendente']);
   });
 
-  it('missão resolvida: tudo feito', () => {
-    expect(esteiraDaMissao(m, 0, true).map((c) => c.estado)).toEqual(['feita', 'feita', 'feita']);
-    expect(esteiraDaMissao(m, 2, true).map((c) => c.estado)).toEqual(['feita', 'feita', 'feita']);
+  it('missão resolvida sem etapa guardada: tudo feito', () => {
+    expect(esteiraDaMissao(m, undefined, true).map((c) => c.estado)).toEqual(['feita', 'feita', 'feita']);
+  });
+
+  it('missão resolvida sendo jogada de novo: a esteira segue a etapa guardada', () => {
+    expect(esteiraDaMissao(m, 0, true).map((c) => c.estado)).toEqual(['atual', 'pendente', 'pendente']);
+    expect(esteiraDaMissao(m, 2, true).map((c) => c.estado)).toEqual(['feita', 'feita', 'atual']);
+  });
+
+  it('sem etapa guardada numa missão não resolvida: etapa 1 atual', () => {
+    expect(esteiraDaMissao(m, undefined, false).map((c) => c.estado)).toEqual(['atual', 'pendente', 'pendente']);
   });
 
   it('etapa guardada fora da faixa é ajustada', () => {
