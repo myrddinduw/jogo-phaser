@@ -100,6 +100,13 @@ describe('app desktop', () => {
     expect(texto).toContain('actions/upload-artifact');
   });
 
+  it('workflow do desktop: actions fixadas por SHA de 40 caracteres', () => {
+    const wf = parse(readFileSync(path.join(raiz, '.github/workflows/desktop.yml'), 'utf8'));
+    const usos = Object.values(wf.jobs).flatMap((j) => ((j as { steps?: { uses?: string }[] }).steps ?? []).flatMap((s) => (s.uses ? [s.uses] : [])));
+    expect(usos.length).toBeGreaterThan(0);
+    for (const u of usos) expect(u).toMatch(/@[0-9a-f]{40}\b/);
+  });
+
   it('empacotamento sem publicar: todo electron-builder do workflow e de scripts/desktop.sh leva --publish never', () => {
     const wf = parse(readFileSync(path.join(raiz, '.github/workflows/desktop.yml'), 'utf8'));
     const runs = Object.values(wf.jobs).flatMap((j) => ((j as { steps?: { run?: string }[] }).steps ?? []).map((s) => s.run ?? ''));

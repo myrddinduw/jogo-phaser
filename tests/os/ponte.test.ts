@@ -39,6 +39,18 @@ describe('ponte de rotas', () => {
     expect(acaoDaPonte('#/site', false)).toEqual({ tipo: 'site' });
   });
 
+  it('Voltar do navegador entre duas entradas #/os mostra a Sessão de hoje', () => {
+    expect(acaoDaPonte('#/os', false, 'popstate')).toEqual({ tipo: 'sessao' });
+    expect(acaoDaPonte('#/os', false, 'hashchange')).toBeNull();
+    expect(acaoDaPonte('#/os', false)).toBeNull();
+  });
+
+  it('popstate com hash de janela não age (o hashchange já atendeu)', () => {
+    for (const h of ['#/caso/d1-02', '#/revisao', '#/perfil', '#/selecao/testes', '#/', '', '#/site', '#/algo-que-nao-existe']) {
+      expect(acaoDaPonte(h, false, 'popstate')).toBeNull();
+    }
+  });
+
   it('link do início ("Voltar ao início", "← Sessão de hoje") é reconhecido; os outros não', () => {
     for (const h of ['#/', '#', '']) expect(ehLinkDoInicio(h)).toBe(true);
     for (const h of ['#/revisao', '#/caso/d1-01', '#/selecao/testes', '#/os', 'https://duckdb.org', '#/site']) expect(ehLinkDoInicio(h)).toBe(false);
