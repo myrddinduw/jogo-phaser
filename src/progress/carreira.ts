@@ -1,5 +1,5 @@
 import type { Case } from '../content/schema';
-import { comoAbrirDistrito, type ComoAbrir } from './desbloqueio';
+import { comoAbrirDistrito, textoComoAbrir, type ComoAbrir } from './desbloqueio';
 import { isDistrictUnlocked, registrarCartaoTecnico, tecId, type Progress } from './model';
 
 /**
@@ -43,6 +43,33 @@ export function promocaoPendente(p: Progress, cases: Case[]): IdPromocao | null 
   const fase = faseDaCarreira(p, cases);
   const vistas = new Set(p.promocoesVistas ?? []);
   return PROMOCOES.find((x) => x.aoChegarNaFase <= fase && !vistas.has(x.id))?.id ?? null;
+}
+
+/** Fase em que o Portal de Dados (missões de dados) abre: D3 dominado e d3-18 resolvido, com as fases anteriores. */
+export const FASE_DAS_MISSOES: Fase = 3;
+
+/**
+ * Desbloqueio único das missões, no site, no celular e no AuroraOS: pela fase da carreira, sem depender da conversa
+ * de promoção ter sido vista.
+ */
+export function missoesAbertas(p: Progress, cases: Case[]): boolean {
+  return faseDaCarreira(p, cases) >= FASE_DAS_MISSOES;
+}
+
+/**
+ * O que falta para abrir o Portal de Dados (para links diretos antes da promoção). Fechado: o texto do primeiro
+ * distrito que falta entre os que abrem as fases até a das missões (normalmente o D4, pelo D3; se a fase 2 ainda não
+ * veio, o D3, pelo D2), com o Portal de Dados no lugar do nome do distrito.
+ */
+export function comoAbrirMissoes(p: Progress, cases: Case[]): { aberto: boolean; texto: string; fracao: number } {
+  if (missoesAbertas(p, cases)) return { aberto: true, texto: 'O Portal de Dados está aberto.', fracao: 1 };
+  for (const f of FASES) {
+    if (f.abreComDistrito === null || f.fase > FASE_DAS_MISSOES) continue;
+    const info = comoAbrirDistrito(f.abreComDistrito, p, cases);
+    if (info && !info.aberto) return { aberto: false, texto: textoComoAbrir(info, { nome: 'Portal de Dados', feminino: false }), fracao: info.fracao };
+  }
+  // Inalcançável com o conteúdo atual (fase < 3 implica um distrito fechado acima); por garantia, nunca "aberto".
+  return { aberto: false, texto: 'Para abrir o Portal de Dados: chegue a Analista de Dados Júnior.', fracao: 0 };
 }
 
 export interface EstadoCarreira { fase: Fase; cargo: string; selo: string; promocaoPendente: IdPromocao | null; proxima: ComoAbrir | null }

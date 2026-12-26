@@ -641,3 +641,53 @@ describe('promoções vistas no armazenamento local', () => {
     expect(loadLocal(kv)).toEqual(emptyProgress());
   });
 });
+
+import { ehIdDeMissao } from '../src/progress/model';
+
+describe('missões ficam fora da revisão espaçada', () => {
+  it('ehIdDeMissao reconhece só m-NN', () => {
+    expect(ehIdDeMissao('m-01')).toBe(true);
+    expect(ehIdDeMissao('m-12')).toBe(true);
+    for (const id of ['m-1', 'm-001', 'd1-01', 'apt:logica', 'tec:sql-count', 'xm-01']) expect(ehIdDeMissao(id)).toBe(false);
+  });
+  it('missão resolvida grava estrelas e não entra na revisão', () => {
+    let p = recordResult(emptyProgress(), 'm-01', { correct: false, hintsUsed: 1, errosTolerados: 2 }, d('2026-12-20'));
+    expect(p.reviews['m-01']).toBeUndefined();
+    p = recordResult(p, 'm-01', { correct: true, hintsUsed: 1, errosTolerados: 2 }, d('2026-12-20'));
+    expect(p.records['m-01']).toMatchObject({ solved: true, hintsUsed: 1, wrongAttempts: 1 });
+    expect(stars(p.records['m-01'])).toBe(2);
+    expect(p.reviews).toEqual({});
+    const limpa = recordResult(emptyProgress(), 'm-02', { correct: true, hintsUsed: 0, errosTolerados: 2 }, d('2026-12-20'));
+    expect(stars(limpa.records['m-02'])).toBe(3);
+    expect(limpa.reviews).toEqual({});
+    // Um caso comum continua entrando na revisão.
+    expect(recordResult(limpa, 'd1-01', { correct: true, hintsUsed: 0 }, d('2026-12-20')).reviews['d1-01']).toBeDefined();
+  });
+  it('erro com Tenho certeza em missão não cria armadilha', () => {
+    const p = recordResult(emptyProgress(), 'm-03', { correct: false, hintsUsed: 0, confianca: 2 }, d('2026-12-20'));
+    expect(p.records['m-03']).toMatchObject({ solved: false, wrongAttempts: 1 });
+    expect(p.reviews).toEqual({});
+    const r = recordResult(emptyProgress(), 'm-03', { correct: false, hintsUsed: 0, revelado: true, confianca: 2 }, d('2026-12-20'));
+    expect(r.records['m-03']).toMatchObject({ solved: true, revelado: true });
+    expect(r.reviews).toEqual({});
+  });
+  it('migrarRevisoes não cria revisão para missão resolvida', () => {
+    const rec = (caseId: string): CaseRecord => ({ caseId, solved: true, hintsUsed: 0, wrongAttempts: 0, solvedAt: '2026-12-20T10:00:00.000Z', updatedAt: '2026-12-20T10:00:00.000Z', errosTolerados: 2, versaoRegra: 2 });
+    const soMissoes: Progress = { ...emptyProgress(), records: { 'm-01': rec('m-01'), 'm-05': rec('m-05') } };
+    expect(migrarRevisoes(soMissoes, d('2026-12-25'))).toBe(soMissoes);
+    const misto: Progress = { ...soMissoes, records: { ...soMissoes.records, 'd1-01': rec('d1-01') } };
+    const m = migrarRevisoes(misto, d('2026-12-25'));
+    expect(Object.keys(m.reviews)).toEqual(['d1-01']);
+    expect(m.records).toBe(misto.records);
+    expect(migrarRevisoes(m, d('2026-12-25'))).toBe(m);
+  });
+  it('registro da missão sobrevive à mescla com outro aparelho sem missões, e a mescla não cria revisão', () => {
+    const p = recordResult(emptyProgress(), 'm-01', { correct: true, hintsUsed: 0, errosTolerados: 2 }, d('2026-12-20'));
+    const outro = recordResult(emptyProgress(), 'd1-01', { correct: true, hintsUsed: 0 }, d('2026-12-20'));
+    for (const m of [mergeProgress(p, outro), mergeProgress(outro, p)]) {
+      expect(m.records['m-01']).toEqual(p.records['m-01']);
+      expect(Object.keys(m.reviews)).toEqual(['d1-01']);
+      expect(Object.keys(migrarRevisoes(m, d('2026-12-25')).reviews)).toEqual(['d1-01']);
+    }
+  });
+});

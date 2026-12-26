@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useReducer, useState, type CSSProperti
 import './fontes';
 import './os.css';
 import { allCases } from '../content/index';
-import { estadoDaCarreira } from '../progress/carreira';
+import { estadoDaCarreira, missoesAbertas } from '../progress/carreira';
 import { localDay } from '../progress/model';
 import { todaySession } from '../progress/session';
 import { safeStorage } from '../progress/store';
 import { useProgress } from '../progress/useProgress';
-import { APPS } from './apps';
+import { APPS, appsDaMesa } from './apps';
 import { BarraDeTarefas } from './BarraDeTarefas';
 import { expedienteDeHoje } from './expediente';
 import { acaoDoAtalho } from './janelas/atalhos';
@@ -66,6 +66,7 @@ function AreaDeTrabalho({ abrirAoEntrar }: { abrirAoEntrar?: TipoJanela }) {
   }, []);
 
   const carreira = useMemo(() => estadoDaCarreira(progress, cases), [progress, cases]);
+  const tiposDaMesa = useMemo(() => appsDaMesa(missoesAbertas(progress, cases)), [progress, cases]);
   const sessao = useMemo(() => todaySession(progress, dia, false, cases, { trilha: true }), [progress, dia, cases]);
   const expediente = expedienteDeHoje(sessao, progress, agora);
   const avisoPromocao = carreira.promocaoPendente && !promocaoDepois && !estado.janelas.some((j) => j.tipo === 'promocao');
@@ -73,7 +74,7 @@ function AreaDeTrabalho({ abrirAoEntrar }: { abrirAoEntrar?: TipoJanela }) {
   return (
     <>
       <h1 className="sr-only">AuroraOS: área de trabalho</h1>
-      <Mesa abrir={(t) => abrir(t)}>
+      <Mesa tipos={tiposDaMesa} abrir={(t) => abrir(t)}>
         {estado.janelas.map((j, i) => (
           <Moldura key={j.tipo} janela={j} ativa={estado.focada === j.tipo} camada={i + 1} abrir={abrir}
             tocada={() => setSessaoAberta(false)}

@@ -127,6 +127,12 @@ const itemNovo = (caseId: string, step: number, now: Date, armadilha?: boolean):
   caseId, step, due: addDays(localDay(now), INTERVALOS[step]), updatedAt: now.toISOString(), ...(armadilha ? { armadilha: true } : {}),
 });
 
+/**
+ * Missões de dados (`m-NN`, Portal de Dados): trilha própria, fora da revisão espaçada. O registro e as estrelas são
+ * gravados como num caso, mas nenhuma missão ganha item de revisão (nem armadilha, nem pela migração).
+ */
+export const ehIdDeMissao = (id: string): boolean => /^m-\d{2}$/.test(id);
+
 /** Registro resolvido de forma "limpa": sem dica, sem passar dos erros tolerados, sem resposta revelada e sem chute. */
 export function resolvidoLimpo(r: CaseRecord | undefined): boolean {
   if (!r?.solved || r.hintsUsed > 0) return false;
@@ -137,7 +143,8 @@ export function resolvidoLimpo(r: CaseRecord | undefined): boolean {
 /**
  * Grava uma tentativa num caso novo. Todo caso resolvido entra na revisão espaçada: limpo (resolvidoLimpo) começa no
  * passo 1 (3 dias); com erro, dica, chute ou resposta revelada, no passo 0 (amanhã). Erro com "Tenho certeza" cria
- * logo a revisão de amanhã marcada como armadilha, e a marca continua quando o caso for resolvido.
+ * logo a revisão de amanhã marcada como armadilha, e a marca continua quando o caso for resolvido. Missão
+ * (ehIdDeMissao) só grava o registro.
  */
 export function recordResult(p: Progress, caseId: string, r: CaseAttempt, now: Date): Progress {
   const old = p.records[caseId];
@@ -153,6 +160,7 @@ export function recordResult(p: Progress, caseId: string, r: CaseAttempt, now: D
   if (r.revelado && !r.correct) rec.revelado = true;
   if (r.correct && r.confianca === 0) rec.chute = true;
   const next: Progress = { ...p, records: { ...p.records, [caseId]: rec } };
+  if (ehIdDeMissao(caseId)) return next;
   const armadilha = !!p.reviews[caseId]?.armadilha || (!r.correct && r.confianca === 2);
   if (resolvido) {
     const step = resolvidoLimpo(rec) && !armadilha ? 1 : 0;
@@ -177,10 +185,10 @@ function diasDaMigracao(id: string): number {
  * Migração (idempotente): a regra antiga só punha na revisão os casos resolvidos com erro ou dica, e a regra nova
  * só cria o item no momento da resolução. Cada caso resolvido sem item de revisão (nem lápide) ganha um no passo 1,
  * vencendo de 1 a 7 dias a partir de hoje (diasDaMigracao), para não cair tudo no mesmo dia; a Sessão de hoje
- * continua com no máximo MAX_REVISOES_SESSAO revisões. Sem nada a migrar, devolve o mesmo objeto.
+ * continua com no máximo MAX_REVISOES_SESSAO revisões. Missões (ehIdDeMissao) ficam de fora. Sem nada a migrar, devolve o mesmo objeto.
  */
 export function migrarRevisoes(p: Progress, now: Date): Progress {
-  const faltam = Object.values(p.records).filter((r) => r.solved && !p.reviews[r.caseId]);
+  const faltam = Object.values(p.records).filter((r) => r.solved && !p.reviews[r.caseId] && !ehIdDeMissao(r.caseId));
   if (faltam.length === 0) return p;
   const hoje = localDay(now);
   const reviews = { ...p.reviews };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allCases, casesOfDistrict } from '../src/content';
 import {
-  concluirPromocao, estadoDaCarreira, faseDaCarreira, FASES, PROMOCOES, promocaoPendente,
+  comoAbrirMissoes, concluirPromocao, estadoDaCarreira, missoesAbertas, faseDaCarreira, FASES, PROMOCOES, promocaoPendente,
 } from '../src/progress/carreira';
 import { emptyProgress, registrarCartaoTecnico, tecId, withPlacement, type Progress } from '../src/progress/model';
 
@@ -95,5 +95,64 @@ describe('carreira calculada', () => {
     expect(estadoDaCarreira(emptyProgress(), cases).proxima).toMatchObject({ distrito: 3, aberto: false });
     const fase2 = resolver(resolver(withPlacement(emptyProgress(), conceitosDe(1, 2), agora), 'd1-15'), 'd2-18');
     expect(estadoDaCarreira(fase2, cases).proxima).toMatchObject({ distrito: 4, anterior: 3, chefeResolvido: false, aberto: false });
+  });
+});
+
+import { comoAbrirDistrito, textoComoAbrir } from '../src/progress/desbloqueio';
+
+describe('desbloqueio das missões (Portal de Dados)', () => {
+  const nD3 = conceitosDe(3).length;
+  const chefeD3 = casesOfDistrict(3).find((c) => c.chefe)!;
+  /** D1 e D2 completos (fase 2) e, do D3, só os conceitos pedidos e, se `chefe`, o d3-18. */
+  const fase2Com = (conceitosD3: string[], chefe: boolean): Progress => {
+    let p = withPlacement(emptyProgress(), [...conceitosDe(1, 2), ...conceitosD3], agora);
+    p = resolver(resolver(p, 'd1-15'), 'd2-18');
+    return chefe ? resolver(p, 'd3-18') : p;
+  };
+
+  it('missoesAbertas: falso sem o D3; verdadeiro com D3 dominado e d3-18, sem ver a promoção', () => {
+    expect(missoesAbertas(emptyProgress(), cases)).toBe(false);
+    expect(missoesAbertas(fase2Com([], false), cases)).toBe(false);
+    expect(missoesAbertas(fase2Com(conceitosDe(3), false), cases)).toBe(false);
+    const p = ateD3();
+    expect(p.promocoesVistas ?? []).toEqual([]);
+    expect(missoesAbertas(p, cases)).toBe(true);
+    // D3 dominado sem a fase 2 completa: a fase não pula, o Portal continua fechado.
+    const pulando = resolver(resolver(withPlacement(emptyProgress(), conceitosDe(1, 2, 3), agora), 'd1-15'), 'd3-18');
+    expect(missoesAbertas(pulando, cases)).toBe(false);
+  });
+
+  it('comoAbrirMissoes: textos dos três casos', () => {
+    const tudo = comoAbrirMissoes(fase2Com([], false), cases);
+    expect(tudo.aberto).toBe(false);
+    expect(tudo.texto).toBe(`Para abrir o Portal de Dados: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) e resolva 🎯 ${chefeD3.titulo}`);
+    expect(tudo.fracao).toBe(0);
+    const soChefe = comoAbrirMissoes(fase2Com(conceitosDe(3), false), cases);
+    expect(soChefe.texto).toBe(`Para abrir o Portal de Dados: resolva 🎯 ${chefeD3.titulo} (conceitos da Câmara de Compensação: ${nD3}/${nD3} ✓)`);
+    expect(soChefe.fracao).toBeCloseTo(nD3 / (nD3 + 1));
+    const soConceitos = comoAbrirMissoes(fase2Com([], true), cases);
+    expect(soConceitos.texto).toBe(`Para abrir o Portal de Dados: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) · 🎯 ${chefeD3.titulo} ✓`);
+    expect(comoAbrirMissoes(ateD3(), cases)).toEqual({ aberto: true, texto: 'O Portal de Dados está aberto.', fracao: 1 });
+  });
+
+  it('comoAbrirMissoes sem progresso aponta o que falta antes (a Tesouraria), nunca diz aberto', () => {
+    const r = comoAbrirMissoes(emptyProgress(), cases);
+    expect(r.aberto).toBe(false);
+    expect(r.texto.startsWith('Para abrir o Portal de Dados: domine os ')).toBe(true);
+    expect(r.texto).toContain('da Tesouraria');
+    // D3 dominado sem a fase 2: o que falta é a Tesouraria, não o D3.
+    const pulando = resolver(resolver(withPlacement(emptyProgress(), conceitosDe(1, 3), agora), 'd1-15'), 'd3-18');
+    const t = comoAbrirMissoes(pulando, cases);
+    expect(t.aberto).toBe(false);
+    expect(t.texto).toContain('da Tesouraria');
+  });
+
+  it('textoComoAbrir sem alvo continua igual; com alvo troca só o nome', () => {
+    const info = comoAbrirDistrito(4, fase2Com([], false), cases)!;
+    expect(textoComoAbrir(info)).toBe(`Para abrir o Arquivo Morto: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) e resolva 🎯 ${chefeD3.titulo}`);
+    expect(textoComoAbrir(info, { nome: 'Sala Nova', feminino: true })).toBe(`Para abrir a Sala Nova: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) e resolva 🎯 ${chefeD3.titulo}`);
+    const aberto = comoAbrirDistrito(4, ateD3(), cases)!;
+    expect(textoComoAbrir(aberto)).toBe('O Arquivo Morto está aberto.');
+    expect(textoComoAbrir(aberto, { nome: 'Sala Nova', feminino: true })).toBe('A Sala Nova está aberta.');
   });
 });

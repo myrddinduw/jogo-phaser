@@ -46,18 +46,21 @@ const com = (art: 'a' | 'de', n: number) => {
   return art === 'a' ? `${fem ? 'a' : 'o'} ${nm}` : `${fem ? 'da' : 'do'} ${nm}`;
 };
 
-export function textoComoAbrir(info: ComoAbrir): string {
-  const alvo = com('a', info.distrito);
-  if (info.aberto) {
-    const fem = FEMININOS.has(nome(info.distrito));
-    return `${fem ? 'A' : 'O'} ${nome(info.distrito)} está ${fem ? 'aberta' : 'aberto'}.`;
-  }
+/**
+ * `alvo`: o que abre, quando não é o próprio distrito (o Portal de Dados abre com o D4). Sem `alvo`, o nome do
+ * distrito, com o artigo de FEMININOS.
+ */
+export function textoComoAbrir(info: ComoAbrir, alvo?: { nome: string; feminino: boolean }): string {
+  const nm = alvo?.nome ?? nome(info.distrito);
+  const fem = alvo ? alvo.feminino : FEMININOS.has(nm);
+  if (info.aberto) return `${fem ? 'A' : 'O'} ${nm} está ${fem ? 'aberta' : 'aberto'}.`;
+  const oAlvo = `${fem ? 'a' : 'o'} ${nm}`;
   const chefe = info.chefe ? `🎯 ${info.chefe.titulo}` : 'o caso-chefe';
   const conceitosOk = info.dominados >= info.total;
   const conceitos = `domine os ${info.total} conceitos ${com('de', info.anterior)} (${info.dominados}/${info.total})`;
-  if (conceitosOk) return `Para abrir ${alvo}: resolva ${chefe} (conceitos ${com('de', info.anterior)}: ${info.total}/${info.total} ✓)`;
-  if (info.chefeResolvido) return `Para abrir ${alvo}: ${conceitos} · ${chefe} ✓`;
-  return `Para abrir ${alvo}: ${conceitos} e resolva ${chefe}`;
+  if (conceitosOk) return `Para abrir ${oAlvo}: resolva ${chefe} (conceitos ${com('de', info.anterior)}: ${info.total}/${info.total} ✓)`;
+  if (info.chefeResolvido) return `Para abrir ${oAlvo}: ${conceitos} · ${chefe} ✓`;
+  return `Para abrir ${oAlvo}: ${conceitos} e resolva ${chefe}`;
 }
 
 /**
