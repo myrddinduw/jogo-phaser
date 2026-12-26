@@ -13,7 +13,8 @@ import { CaseScreen } from '../../ui/CaseScreen';
 import { etapaGuardada, ouvirEtapas } from '../../ui/etapas';
 import { Stars } from '../../ui/Stars';
 import type { PropsConteudoJanela } from '../janelas/tipos';
-import { esteiraDaMissao, estadoDoPipeline } from './esteira';
+import { estadoDaTelaDeMissao } from '../../ui/missoes/telaDeMissao';
+import { esteiraDaMissao } from './esteira';
 import './pipeline.css';
 
 const SIMBOLO = { feita: '✓', atual: '●', pendente: '○' } as const;
@@ -68,7 +69,7 @@ export function Pipeline({ params, abrir }: PropsConteudoJanela) {
     );
   }
 
-  const estado = estadoDoPipeline(id, progress, cases, missoes);
+  const estado = estadoDaTelaDeMissao(id, progress, cases, missoes);
   if (estado.tipo === 'desconhecida') {
     return (
       <div className="os-janela-aviso">

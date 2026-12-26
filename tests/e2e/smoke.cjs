@@ -526,7 +526,37 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
         `${comSql.id}: "Missão resolvida!" com ${depois ? 'Próxima missão → ' + depois.id : 'Voltar às missões'}`);
       check((await fase3.locator('.verdict.right').innerText()).includes('Solução oficial') && await fase3.locator('.dominio-linha').count() === 0,
         `${comSql.id}: solução oficial por etapa, sem linha de domínio`);
+      if (depois) {
+        await saida.click();
+        await fase3.waitForSelector(`.missao-cabecalho:has-text("${depois.chamado}")`);
+        check(await fase3.evaluate(() => location.hash) === `#/missao/${depois.id}` && (await fase3.locator('.question.etapa').first().innerText()).startsWith('Etapa 1 de'),
+          `"Próxima missão →" abre o ${depois.id} na etapa 1`);
+      }
     }
+  }
+  // Última etapa de escolha (decisão do m-04, depois das consultas): o aviso diz que a missão termina; errar duas
+  // vezes revela a resposta e encerra a missão (1 ★), sem entrar na revisão.
+  const terminaEmEscolha = (m) => !soEscolha(m) && m.etapas[m.etapas.length - 1].tipo === 'escolha' && m.etapas[m.etapas.length - 1].opcoes.length >= 3;
+  const ultimaEscolha = MISSOES.find((m) => m.id === 'm-04' && terminaEmEscolha(m)) ?? MISSOES.find((m) => !soEscolha(m) && m.etapas[m.etapas.length - 1].tipo === 'escolha' && m.etapas[m.etapas.length - 1].opcoes.length >= 3 && m.id !== comSql?.id);
+  if (ultimaEscolha) {
+    const n = ultimaEscolha.etapas.length;
+    const e = ultimaEscolha.etapas[n - 1];
+    const erradas = e.opcoes.filter((_, i) => i !== e.resposta);
+    await fase3.evaluate(([id, etapa]) => localStorage.setItem('detetive:etapa:' + id, JSON.stringify({ etapa, dicas: 0 })), [ultimaEscolha.id, n - 1]);
+    await fase3.goto(BASE + '#/missao/' + ultimaEscolha.id);
+    await fase3.reload();
+    await fase3.waitForSelector(`.question.etapa >> text=Etapa ${n} de ${n}`);
+    await opcao(fase3, erradas[0]).click();
+    await fase3.click('text=Confirmar resposta');
+    await fase3.waitForSelector('text=Você tem mais uma tentativa');
+    const aviso = await fase3.locator('.choice').innerText();
+    check(aviso.includes('a missão termina') && !aviso.includes('próxima etapa'), `${ultimaEscolha.id}: na última etapa, o aviso diz que a missão termina (não "próxima etapa")`);
+    await opcao(fase3, erradas[1]).click();
+    await fase3.click('text=Confirmar resposta');
+    await fase3.waitForSelector('.verdict.wrong h3 >> text=Resposta');
+    const rec = await fase3.evaluate(([k, id]) => { const p = JSON.parse(localStorage.getItem(k)); return { r: p.records[id], rev: p.reviews[id] }; }, [STORAGE_KEY, ultimaEscolha.id]);
+    check(rec.r?.solved === true && rec.r?.revelado === true && !rec.rev,
+      `${ultimaEscolha.id}: errar duas vezes a última etapa revela a resposta e encerra a missão, fora da revisão (${JSON.stringify(rec.r)})`);
   }
   // Fase 2: o painel de tabelas dos casos não mostra as tabelas das missões.
   const fase2bCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });

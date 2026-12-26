@@ -137,9 +137,9 @@ export function Terminal({ abrir, ativa, chaveRascunho = CHAVE_RASCUNHO, rascunh
   return (
     <div className="os-terminal-janela">
       <div className="os-terminal" data-ativa={ativa ? 'sim' : 'nao'}>
-        {lateral ?? <aside className="os-terminal-lateral" aria-label="Tabelas do banco de treinamento">
+        {lateral ?? <aside className="os-terminal-lateral" aria-label={comMissoes ? 'Tabelas do banco de treinamento e das camadas' : 'Tabelas do banco de treinamento'}>
           <p className="os-terminal-selo"><span>{selo}</span></p>
-          <h3>Banco de treinamento</h3>
+          <h3>{comMissoes ? 'Banco de treinamento e camadas' : 'Banco de treinamento'}</h3>
           <ul>
             {tabelas.map((t) => (
               <li key={t.name}>

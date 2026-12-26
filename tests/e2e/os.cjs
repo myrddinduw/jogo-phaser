@@ -2,12 +2,15 @@
 // login com crachá, mesa, barra de tarefas, molduras, atalhos, ponte de rotas e o site sem o pacote do AuroraOS.
 // Depois, o expediente completo em 1280×720 e 1920×1080 nos dois temas: Correio (d1-01 resolvido e "Próximo caso →"),
 // Terminal, Arquivos, Manual, Agenda, Intranet RH, Prédio, Relatório, Meu crachá (exportar e importar) e a conversa de
-// promoção; cada janela maximizada e em meia tela passa por uma auditoria de texto cortado e de contraste (WCAG AA).
+// promoção (que abre o Portal de Dados) e uma missão de ponta a ponta (Sessão de hoje → Pipeline, Portal → Solicitar
+// acesso → m-01, Correio → m-02 no Pipeline com fechar e reabrir, Servidor); cada janela maximizada e em meia tela passa
+// por uma auditoria de texto cortado e de contraste (WCAG AA). Antes da promoção, a mesa não tem as janelas das missões.
 // Roda depois do smoke e da Trilha (scripts/e2e.sh). Cada verificação imprime ✓ ou ✗; sai com código 1 se alguma
 // falhar. SHOTS=<pasta>: salva as telas. COMBOS=corporativo-1280x720,…: só essas combinações do expediente completo.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
+const { parse: parseYaml } = require('yaml');
 
 const BASE = process.env.E2E_BASE || 'http://localhost:4173/'; // E2E_BASE: outro servidor
 const SHOTS = process.env.SHOTS || '';
@@ -68,6 +71,12 @@ const PROGRESSO_ANDAR3 = progresso(['d1-01', 'd1-15', 'd2-18'], [...D1_CONCEITOS
 /** D3 dominado e d3-18 resolvido: fase 3 e a primeira conversa de promoção pendente. */
 const PROGRESSO_PROMOCAO = progresso(['d1-15', 'd2-18', 'd3-18'], [...D1_CONCEITOS, ...D2_CONCEITOS, ...D3_CONCEITOS]);
 const PROGRESSO_D2 = progresso(['d1-15'], D1_CONCEITOS);
+/** Fase 3 com a promoção já vista: o Portal de Dados aberto, sem o aviso da conversa por cima. */
+const PROGRESSO_MISSOES = JSON.stringify({ ...JSON.parse(PROGRESSO_PROMOCAO), promocoesVistas: ['promocao-1'] });
+/** Missões de dados lidas dos YAML (consultas oficiais digitadas, opções tocadas pelo texto). */
+const MISSOES = Object.fromEntries(fs.readdirSync('content/missoes').filter((f) => f.endsWith('.yaml'))
+  .map((f) => parseYaml(fs.readFileSync(path.join('content/missoes', f), 'utf8'))).map((m) => [m.id, m]));
+const APPS_DAS_MISSOES = ['portal', 'pipeline', 'servidor'];
 
 async function digitarSql(page, raiz, sql) {
   const ed = page.locator(`${raiz} .cm-content`);
@@ -82,6 +91,39 @@ async function passarCartoes(page, raiz) {
   const b = page.locator(`${raiz} >> text=Entendi, ir para o caso`);
   while (await b.count()) { await b.first().click(); await page.waitForTimeout(50); }
 }
+/** Entrega a consulta da etapa; se a previsão aparecer, prevê e entrega. */
+async function entregarSql(page, raiz, sql) {
+  await digitarSql(page, raiz, sql.replace(/\s+/g, ' ').trim());
+  await page.click(`${raiz} >> text=Entregar resposta`);
+  await page.waitForTimeout(300);
+  if (await page.locator(`${raiz} .previsao`).count()) {
+    await page.click(`${raiz} .previsao .chip:text-is("11–100")`);
+    await page.click(`${raiz} .previsao .chip:text-is("Acho que sim")`);
+    await page.click(`${raiz} >> text=Entregar com essa previsão`);
+  }
+}
+/** Responde uma etapa de escolha pelo texto da opção. */
+async function escolher(page, raiz, texto) {
+  await page.locator(raiz).getByRole('radio', { name: texto, exact: true }).click();
+  await page.click(`${raiz} >> text=Confirmar resposta`);
+}
+/** Joga a missão da etapa `de` até o fim (a tela já está na etapa `de`). */
+async function jogarMissao(page, raiz, m, de = 0) {
+  const total = m.etapas.length;
+  for (let j = de; j < total; j++) {
+    const e = m.etapas[j];
+    if (e.tipo === 'escolha') await escolher(page, raiz, e.opcoes[e.resposta]);
+    else await entregarSql(page, raiz, e.consulta_oficial);
+    if (j < total - 1) {
+      await page.waitForSelector(`${raiz} >> text=Etapa ${j + 1} de ${total} certa`, { timeout: 90000 });
+      await page.click(`${raiz} >> text=Ir para a etapa ${j + 2}`);
+    }
+  }
+  await page.waitForSelector(`${raiz} >> text=Missão resolvida!`, { timeout: 90000 });
+}
+const estadosDaEsteira = (page) => page.locator('section[data-janela="pipeline"] .os-pipeline-cartao')
+  .evaluateAll((els) => els.map((e) => (e.className.match(/os-pipeline-(feita|atual|pendente)/) || [])[1]));
+
 /** Perfil já criado (o login só pede "Entrar no expediente") e, opcionalmente, um progresso semeado. */
 async function novoContexto(browser, { w, h, tema = 'corporativo', prog = null, extra = {} }) {
   const c = await browser.newContext({ viewport: { width: w, height: h }, ...extra });
@@ -622,6 +664,12 @@ async function auditar(page) {
       await q.click(`${J} button:has-text("Guardar as perguntas")`);
       await q.waitForSelector(`${J} >> text=Analista de Dados Júnior`);
       await conferir(q, '21-promocao-concluida');
+      check(await q.locator(`${J} >> text=O Portal de Dados abriu`).count() === 1, `${tag} promoção anuncia o Portal de Dados aberto`);
+      await q.click(`${J} button:has-text("Abrir o Portal de Dados")`);
+      await janela(q, 'portal').locator('.os-portal-camadas').waitFor();
+      check(await focada(q) === 'portal', `${tag} "Abrir o Portal de Dados" abre o Portal`);
+      await q.keyboard.press('Control+F4');
+      await janela(q, 'portal').waitFor({ state: 'detached' });
       await q.keyboard.press('Control+F4');
       await q.waitForTimeout(200);
       check(await q.locator('.os-aviso').count() === 0, `${tag} depois de concluir, o aviso não volta`);
@@ -636,7 +684,130 @@ async function auditar(page) {
       check((await q.locator('section[data-janela="perfil"] .os-perfil-cargo').textContent()).trim() === 'Analista de Dados Júnior', `${tag} crachá: Analista de Dados Júnior`);
       await c.close();
     });
+
+    await etapa(`${tag} missões: Sessão de hoje → Pipeline, Portal → Solicitar acesso → m-01, Correio → m-02, Servidor`, async () => {
+      const c = await novoContexto(browser, { w, h, tema, prog: PROGRESSO_MISSOES });
+      const q = await c.newPage();
+      vigiar(q, `missões ${tema} ${w}×${h}`);
+      await q.goto(BASE + '#/os');
+      await entrar(q);
+      for (const tipo of APPS_DAS_MISSOES) check(await q.locator(`.os-icone-mesa[data-app="${tipo}"]`).count() === 1, `${tag} com as missões abertas, a mesa mostra ${tipo}`);
+      const P = 'section[data-janela="pipeline"]';
+
+      // Sessão de hoje: a linha do chamado aberto leva ao Pipeline pela ponte.
+      const linha = q.locator('.os-sessao .chamado-aberto a');
+      check((await linha.innerText()).includes(MISSOES['m-01'].chamado), `${tag} Sessão de hoje mostra o chamado aberto ${MISSOES['m-01'].chamado}`);
+      await linha.click();
+      await janela(q, 'pipeline').waitFor();
+      await q.waitForSelector(`${P} .os-pipeline-titulo:has-text("${MISSOES['m-01'].chamado}")`);
+      check(await q.evaluate(() => location.hash) === '#/os' && await q.locator('.os-sessao').count() === 0 && await janela(q, 'correio').count() === 0,
+        `${tag} "Chamado aberto" abre o Pipeline no m-01 (hash em #/os, widget fechado)`);
+      await q.keyboard.press('Control+F4');
+      await janela(q, 'pipeline').waitFor({ state: 'detached' });
+
+      // Portal: camadas com contagem, ação principal, tabela confidencial pede acesso → Pipeline do m-01.
+      await q.click('.os-icone-mesa[data-app="portal"]');
+      const PO = 'section[data-janela="portal"]';
+      await q.waitForSelector(`${PO} .os-portal-camadas`);
+      const contagens = await q.locator(`${PO} .os-portal-camadas li .os-portal-contagem`).allInnerTexts();
+      check(contagens.length === 4 && contagens.every((n) => Number(n) >= 1), `${tag} Portal: 4 camadas, cada uma com contagem (${contagens.join(', ')})`);
+      await acaoVisivel(q, `${PO} .os-portal-barra button:has-text("Abrir no Servidor")`, 'Portal: "Abrir no Servidor"');
+      await conferirJanela(q, 'portal', '22-portal');
+      await q.click(`${PO} .os-portal-camada:has-text("Tratada")`);
+      const linhaContato = q.locator(`${PO} tr:has(button.os-portal-tabela:text-is("tratada_clientes_contato"))`);
+      await linhaContato.locator('button:has-text("Solicitar acesso")').click();
+      await janela(q, 'pipeline').waitFor();
+      await q.waitForSelector(`${P} .os-pipeline-titulo:has-text("${MISSOES['m-01'].chamado}")`);
+      check(true, `${tag} Portal: "Solicitar acesso" em tratada_clientes_contato abre o Pipeline do m-01`);
+      check(JSON.stringify(await estadosDaEsteira(q)) === JSON.stringify(['atual', 'pendente', 'pendente']), `${tag} esteira do m-01: 3 cartões, o 1º atual`);
+      await acaoVisivel(q, `${P} button:has-text("Confirmar resposta")`, 'Pipeline: "Confirmar resposta"');
+      await conferirJanela(q, 'pipeline', '23-pipeline-m01');
+      await jogarMissao(q, P, MISSOES['m-01']);
+      check(JSON.stringify(await estadosDaEsteira(q)) === JSON.stringify(['feita', 'feita', 'feita']), `${tag} m-01 resolvida no Pipeline: esteira toda feita`);
+      await conferir(q, '24-pipeline-m01-resolvida');
+      await q.keyboard.press('Control+F4');
+      await janela(q, 'pipeline').waitFor({ state: 'detached' });
+      await q.waitForSelector(`${PO} tr:has(button.os-portal-tabela:text-is("tratada_clientes_contato")) >> text=leitura`);
+      check(await linhaContato.locator('button:has-text("Solicitar acesso")').count() === 0, `${tag} depois do m-01, o Portal mostra leitura em tratada_clientes_contato`);
+      await q.click(`${PO} .os-portal-camada:has-text("Chamados das áreas")`);
+      await q.waitForSelector(`${PO} .os-portal-chamados`);
+      await conferirJanela(q, 'portal', '25-portal-chamados');
+      await q.keyboard.press('Control+F4');
+
+      // Correio: pasta "Chamados do Portal" → m-02 → "Abrir no Pipeline →"; etapa SQL, fechar e reabrir, terminar.
+      await limparMesa(q);
+      await q.click('.os-icone-mesa[data-app="correio"]');
+      const CO = 'section[data-janela="correio"]';
+      await q.click(`${CO} .os-correio-pasta:has-text("Chamados do Portal")`);
+      await q.click(`${CO} .os-correio-item:has-text("${MISSOES['m-02'].chamado}")`);
+      await q.waitForSelector(`${CO} .os-correio-chamado button:has-text("Abrir no Pipeline →")`);
+      await conferirJanela(q, 'correio', '26-correio-chamado');
+      await q.click(`${CO} .os-correio-chamado button:has-text("Abrir no Pipeline →")`);
+      await q.waitForSelector(`${P} .os-pipeline-titulo:has-text("${MISSOES['m-02'].chamado}")`);
+      check(JSON.stringify(await estadosDaEsteira(q)) === JSON.stringify(['atual', 'pendente', 'pendente']), `${tag} Correio → Pipeline do m-02: 3 cartões, o 1º atual`);
+      await acaoVisivel(q, `${P} button:has-text("Entregar resposta")`, 'Pipeline: "Entregar resposta"');
+      await conferirJanela(q, 'pipeline', '27-pipeline-m02-sql');
+      await entregarSql(q, P, MISSOES['m-02'].etapas[0].consulta_oficial);
+      await q.waitForSelector(`${P} >> text=Etapa 1 de 3 certa`, { timeout: 90000 });
+      check(JSON.stringify(await estadosDaEsteira(q)) === JSON.stringify(['feita', 'atual', 'pendente']), `${tag} etapa 1 do m-02 certa: cartão 1 feito`);
+      await conferir(q, '28-pipeline-m02-etapa1');
+      await q.keyboard.press('Control+F4');
+      await janela(q, 'pipeline').waitFor({ state: 'detached' });
+      await pedir(q, '#/missao/m-02', 'pipeline');
+      await q.waitForSelector(`${P} .question.etapa >> text=Etapa 2 de 3`);
+      check(JSON.stringify(await estadosDaEsteira(q)) === JSON.stringify(['feita', 'atual', 'pendente']) && await q.locator(`${P} >> text=Você continua de onde parou`).count() === 1,
+        `${tag} fechar o Pipeline e reabrir por #/missao/m-02: volta na etapa 2, esteira igual`);
+      await jogarMissao(q, P, MISSOES['m-02'], 1);
+      check(JSON.stringify(await estadosDaEsteira(q)) === JSON.stringify(['feita', 'feita', 'feita']), `${tag} m-02 resolvida no Pipeline`);
+      const salvo = await q.evaluate((k) => JSON.parse(localStorage.getItem(k)), STORAGE_KEY);
+      check(salvo.records['m-01']?.solved && salvo.records['m-02']?.solved && !salvo.reviews['m-01'] && !salvo.reviews['m-02'],
+        `${tag} m-01 e m-02 resolvidas no progresso, fora da revisão`);
+      await limparMesa(q);
+
+      // Servidor: faixa com o selo, grupos por camada, consulta numa tabela de camada.
+      await q.click('.os-icone-mesa[data-app="servidor"]');
+      const SV = 'section[data-janela="servidor"]';
+      await q.waitForSelector(`${SV} .os-servidor-faixa`);
+      check((await q.locator(`${SV} .os-servidor-selo`).innerText()).trim() === 'PORTAL DE DADOS', `${tag} Servidor: faixa com o selo PORTAL DE DADOS`);
+      const gruposSv = (await q.locator(`${SV} .os-servidor-grupo h3`).allTextContents()).map((t) => t.trim());
+      check(JSON.stringify(gruposSv) === JSON.stringify(['Bruta', 'Tratada', 'Analítica', 'Controle', 'Banco de treinamento']), `${tag} Servidor: tabelas por camada (${gruposSv.join(', ')})`);
+      await acaoVisivel(q, `${SV} button:has-text("▶ Executar")`, 'Servidor: "▶ Executar"');
+      await digitarSql(q, SV, 'SELECT count(*) AS n FROM controle_cargas');
+      await q.keyboard.press('Control+Enter');
+      await q.waitForSelector(`${SV} .os-terminal-resultado >> text=1 linha`, { timeout: 90000 });
+      check(true, `${tag} Servidor: SELECT count(*) em controle_cargas com Ctrl+Enter dá 1 linha`);
+      await conferirJanela(q, 'servidor', '29-servidor');
+      await q.keyboard.press('Control+F4');
+      // Terminal com as missões abertas: os nomes compridos das tabelas de camada cabem na lista.
+      await q.click('.os-icone-mesa[data-app="terminal"]');
+      await q.waitForSelector('section[data-janela="terminal"] button.os-terminal-nome:text-is("analitica_clientes_segmento")');
+      await conferirJanela(q, 'terminal', '30-terminal-missoes');
+      await c.close();
+    });
   }
+
+  await etapa('antes da promoção: a mesa não tem Portal, Pipeline nem Servidor; #/missao/m-01 mostra o que falta', async () => {
+    const c = await novoContexto(browser, { w: 1280, h: 720, prog: PROGRESSO_ANDAR3 });
+    const q = await c.newPage();
+    vigiar(q, 'sem missões');
+    await q.goto(BASE + '#/os');
+    await entrar(q);
+    for (const tipo of APPS_DAS_MISSOES) check(await q.locator(`.os-icone-mesa[data-app="${tipo}"]`).count() === 0, `sem missões: a mesa não mostra ${tipo}`);
+    check(await q.locator('.os-sessao .chamado-aberto').count() === 0, 'sem missões: a Sessão de hoje não mostra chamado');
+    await q.click('.os-sessao-fechar');
+    await pedir(q, '#/missao/m-01', 'pipeline');
+    await q.waitForSelector('section[data-janela="pipeline"] >> text=Para abrir o Portal de Dados');
+    check(await q.locator('section[data-janela="pipeline"] .case').count() === 0, '#/missao/m-01 antes da promoção abre o Pipeline com o que falta, sem a missão');
+    await q.keyboard.press('Control+F4');
+    await pedir(q, '#/missao/m-99', 'pipeline');
+    await q.waitForSelector('section[data-janela="pipeline"] >> text=Missão não encontrada.');
+    check(true, '#/missao/m-99 no AuroraOS: "Missão não encontrada."');
+    await q.keyboard.press('Control+F4');
+    await pedir(q, '#/missoes', 'portal');
+    await q.waitForSelector('section[data-janela="portal"] >> text=Para abrir o Portal de Dados');
+    check(true, '#/missoes antes da promoção abre o Portal com o que falta');
+    await c.close();
+  });
 
   await etapa('d2-14 no Correio mostra as duas etapas', async () => {
     const c = await novoContexto(browser, { w: 1280, h: 720, prog: PROGRESSO_D2 });

@@ -78,6 +78,7 @@ td.null { color: var(--muted); font-style: italic; }
 .schema { margin-top: 12px; }
 .schema summary { cursor: pointer; color: var(--accent); }
 .schema-table ul { columns: 2; margin: 4px 0 10px; }
+.schema-table li { overflow-wrap: anywhere; }
 
 .options { display: flex; flex-direction: column; }
 .option { text-align: left; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }

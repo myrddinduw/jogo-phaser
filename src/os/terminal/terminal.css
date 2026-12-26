@@ -12,7 +12,7 @@
 .os-terminal-tabela { display: flex; align-items: center; }
 .os-terminal-tabela button { background: transparent; border: 0; color: var(--text); padding: 4px 6px; margin: 0; min-height: 0; text-align: left; }
 .os-terminal-expandir { width: 26px; color: var(--muted); flex: none; }
-.os-terminal-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-terminal-nome { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .os-terminal-tabela button:hover { background: var(--panel2); }
 .os-terminal-colunas { padding-left: 32px !important; margin-bottom: 4px !important; font-size: 0.85em; }
 .os-terminal-colunas li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

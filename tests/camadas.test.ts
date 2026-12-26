@@ -13,6 +13,11 @@ describe('camadas de dados', () => {
     for (const c of CAMADAS) expect(c.resumo.trim().length).toBeGreaterThan(0);
   });
 
+  it('resumos sem flexão de gênero (aparecem no Portal): nada de "pronta para"', () => {
+    for (const c of CAMADAS) expect(c.resumo, c.id).not.toMatch(/\bpront[ao]s?\b/i);
+    expect(CAMADAS.find((c) => c.id === 'analitica')!.resumo).toBe('Agregada para painel e relatório.');
+  });
+
   it('camadaDaTabela pelo prefixo; tabela sem prefixo é null', () => {
     expect(camadaDaTabela('bruta_pix_carga')).toBe('bruta');
     expect(camadaDaTabela('tratada_parcelas')).toBe('tratada');

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { allCases, casesOfDistrict } from '../../src/content';
 import { parseMissao } from '../../src/content/schema';
 import { emptyProgress, withPlacement, type Progress } from '../../src/progress/model';
-import { esteiraDaMissao, estadoDoPipeline } from '../../src/os/pipeline/esteira';
+import * as esteira from '../../src/os/pipeline/esteira';
+import { estadoDaTelaDeMissao } from '../../src/ui/missoes/telaDeMissao';
+
+const { esteiraDaMissao } = esteira;
 
 const yaml = (id: string, ordem: number, etapas: string) => `
 id: ${id}
@@ -58,12 +61,16 @@ describe('esteira do Pipeline', () => {
     expect(esteiraDaMissao(m, 1.5, false).map((c) => c.estado)).toEqual(['atual', 'pendente', 'pendente']);
   });
 
-  it('estadoDoPipeline: trancada sem progresso, desconhecida, e a missão com o D3 sem ver a promoção', () => {
-    const t = estadoDoPipeline('m-02', emptyProgress(), cases, [m]);
+  it('o Pipeline decide pela mesma função da tela de missão (sem cópia em esteira.ts)', () => {
+    expect(Object.keys(esteira)).not.toContain('estadoDoPipeline');
+  });
+
+  it('estadoDaTelaDeMissao no Pipeline: trancada sem progresso, desconhecida, e a missão com o D3 sem ver a promoção', () => {
+    const t = estadoDaTelaDeMissao('m-02', emptyProgress(), cases, [m]);
     expect(t.tipo).toBe('trancada');
     if (t.tipo === 'trancada') expect(t.texto).toMatch(/^Para abrir o Portal de Dados/);
-    expect(estadoDoPipeline('m-99', ateD3(), cases, [m])).toEqual({ tipo: 'desconhecida' });
-    expect(estadoDoPipeline('m-99', emptyProgress(), cases, [m])).toEqual({ tipo: 'desconhecida' });
-    expect(estadoDoPipeline('m-02', ateD3(), cases, [m])).toEqual({ tipo: 'missao', missao: m });
+    expect(estadoDaTelaDeMissao('m-99', ateD3(), cases, [m])).toEqual({ tipo: 'desconhecida' });
+    expect(estadoDaTelaDeMissao('m-99', emptyProgress(), cases, [m])).toEqual({ tipo: 'desconhecida' });
+    expect(estadoDaTelaDeMissao('m-02', ateD3(), cases, [m])).toEqual({ tipo: 'missao', missao: m });
   });
 });

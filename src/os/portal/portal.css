@@ -67,6 +67,9 @@
   .os-portal-corpo { grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
   .os-portal-camadas { grid-row: 1 / span 2; }
   .os-portal-painel { grid-column: 2; border-left: 0; border-top: 1px solid var(--line); padding: 8px 10px; }
+  /* Dono e Atualização ficam só no painel da tabela: com as cinco colunas, o nome da tabela quebrava a cada letra. */
+  .os-portal-lista th:nth-child(2), .os-portal-lista td:nth-child(2),
+  .os-portal-lista th:nth-child(3), .os-portal-lista td:nth-child(3) { display: none; }
 }
 @container (max-width: 560px) {
   .os-portal-corpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; overflow: auto; }

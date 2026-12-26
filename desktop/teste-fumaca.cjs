@@ -2,13 +2,15 @@
 // app://detetive/, sem Node no renderer, preload, CSP, só o DuckDB "eh", nada de rede, links https fora do app) e o
 // fluxo do AuroraOS: login com o crachá, selo TREINAMENTO, d1-01 resolvido no Correio, "Copiar código" no Meu crachá
 // (a área de transferência recebe o código DD1.) e, na segunda abertura com o mesmo perfil, o crachá com o mesmo nome
-// e o d1-01 resolvido.
+// e o d1-01 resolvido; com o progresso da fase 3 semeado (promoção vista), #/missao/m-01 abre o Pipeline e a etapa 1
+// (escolha, respondida pelo texto da opção lida do YAML) fica certa.
 //   EXE=release/linux-unpacked/detetive-de-dados xvfb-run -a node teste-fumaca.cjs
 // DETETIVE_SEM_SANDBOX=1 acrescenta --no-sandbox (só para contêiner que roda como root).
 const { _electron } = require('playwright');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { parse: parseYaml } = require('yaml');
 
 const EXE = process.env.EXE;
 if (!EXE) {
@@ -49,6 +51,19 @@ async function pularCartoes(page) {
 }
 
 const NOME = 'Alex M.';
+const CONTEUDO = path.join(__dirname, '..', 'content');
+const lerYaml = (...p) => parseYaml(fs.readFileSync(path.join(CONTEUDO, ...p), 'utf8'));
+const conceitosDe = (d) => fs.readdirSync(path.join(CONTEUDO, d)).filter((f) => f.endsWith('.yaml')).flatMap((f) => lerYaml(d, f).conceitos);
+/** Fase 3 (D1–D3 dominados, chefes resolvidos) com a primeira promoção vista: o Portal de Dados aberto. */
+function progressoFase3(atual) {
+  const quando = '2026-12-20T10:00:00.000Z';
+  const records = { ...(atual?.records ?? {}) };
+  for (const id of ['d1-15', 'd2-18', 'd3-18']) {
+    records[id] = { caseId: id, solved: true, hintsUsed: 0, wrongAttempts: 0, errosTolerados: 2, versaoRegra: 2, solvedAt: quando, updatedAt: quando };
+  }
+  const concepts = [...new Set(['d1', 'd2', 'd3'].flatMap(conceitosDe))];
+  return { reviews: {}, events: [], historias: {}, ...atual, records, placement: { concepts, updatedAt: quando }, promocoesVistas: ['promocao-1'] };
+}
 const janela = (page, tipo) => page.locator(`section[role="dialog"][data-janela="${tipo}"]`);
 
 (async () => {
@@ -163,6 +178,28 @@ const janela = (page, tipo) => page.locator(`section[role="dialog"][data-janela=
   await page.click('button:has-text("Entrar no expediente")');
   await page.waitForSelector('.os-barra');
   await page.screenshot({ path: path.join(SHOTS, '5-segunda-abertura.png') });
+
+  // Missão de dados: progresso da fase 3 semeado, #/missao/m-01 abre o Pipeline e a etapa 1 é respondida pelo texto.
+  await page.evaluate((p) => localStorage.setItem('detetive.progress.v1', JSON.stringify(p)), progressoFase3(salvo));
+  await page.reload();
+  // Recarregar na mesma sessão volta direto à mesa; o crachá só aparece se a sessão tiver acabado.
+  await page.waitForSelector('.os-barra, .os-login', { timeout: 60000 });
+  if (await page.locator('.os-login').count()) await page.click('button:has-text("Entrar no expediente")');
+  await page.waitForSelector('.os-barra');
+  check((await page.locator('.os-selo').textContent()).trim() === 'PORTAL DE DADOS', 'fase 3 semeada: selo PORTAL DE DADOS');
+  const m01 = fs.readdirSync(path.join(CONTEUDO, 'missoes')).map((f) => f.endsWith('.yaml') && lerYaml('missoes', f)).find((m) => m && m.id === 'm-01');
+  const etapa1 = m01.etapas[0];
+  await page.evaluate(() => {
+    location.hash = '#/missao/m-01';
+  });
+  const P = 'section[data-janela="pipeline"]';
+  await page.waitForSelector(`${P} .question.etapa`, { timeout: 30000 });
+  check(await page.evaluate(() => location.hash) === '#/os', '#/missao/m-01 abre o Pipeline do AuroraOS');
+  await page.locator(P).getByRole('radio', { name: etapa1.opcoes[etapa1.resposta], exact: true }).click();
+  await page.click(`${P} >> text=Confirmar resposta`);
+  await page.waitForSelector(`${P} >> text=Etapa 1 de ${m01.etapas.length} certa`, { timeout: 30000 });
+  check(true, `m-01: etapa 1 de ${m01.etapas.length} certa no Pipeline do app empacotado`);
+  await page.screenshot({ path: path.join(SHOTS, '6-pipeline-m01.png') });
   check(erros.length === 0, `sem erro no console na segunda abertura (${JSON.stringify(erros)})`);
   await app.close();
   fs.rmSync(PERFIL, { recursive: true, force: true });

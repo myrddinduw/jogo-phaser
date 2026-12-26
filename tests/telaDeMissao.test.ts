@@ -7,6 +7,7 @@ import { comoAbrirMissoes } from '../src/progress/carreira';
 import { emptyProgress, recordResult, withPlacement, type Progress } from '../src/progress/model';
 import {
   cabecalhoDaMissao, chamadoDaSessao, estadoDaTelaDeMissao, linkDepoisDaMissao, secaoDeMissoes, solucaoDasEtapas, tabelasVisiveis,
+  textoUltimaTentativaDaEtapa,
 } from '../src/ui/missoes/telaDeMissao';
 
 const cases = allCases();
@@ -125,5 +126,15 @@ describe('tabelas do painel dos casos', () => {
     expect(antigas.length).toBeLessThan(todas.length);
     expect(tabelasVisiveis(todas, false)).toEqual(antigas);
     expect(tabelasVisiveis(todas, true)).toEqual(todas);
+  });
+});
+
+describe('textoUltimaTentativaDaEtapa', () => {
+  it('antes da última etapa, avisa que a missão segue; na última, que a missão encerra', () => {
+    expect(textoUltimaTentativaDaEtapa(0, 3)).toMatch(/você segue para a próxima etapa\.$/);
+    expect(textoUltimaTentativaDaEtapa(1, 3)).toMatch(/você segue para a próxima etapa\.$/);
+    const ultima = textoUltimaTentativaDaEtapa(2, 3);
+    expect(ultima).not.toMatch(/próxima etapa/);
+    expect(ultima).toMatch(/^Você tem mais uma tentativa\. Se errar de novo, eu mostro a resposta e a missão termina/);
   });
 });

@@ -8,7 +8,7 @@ import { missoesAbertas } from '../progress/carreira';
 import { rotaDoCaso, routeToHash } from '../app/router';
 import { HintPanel } from './HintPanel';
 import { ChoiceChallenge, type ChoiceExtra } from './ChoiceChallenge';
-import { cabecalhoDaMissao, linkDepoisDaMissao, solucaoDasEtapas } from './missoes/telaDeMissao';
+import { cabecalhoDaMissao, linkDepoisDaMissao, solucaoDasEtapas, textoUltimaTentativaDaEtapa } from './missoes/telaDeMissao';
 import { PiecesChallenge } from './PiecesChallenge';
 import { BugLineChallenge } from './BugLineChallenge';
 import { ConceptCard } from './ConceptCard';
@@ -38,9 +38,6 @@ interface EtapaFeita {
   resultado?: QueryResult; sql?: string; previsao: string | null; notas: string[];
   escolha?: { opcao: string; explicacao: string; revelada: boolean };
 }
-
-/** Aviso depois do primeiro erro numa etapa de escolha de missão. */
-const ULTIMA_TENTATIVA_ETAPA = 'Você tem mais uma tentativa. Se errar de novo, eu mostro a resposta e você segue para a próxima etapa.';
 
 export function CaseScreen(props: Props) {
   // Missões de dados (content/missoes) usam a mesma tela; ficam fora de allCases().
@@ -354,7 +351,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
                 : <button className="primary" onClick={() => { setTempoEsgotado(false); setTentativa((t) => t + 1); inicio.current = Date.now(); }}>Tentar de novo</button>}
             </div>
           ) : needsDesktop ? null : multi && cEtapa.tipo === 'logica' ? (
-            <ChoiceChallenge key={`${c.id}-${etapa}-${tentativa}`} c={cEtapa} onResult={onResult} textoUltimaTentativa={ULTIMA_TENTATIVA_ETAPA} />
+            <ChoiceChallenge key={`${c.id}-${etapa}-${tentativa}`} c={cEtapa} onResult={onResult} textoUltimaTentativa={textoUltimaTentativaDaEtapa(etapa, etapas.length)} />
           ) : c.tipo === 'prever-saida' || c.tipo === 'logica' ? (
             <ChoiceChallenge key={`${c.id}-${tentativa}`} c={c} onResult={onResult} />
           ) : c.tipo === 'montar-pecas' ? (

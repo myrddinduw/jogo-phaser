@@ -1,6 +1,10 @@
 // Screenshots do jogo: computador (caso-chefe com resultado), celular (início e montar peças) e o AuroraOS (#/os) em
-// 1280×720 e 1920×1080 nos dois temas (mesa com a Sessão de hoje e Correio + Agenda lado a lado).
+// 1280×720 e 1920×1080 nos dois temas (mesa com a Sessão de hoje e Correio + Agenda lado a lado) e, com o progresso da
+// fase 3 (Portal de Dados aberto), o Portal, o Pipeline no meio do m-02 (etapa 1 certa) e o Servidor.
+const fs = require('fs');
+const path = require('path');
 const { chromium } = require('playwright');
+const { parse: parseYaml } = require('yaml');
 const out = process.argv[2] || '.';
 const BASE = process.env.E2E_BASE || 'http://localhost:4173/';
 // O cartão de conceito abre antes do caso quando o conceito é novo; a foto pula o(s) cartão(ões).
@@ -9,6 +13,18 @@ async function passConcepts(page) {
   const b = page.locator('text=Entendi, ir para o caso');
   while (await b.count()) { await b.click(); await page.waitForTimeout(50); }
 }
+/** Fase 3 (D1–D3 dominados e chefes resolvidos) com a promoção vista: Portal de Dados aberto, sem aviso por cima. */
+function progressoFase3() {
+  const conceitos = ['d1', 'd2', 'd3'].flatMap((d) => fs.readdirSync(path.join('content', d)).filter((f) => f.endsWith('.yaml'))
+    .flatMap((f) => parseYaml(fs.readFileSync(path.join('content', d, f), 'utf8')).conceitos));
+  const quando = '2026-12-20T10:00:00.000Z';
+  const rec = (id) => ({ caseId: id, solved: true, hintsUsed: 0, wrongAttempts: 0, errosTolerados: 2, versaoRegra: 2, solvedAt: quando, updatedAt: quando });
+  return JSON.stringify({
+    records: { 'd1-15': rec('d1-15'), 'd2-18': rec('d2-18'), 'd3-18': rec('d3-18') }, reviews: {}, events: [], historias: {},
+    placement: { concepts: [...new Set(conceitos)], updatedAt: quando }, promocoesVistas: ['promocao-1'],
+  });
+}
+const M02 = parseYaml(fs.readFileSync(path.join('content', 'missoes', '02-painel-que-caiu.yaml'), 'utf8'));
 (async () => {
   const b = await chromium.launch();
   const desk = await b.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
@@ -50,6 +66,39 @@ async function passConcepts(page) {
       await p.screenshot({ path: `${out}/os-${tema}-${w}x${h}-janelas.png` });
       await c.close();
     }
+    // Portal de Dados, Pipeline (m-02 com a etapa 1 certa) e Servidor, em 1280×720.
+    const c = await b.newContext({ viewport: { width: 1280, height: 720 } });
+    await c.addInitScript(([t, prog]) => {
+      if (!localStorage.getItem('detetive.os.perfil')) localStorage.setItem('detetive.os.perfil', JSON.stringify({ nome: 'Alex M.', tema: t, criadoEm: '2026-12-26T10:00:00.000Z' }));
+      if (!localStorage.getItem('detetive.progress.v1')) localStorage.setItem('detetive.progress.v1', prog);
+    }, [tema, progressoFase3()]);
+    const p = await c.newPage();
+    await p.goto(BASE + '#/os'); await p.waitForSelector('.os-login');
+    await p.click('text=Entrar no expediente'); await p.waitForSelector('.os-barra');
+    await p.click('.os-sessao-fechar');
+    await p.click('.os-icone-mesa[data-app="portal"]'); await p.waitForSelector('section[data-janela="portal"] .os-portal-camadas');
+    await p.click('section[data-janela="portal"] .os-portal-camada:has-text("Tratada")'); await p.waitForTimeout(300);
+    await p.screenshot({ path: `${out}/os-${tema}-1280x720-portal.png` });
+    await p.keyboard.press('Control+F4');
+    await p.evaluate(() => { location.hash = '#/missao/m-02'; });
+    const P = 'section[data-janela="pipeline"]';
+    await p.waitForSelector(`${P} .cm-content`);
+    await p.click(`${P} .cm-content`); await p.keyboard.press('Control+a');
+    await p.keyboard.type(M02.etapas[0].consulta_oficial.replace(/\s+/g, ' ').trim()); await p.keyboard.press('Escape');
+    await p.click(`${P} >> text=Entregar resposta`); await p.waitForTimeout(300);
+    if (await p.locator(`${P} .previsao`).count()) await p.click(`${P} .previsao >> text=Pular`);
+    await p.waitForSelector(`${P} >> text=Etapa 1 de 3 certa`, { timeout: 90000 });
+    await p.screenshot({ path: `${out}/os-${tema}-1280x720-pipeline.png` });
+    await p.keyboard.press('Control+F4');
+    await p.click('.os-icone-mesa[data-app="servidor"]');
+    const S = 'section[data-janela="servidor"]';
+    await p.waitForSelector(`${S} .cm-content`);
+    await p.click(`${S} .cm-content`); await p.keyboard.press('Control+a');
+    await p.keyboard.type('SELECT tabela, status, COUNT(*) AS lotes FROM controle_cargas GROUP BY tabela, status ORDER BY tabela, status'); await p.keyboard.press('Escape');
+    await p.keyboard.press('Control+Enter');
+    await p.waitForSelector(`${S} .os-terminal-resultado table`, { timeout: 90000 });
+    await p.screenshot({ path: `${out}/os-${tema}-1280x720-servidor.png` });
+    await c.close();
   }
   await b.close();
   console.log('screenshots em', out);

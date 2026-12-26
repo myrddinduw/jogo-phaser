@@ -9,20 +9,28 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `npm test` — testes (Vitest): lógica, motor SQL e **todo o conteúdo** (roda cada consulta oficial no DuckDB)
 - `npm run typecheck` · `npm run build`
 - `npm run e2e` — build + testes de ponta a ponta no Chromium (computador e celular): `tests/e2e/smoke.cjs` (casos do D1, do D2 e do D3: d2-14 e d3-15 em duas etapas, Câmara trancada e aberta no
-  mapa, d3-02 com duas mini-tabelas no celular, trava do produto acidental) e
+  mapa, d3-02 com duas mini-tabelas no celular, trava do produto acidental; missões de dados: Portal fechado e "Missão
+  não encontrada" sem progresso, seção da Home, m-02 inteira no computador e "Próxima missão →", última decisão do
+  m-04 revelada, m-01 só de escolha no celular sem `.wasm`) e
   `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve) e
   `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas e o expediente completo em 1280×720 e 1920×1080 nos dois
   temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Relatório, crachá
-  exportando e importando, promoção — com auditoria de texto cortado, contraste AA e link fora da ponte em cada janela,
-  maximizada e em meia tela; `SHOTS=<pasta>` salva as telas, `COMBOS=retro-1280x720` roda só uma combinação)
-- `bash scripts/screenshot.sh [pasta]` — screenshots de computador, celular e do AuroraOS (1280×720 e 1920×1080, dois temas)
+  exportando e importando, promoção que abre o Portal, e a missão de ponta a ponta: "Chamado aberto" da Sessão de hoje →
+  Pipeline, Portal → "Solicitar acesso" → m-01 resolvida → leitura, Correio (Chamados do Portal) → m-02 no Pipeline,
+  fechar e reabrir por `#/missao/m-02` na mesma etapa, Servidor com consulta em `controle_cargas`, Terminal com as
+  tabelas de camada — com auditoria de texto cortado, contraste AA e link fora da ponte em cada janela, maximizada e em
+  meia tela; antes da promoção a mesa não tem Portal, Pipeline nem Servidor; `SHOTS=<pasta>` salva as telas,
+  `COMBOS=retro-1280x720` roda só uma combinação)
+- `bash scripts/screenshot.sh [pasta]` — screenshots de computador, celular e do AuroraOS (1280×720 e 1920×1080, dois temas;
+  Portal, Pipeline no meio do m-02 e Servidor em 1280×720)
 - `npm run desktop` — empacota o app desktop (Electron) a partir do build: `scripts/desktop.sh` (padrão AppImage e .deb;
   `bash scripts/desktop.sh --win nsis zip` no Windows); saída em `desktop/release/` (`linux-unpacked/` é o que a fumaça usa).
   Instala `desktop/node_modules` com `npm ci --prefix desktop` se faltar
 - `npm run desktop:fumaca` — fumaça do app empacotado sob `xvfb-run` (Playwright `_electron`): endurecimento (origem
   `app://detetive/`, CSP, sem Node no renderer, só o DuckDB "eh", nada de rede, só `https:` sai para o navegador) e o fluxo
   do AuroraOS (login, d1-01 no Correio, "Copiar código" chega à área de transferência com `DD1.`, segunda abertura com o
-  mesmo crachá). Num contêiner que roda como root: `DETETIVE_SEM_SANDBOX=1 npm run desktop:fumaca` (acrescenta
+  mesmo crachá e, com a fase 3 semeada, `#/missao/m-01` no Pipeline com a etapa 1 certa; lê `content/missoes` com o
+  pacote `yaml` da raiz). Num contêiner que roda como root: `DETETIVE_SEM_SANDBOX=1 npm run desktop:fumaca` (acrescenta
   `--no-sandbox`). Telas em `desktop/shots/`
 - O e2e e os screenshots sobem o `vite preview` na 4173 por `scripts/preview.sh` (PID do próprio vite, derrubado no
   fim, também em falha ou Ctrl+C). Se a 4173 já estiver ocupada, param com aviso e não derrubam o outro processo
@@ -42,14 +50,25 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   plantados) e `liquidacoes` (parcelas de cada compra, com parcela faltando, compra só cancelada e liquidação sem
   compra plantadas). A ampliação só acrescenta tabelas e linhas no fim (`plantarD2`, `plantarD3`, sorteio próprio;
   o teste do hash das 7 tabelas antigas em `tests/aurora.test.ts` protege): nenhum número antigo muda; quem mexe em
-  `aurora.ts` roda a suíte inteira
+  `aurora.ts` roda a suíte inteira. Das missões (`plantarMissoes`, depois das 10 do D1–D3, com outro hash de proteção):
+  9 tabelas com prefixo de camada — `tratada_clientes_contato`, `analitica_clientes_segmento`, `bruta_pix_carga`
+  (cópias, datas em 2025-12-16 e contas inexistentes plantadas), `analitica_pix_diario`, `controle_cargas` (2 lotes
+  `nao_executada` em `DATA_CARGA_PIX` = 2024-12-16), `bruta_recebimentos`, `bruta_razao_cartoes`, `tratada_parcelas`
+  (centavos do arredondamento), `tratada_estornos` (chegam no dia seguinte)
+- `src/data/camadas.ts` — `CAMADAS` (prefixos `bruta_` bronze, `tratada_` prata, `analitica_` ouro, `controle_` sem
+  medalhão; o `resumo` aparece no Portal, sem flexão) e `camadaDaTabela` (sem prefixo = banco de treinamento). Nada de
+  esquema com ponto: guarda, runner e portabilidade não mudam. Tabela de camada só aparece no painel dos casos e no
+  Terminal para quem já abriu as missões; nos Arquivos fica trancada no grupo "Portal de Dados" (`rotuloDoAndar(4)`)
 - `src/engine/` — guarda (só SELECT/WITH), execução (DuckDB-WASM, tudo vira texto) e comparação de resultados.
   Trava de linhas (`LIMITE_RESULTADO = 100000` em `runner.ts`): o resultado é guardado com `LIMIT 100001` e, se
   passar, quem joga vê "Sua consulta gerou N linhas. Um JOIN sem a condição completa multiplica linhas: confira o
   ON." (um `FROM a, b` sem WHERE no Aurora passa de 1,7 milhão de linhas). Mensagens de JOIN: coluna ambígua pede o
   apelido; JOIN sem ON pede o ON. `portability.ts` avisa USING, NATURAL, SEMI/ANTI, FULL, ASOF e POSITIONAL
 - `src/content/` — formato dos casos (`schema.ts`) e carregamento dos YAML
-- `src/progress/` — progresso, estrelas, revisão espaçada, domínio, sync com Supabase (opcional)
+- `src/progress/` — progresso, estrelas, revisão espaçada, domínio, sync com Supabase (opcional); `missoes.ts`
+  (`resumoDasMissoes`, `proximaMissao`; no celular, missão com SQL fica "📌 para o computador"). Missão (`ehIdDeMissao`,
+  id `m-NN`) grava registro e estrelas, mas nunca entra na revisão espaçada (`recordResult`, `migrarRevisoes`), no
+  domínio nem na Sessão de hoje como item
 - `src/ui/` — telas React; `src/map/` — mapa da cidade (Phaser, carregado sob demanda). Um distrito abre quando
   todos os conceitos dos casos do anterior estão dominados e o chefe dele foi resolvido (`isDistrictUnlocked`); o
   prédio trancado que já tem casos mostra, ao toque, o que falta (`avisosDoMapa`/`textoComoAbrir` em
@@ -61,6 +80,9 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `src/ui/selecao/` — telas da Trilha (`#/selecao`), todas carregadas sob demanda: Centro, `testes/`, `cases/`,
   `entrevista/` e `revisao/` (itens `apt:` e `tec:` na Revisão)
 - `content/d<N>/*.yaml` — casos; `content/conceitos/d<N>.yaml` — cartões de conceito; `content/nivelamento/d<N>.yaml` — nivelamento
+- `content/missoes/*.yaml` — missões de dados (`allMissoes`, `missaoById`; fora de `allCases()`); telas em
+  `src/ui/missoes/` (`#/missoes`, `#/missao/<id>`; decisões puras em `telaDeMissao.ts`, inclusive
+  `estadoDaTelaDeMissao`, que o Pipeline também usa)
 - `content/cases/*.yaml` — cases da Sala de Cases; `content/entrevista/*.yaml` — modelos STAR, perguntas comportamentais
   e cartões técnicos
 - `tests/node/duckNode.ts` — DuckDB em Node para testes
@@ -71,7 +93,14 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   por janela), `WidgetSessao` (Sessão de hoje por cima das janelas; some ao tocar numa janela). Lógica pura em
   `janelas/` (gerenciador, atalhos Ctrl+F4/F6/F7/F8/F10 e F6 — o resto das teclas fica com o editor), `temas.ts`
   (Corporativo e Retrô; `CORES_FIXAS`), `perfil.ts` (nome e tema só no aparelho, `detetive.os.perfil`), `apps.ts`
-  (títulos e ícones) e `registro.ts` (`import.meta.glob('./apps/*.tsx')`)
+  (títulos e ícones; `soComMissoes` e `appsDaMesa`) e `registro.ts` (`import.meta.glob('./apps/*.tsx')`)
+- Portal de Dados, Pipeline e Servidor (janelas `portal`, `pipeline`, `servidor`, só na mesa com as missões abertas; antes,
+  o link direto mostra o que falta): Portal (`src/os/portal/`) = catálogo por camada (`CATALOGO`, `acessoDaTabela`:
+  confidencial com missão não resolvida pede "Solicitar acesso" → Pipeline) e "Chamados das áreas"; Pipeline
+  (`src/os/pipeline/`) = esteira das etapas (`esteiraDaMissao`, lida da etapa guardada no aparelho por `ouvirEtapas`) com
+  a `CaseScreen` embaixo — a missão só é jogada aqui; Correio (pasta "Chamados do Portal") e Portal só levam até ela;
+  Servidor (`src/os/servidor/`) = Terminal com o selo do ambiente, rascunho próprio e tabelas por camada (lê tudo: o
+  acesso pedido no Portal é narrativa)
 - Janela nova = `src/os/apps/<tipo>.tsx` com `export default` recebendo `PropsConteudoJanela` (`params`, `abrir`,
   `fechar`, `ativa`), o tipo em `TIPOS_JANELA` (`janelas/tipos.ts`) e em `APPS`; CSS próprio com classes `os-<tipo>-…` e
   só as variáveis de `variaveisDoTema` (nada de cor fixa). `tests/os/integracao.test.ts` exige um arquivo por tipo e
@@ -79,13 +108,18 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   entram sem mudança (`light={false}`); o corpo da janela já dá a margem (Correio e Terminal ocupam o corpo todo)
 - Ponte de rotas (`ponteDeRotas.ts`, `usePonteDeRotas.ts`): os links `#/…` das telas do site viram janelas
   (`#/caso/<id>` → Correio, `#/revisao` → Agenda, `#/selecao/…` → Intranet RH, `#/nivelamento/<n>`, `#/perfil` →
-  Meu crachá) e o hash volta para `#/os` com `replaceState`, para o mesmo link funcionar de novo. `#/` (início do site:
-  "Voltar ao início", "← Sessão de hoje") clicado dentro de uma janela fecha a janela e mostra a Sessão de hoje; `#/`
-  pelo Voltar do navegador só mostra a Sessão de hoje. O `window.scrollTo(0, 0)` das telas do site vira topo do corpo
+  Meu crachá, `#/missao/<id>` → Pipeline, `#/missoes` → Portal) e o hash volta para `#/os` com `replaceState`, para o
+  mesmo link funcionar de novo (a linha "📨 Chamado aberto" da Sessão de hoje abre o Pipeline assim). `#/` (início do
+  site: "Voltar ao início", "← Sessão de hoje") clicado dentro de uma janela fecha a janela e mostra a Sessão de hoje;
+  `#/` pelo Voltar do navegador só mostra a Sessão de hoje, e o Voltar entre duas entradas `#/os` (só `popstate`, sem
+  `hashchange`) também (`acaoDaPonte(hash, comeco, 'popstate')`). O `window.scrollTo(0, 0)` das telas do site vira topo do corpo
   da janela ativa (`rolagem.ts`, áreas com `data-rolagem-principal`)
 - Carreira (`src/progress/carreira.ts`): fase, cargo e selo do ambiente são **calculados** do progresso
   (`estadoDaCarreira`); o único dado novo no progresso é `promocoesVistas` (união na mescla e na importação). Concluir a
-  conversa de promoção (`concluirPromocao`) marca a promoção vista e põe as perguntas técnicas na revisão (`tec:…`)
+  conversa de promoção (`concluirPromocao`) marca a promoção vista e põe as perguntas técnicas na revisão (`tec:…`).
+  Desbloqueio único das missões: `missoesAbertas(p, cases)` = fase ≥ 3 (D3 dominado + d3-18 resolvido), no site, no
+  celular e no AuroraOS, **sem depender da conversa de promoção**; `comoAbrirMissoes` dá o texto do que falta ("Para
+  abrir o Portal de Dados: …"), usado em links diretos, na Home (seção trancada só com o D3 aberto) e nas janelas
 - Transferência de progresso (`src/progress/transferencia.ts`, tela `TransferenciaProgresso` no Perfil do site e no
   Meu crachá): arquivo `.json` ou código `DD1.` (gzip + base64url), importado por mescla (nada regride)
 - `desktop/` — app Electron: `main.cjs` (protocolo `app://detetive/` servindo `desktop/web/`, CSP por cabeçalho,
@@ -146,6 +180,32 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    expect(r.rows[0][0]).toBe('19'); // os valores voltam como texto
    ```
    Se o caso usa um padrão plantado nos dados, confira também a base B, onde as quantidades mudam.
+
+## Como criar uma missão de dados
+1. Um YAML por missão em `content/missoes/` (nome `NN-titulo-curto.yaml`, `NN` = número do id e da `ordem`). Formato
+   em `src/content/schema.ts` (`parseMissao` = `parseCase` mais as regras abaixo); copie uma missão parecida.
+2. Campos: os de um caso `investigacao` com `id` `m-NN`, `distrito: 0`, `area` escrita no YAML e `etapas` (2 ou mais),
+   mais `remetente` (área ou equipe, nunca pessoa com nome, ex.: "Produtos · Pix"), `ambiente` (`portal` ou
+   `homologacao`, selo de `ROTULO_AMBIENTE`) e `chamado` (`CH-NNNN`, único). Sem nivelamento, sem chefe, sem a regra
+   de 3 casos por conceito; conceitos só de cartões que já existem.
+3. Etapas: sem `tipo` (ou `tipo: sql`) é a etapa de consulta de sempre (`pergunta`, `consulta_oficial`, `correcao`);
+   `tipo: escolha` (só em missão) tem `pergunta`, `opcoes` (≥ 2, distintas), `resposta`, `por_que` de cada opção errada
+   e `explicacao`. Toda etapa tem `titulo` (até 24 caracteres; vira o cartão do Pipeline). Errar duas vezes uma escolha
+   revela a resposta, conta como erro e a missão segue; na última etapa a revelação encerra a missão (1 ★). Tolerância
+   de erros: 2 por etapa SQL, 0 por escolha. Missão só de escolha joga inteira no celular.
+4. SQL = o dos distritos 1–3: sem subconsulta, CTE, `SELECT *`, vírgula no FROM, USING, NATURAL, RIGHT, FULL,
+   SEMI/ANTI; JOIN com `ON` e apelidos; `ORDER BY` com desempate; `correcao.anti_decoreba: true` (vale em todas as
+   etapas). Tabelas de camada (prefixos de `CAMADAS`); tabela nova entra em `plantarMissoes` (só no fim), no
+   `DICIONARIO` dos Arquivos e no `CATALOGO` do Portal.
+5. Texto: "você", sem flexão de gênero, vírgula decimal, nenhuma norma, artigo, resolução ou prazo (pode citar "LGPD"
+   pelo nome e descrever a prática).
+6. Testes: `tests/missoes.test.ts` (formato, SQL nas sementes 1 e 2 e com a base embaralhada, cópia decorada de
+   `tests/node/decoreba.ts` passa na A e falha na B, só SQL dos distritos 1–3, sem norma, sem flexão, tabelas citadas
+   existem); cada número de história, pergunta, pista, opção e explicação com uma linha em
+   `tests/missoes-lote1.test.ts` (m-01 a m-03) ou `tests/missoes-lote2.test.ts` (m-04 e m-05, que também fixa a lista
+   de missões), conferido na semente 1, e o padrão plantado nas sementes 1 e 2; as escolhas entram em
+   `tests/embaralhamento.test.ts`. Nos e2e (`smoke.cjs`, `os.cjs`) as respostas vêm dos YAML: consultas digitadas e
+   opções tocadas pelo texto.
 
 ## Como criar um cartão de conceito
 1. Os cartões ficam em `content/conceitos/d<N>.yaml` (`distrito` + lista `cartoes`); formato comentado em

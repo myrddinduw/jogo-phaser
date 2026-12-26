@@ -75,3 +75,12 @@ export function solucaoDasEtapas(c: Case): SolucaoDaEtapa[] {
 export function tabelasVisiveis(lista: TableSchema[], abertas: boolean): TableSchema[] {
   return abertas ? lista : lista.filter((t) => camadaDaTabela(t.name) === null);
 }
+
+/**
+ * Aviso depois do primeiro erro numa etapa de escolha de missão: antes da última, errar de novo revela a resposta e a
+ * missão segue; na última, a revelação encerra a missão (desfechoDaEntrega).
+ */
+export function textoUltimaTentativaDaEtapa(etapa: number, total: number): string {
+  const depois = etapa >= total - 1 ? 'a missão termina.' : 'você segue para a próxima etapa.';
+  return `Você tem mais uma tentativa. Se errar de novo, eu mostro a resposta e ${depois}`;
+}
