@@ -109,4 +109,48 @@ describe('transferência de progresso', () => {
       });
     }
   });
+
+  describe('JSON válido com registros corrompidos', () => {
+    const arq = (progresso: unknown, versao: unknown = 1) => JSON.stringify({ formato: 'detetive-progresso', versao, exportadoEm: NOW.toISOString(), progresso });
+    const bom = { caseId: 'd1-01', solved: true, hintsUsed: 0, wrongAttempts: 0, solvedAt: NOW.toISOString(), updatedAt: NOW.toISOString() };
+    it('descarta registros malformados e mantém os bons', async () => {
+      const p = await lerProgresso(arq({
+        records: {
+          'd1-01': bom,
+          c1: 'lixo',
+          'd1-02': { ...bom, caseId: 'outro' },
+          'd1-03': { ...bom, caseId: 'd1-03', hintsUsed: null },
+          'd1-04': { ...bom, caseId: 'd1-04', wrongAttempts: 1e999 },
+          'd1-05': { ...bom, caseId: 'd1-05', updatedAt: '' },
+          'd1-06': { ...bom, caseId: 'd1-06', solved: 'sim' },
+        },
+        reviews: { 'd1-01': { caseId: 'd1-01', step: 1, due: '2026-12-27', updatedAt: NOW.toISOString() }, x: { caseId: 'x', step: 'a', due: 3, updatedAt: '' } },
+      }), NOW);
+      expect(Object.keys(p.records)).toEqual(['d1-01']);
+      expect(Object.keys(p.reviews)).toEqual(['d1-01']);
+    });
+    it('nenhum registro aproveitável e houve lixo: erro em português', async () => {
+      await expect(lerProgresso(arq({ records: { c1: 'lixo' } }), NOW)).rejects.toThrow(/corrompid/);
+      await expect(lerProgresso(arq({ records: ['lixo'] }), NOW)).rejects.toThrow(/corrompid/);
+    });
+    it('importar registro sem updatedAt não gera updatedAt vazio no progresso daqui', async () => {
+      const local = emptyProgress();
+      local.records['d1-01'] = { ...bom };
+      await expect(importarProgresso(local, arq({ records: { 'd1-01': { caseId: 'd1-01', solved: true, hintsUsed: 0, wrongAttempts: 0 } } }), NOW)).rejects.toThrow(/corrompid/);
+    });
+    it('progresso vazio de verdade continua sendo lido (sem lixo, sem erro)', async () => {
+      expect(await lerProgresso(arq({ records: {} }), NOW)).toEqual(emptyProgress());
+    });
+    it('versão 0, negativa, fracionária ou texto é recusada com mensagem', async () => {
+      for (const v of [0, -1, 1.5, 'NaN']) await expect(lerProgresso(arq({ records: {} }, v), NOW)).rejects.toThrow(/versão inválida/);
+    });
+    it('código que descomprime para mais de 5 MB é recusado com mensagem em português', async () => {
+      const enorme = new TextEncoder().encode(arq({ records: {}, lixo: ' '.repeat(6 * 1024 * 1024) }));
+      const gz = new Uint8Array(await new Response(new Blob([enorme]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      let s = ''; for (let i = 0; i < gz.length; i += 0x8000) s += String.fromCharCode(...gz.subarray(i, i + 0x8000));
+      const codigo = 'DD1.' + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      expect(codigo.length).toBeLessThan(LIMITE_TEXTO);
+      await expect(lerProgresso(codigo, NOW)).rejects.toThrow(/grande demais/);
+    });
+  });
 });

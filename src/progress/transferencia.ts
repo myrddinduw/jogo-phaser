@@ -27,9 +27,26 @@ export function envelope(p: Progress, now = new Date(), opcoes: { semEventos?: b
 export const arquivoDeProgresso = (p: Progress, now = new Date()): string => JSON.stringify(envelope(p, now));
 export const nomeDoArquivo = (now = new Date()): string => `detetive-progresso-${now.toISOString().slice(0, 10)}.json`;
 
-async function transformar(bytes: Uint8Array, t: CompressionStream | DecompressionStream): Promise<Uint8Array> {
-  const s = new Blob([bytes as BlobPart]).stream().pipeThrough(t);
-  return new Uint8Array(await new Response(s).arrayBuffer());
+/** Um código não descomprime para mais que isso (um progresso cheio fica bem abaixo; acima é bomba de gzip). */
+export const LIMITE_DESCOMPRIMIDO = 5 * 1024 * 1024;
+const MSG_GRANDE = 'Este texto é grande demais para ser um progresso do Detetive de Dados.';
+/** Erro que já tem a mensagem certa para quem joga (não vira "Não consegui ler"). */
+class ErroDeLeitura extends Error {}
+
+async function transformar(bytes: Uint8Array, t: CompressionStream | DecompressionStream, limite = Infinity): Promise<Uint8Array> {
+  const leitor = new Blob([bytes as BlobPart]).stream().pipeThrough(t).getReader();
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    total += value.length;
+    if (total > limite) { void leitor.cancel().catch(() => undefined); throw new ErroDeLeitura(MSG_GRANDE); }
+    partes.push(value);
+  }
+  const out = new Uint8Array(total);
+  let i = 0; for (const p of partes) { out.set(p, i); i += p.length; }
+  return out;
 }
 const paraB64url = (b: Uint8Array): string => {
   let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
@@ -54,8 +71,8 @@ async function jsonDoCodigo(depoisDoPrefixo: string): Promise<string> {
   let erro: unknown = new Error('código vazio');
   for (let n = pedacos.length; n >= 1 && n >= pedacos.length - MAX_PEDACOS_DESCARTADOS; n--) {
     try {
-      return new TextDecoder().decode(await transformar(deB64url(pedacos.slice(0, n).join('')), new DecompressionStream('gzip')));
-    } catch (e) { erro = e; }
+      return new TextDecoder().decode(await transformar(deB64url(pedacos.slice(0, n).join('')), new DecompressionStream('gzip'), LIMITE_DESCOMPRIMIDO));
+    } catch (e) { if (e instanceof ErroDeLeitura) throw e; erro = e; }
   }
   throw erro;
 }
@@ -71,22 +88,62 @@ export async function codigoDeProgresso(p: Progress, now = new Date(), opcoes: {
  * o progresso normalizado como o do localStorage, ou um erro em português.
  */
 export async function lerProgresso(texto: string, now = new Date()): Promise<Progress> {
-  if (texto.length > LIMITE_TEXTO) throw new Error('Este texto é grande demais para ser um progresso do Detetive de Dados.');
+  if (texto.length > LIMITE_TEXTO) throw new Error(MSG_GRANDE);
   const t = texto.replace(/\uFEFF/g, '').trim();
   const inicio = t.indexOf(PREFIXO);
   let bruto: unknown;
   try {
     if (inicio >= 0) bruto = JSON.parse(await jsonDoCodigo(t.slice(inicio + PREFIXO.length)));
     else bruto = JSON.parse(t);
-  } catch { throw new Error('Não consegui ler: o código ou o arquivo está incompleto ou não é do Detetive de Dados.'); }
+  } catch (e) {
+    if (e instanceof ErroDeLeitura) throw new Error(e.message);
+    throw new Error('Não consegui ler: o código ou o arquivo está incompleto ou não é do Detetive de Dados.');
+  }
   const env = bruto as Partial<Envelope> | null;
-  if (!env || typeof env !== 'object' || env.formato !== FORMATO || typeof env.versao !== 'number') throw new Error('Este arquivo não é um progresso do Detetive de Dados.');
-  if (env.versao > VERSAO) throw new Error('Este progresso veio de uma versão mais nova do jogo. Atualize o app e tente de novo.');
+  if (!env || typeof env !== 'object' || env.formato !== FORMATO) throw new Error('Este arquivo não é um progresso do Detetive de Dados.');
+  if (!Number.isInteger(env.versao) || (env.versao as number) < 1) throw new Error('Este progresso tem uma versão inválida: o arquivo ou o código foi alterado ou está corrompido.');
+  if ((env.versao as number) > VERSAO) throw new Error('Este progresso veio de uma versão mais nova do jogo. Atualize o app e tente de novo.');
   const p = env.progresso as Partial<Progress> | undefined;
   if (!p || typeof p !== 'object' || typeof p.records !== 'object' || p.records === null) throw new Error('O arquivo não tem os registros de progresso.');
+  // Registros e revisões malformados saem antes da mescla (a sincronização grava updated_at, que não pode ser vazio).
+  const records = soOsValidos(p.records, registroValido);
+  const reviews = soOsValidos(p.reviews ?? {}, revisaoValida);
+  const limpo = { ...p, records: records.validos, reviews: reviews.validos };
   // Mesma normalização do carregamento local (campos que faltam, migração das revisões).
-  const memoria = new Map([['detetive.progress.v1', JSON.stringify(p)]]);
-  return loadLocal({ getItem: (k) => memoria.get(k) ?? null, setItem: () => undefined }, now);
+  const memoria = new Map([['detetive.progress.v1', JSON.stringify(limpo)]]);
+  const out = loadLocal({ getItem: (k) => memoria.get(k) ?? null, setItem: () => undefined }, now);
+  const vazio = !Object.keys(out.records).length && !Object.keys(out.reviews).length && !out.events.length && !Object.keys(out.historias).length && !out.placement;
+  if (vazio && (records.descartados || reviews.descartados)) throw new Error('Os registros deste progresso estão corrompidos: nada pôde ser aproveitado. Gere o código ou o arquivo de novo no outro aparelho.');
+  return out;
+}
+
+const texto = (x: unknown): x is string => typeof x === 'string' && x.length > 0;
+const numero = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0;
+const opcional = (x: unknown, ok: (y: unknown) => boolean): boolean => x === undefined || ok(x);
+const booleano = (x: unknown): boolean => typeof x === 'boolean';
+
+function registroValido(id: string, r: unknown): boolean {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
+  const c = r as Record<string, unknown>;
+  return c.caseId === id && booleano(c.solved) && numero(c.hintsUsed) && numero(c.wrongAttempts) && texto(c.updatedAt)
+    && opcional(c.solvedAt, texto) && opcional(c.errosTolerados, numero) && opcional(c.versaoRegra, numero)
+    && opcional(c.revelado, booleano) && opcional(c.chute, booleano);
+}
+
+function revisaoValida(id: string, r: unknown): boolean {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
+  const c = r as Record<string, unknown>;
+  return c.caseId === id && numero(c.step) && texto(c.due) && texto(c.updatedAt);
+}
+
+/** Separa as entradas válidas; uma lista (em vez de objeto por id) conta como lixo inteiro. */
+function soOsValidos<T>(mapa: unknown, ok: (id: string, v: unknown) => boolean): { validos: Record<string, T>; descartados: number } {
+  if (!mapa || typeof mapa !== 'object') return { validos: {}, descartados: mapa === undefined || mapa === null ? 0 : 1 };
+  if (Array.isArray(mapa)) return { validos: {}, descartados: Math.max(1, mapa.length) };
+  const validos: Record<string, T> = {};
+  let descartados = 0;
+  for (const [id, v] of Object.entries(mapa)) if (ok(id, v)) validos[id] = v as T; else descartados++;
+  return { validos, descartados };
 }
 
 /** Campos do registro que decidem as estrelas. */
