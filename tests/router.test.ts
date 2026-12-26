@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute, routeToHash } from '../src/app/router';
+import { ehRotaDeSelecao, parseRoute, routeToHash, type Route } from '../src/app/router';
 
 describe('router', () => {
   it('lê a rota de caso', () => {
@@ -145,5 +145,17 @@ describe('rota do nivelamento por distrito', () => {
     for (const h of ['#/nivelamento/0', '#/nivelamento/x', '#/nivelamento/2a', '#/nivelamento/-1', '#/nivelamento/2/x']) {
       expect(parseRoute(h), h).toEqual({ name: 'inicio' });
     }
+  });
+});
+
+describe('rotas da Trilha de Seleção', () => {
+  it('ehRotaDeSelecao: todas as rotas selecao* e nenhuma outra', () => {
+    const selecao: Route[] = [
+      { name: 'selecao' }, { name: 'selecao-entrevista' }, { name: 'selecao-cases' }, { name: 'selecao-case', id: 'telecom-churn' },
+      { name: 'selecao-testes' }, { name: 'selecao-simulado', tipo: 10 }, { name: 'selecao-treino', categoria: 'matrizes', sessao: true },
+    ];
+    const outras: Route[] = [{ name: 'inicio' }, { name: 'caso', id: 'd1-01' }, { name: 'revisao', item: 'apt:matrizes' }, { name: 'nivelamento', distrito: 2 }, { name: 'perfil' }];
+    for (const r of selecao) expect(ehRotaDeSelecao(r), r.name).toBe(true);
+    for (const r of outras) expect(ehRotaDeSelecao(r), r.name).toBe(false);
   });
 });

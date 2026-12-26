@@ -6,3 +6,7 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+/** Exposto pelo preload do app Electron (desktop/); ausente no navegador. */
+interface Window {
+  detetiveDesktop?: { readonly plataforma: 'desktop'; readonly versao: string };
+}
