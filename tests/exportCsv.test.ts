@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { copyCsv, csvFileName, downloadCsv } from '../src/ui/exportCsv';
+import { baixarTexto, copyCsv, csvFileName, downloadCsv } from '../src/ui/exportCsv';
 
 describe('exportar CSV', () => {
   it('nome do arquivo com a data', () => {
@@ -31,5 +31,22 @@ describe('exportar CSV', () => {
     expect(writeText).toHaveBeenCalledWith('a,b');
     expect(await copyCsv('a,b', { writeText: async () => { throw new Error('negado'); } })).toBe(false);
     expect(await copyCsv('a,b', undefined)).toBe(false);
+  });
+});
+
+describe('baixar texto', () => {
+  it('baixarTexto usa o tipo e o nome dados e devolve false se o navegador recusar', async () => {
+    const a = { href: '', download: '', click: vi.fn(), remove: vi.fn() };
+    const doc = { createElement: vi.fn(() => a), body: { appendChild: vi.fn() } };
+    let blob: Blob | undefined;
+    const url = { createObjectURL: vi.fn((b: Blob) => { blob = b; return 'blob:y'; }), revokeObjectURL: vi.fn() };
+    expect(baixarTexto('{"a":1}', 'p.json', 'application/json', { doc, url })).toBe(true);
+    expect(a.download).toBe('p.json');
+    expect(a.href).toBe('blob:y');
+    expect(a.click).toHaveBeenCalled();
+    expect(blob!.type).toContain('application/json');
+    expect(await blob!.text()).toBe('{"a":1}');
+    const recusa = { createElement: () => { throw new Error('bloqueado'); }, body: { appendChild: () => {} } };
+    expect(baixarTexto('x', 'p.json', 'application/json', { doc: recusa, url })).toBe(false);
   });
 });

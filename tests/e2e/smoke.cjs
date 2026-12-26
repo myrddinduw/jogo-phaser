@@ -26,6 +26,39 @@ async function openCase(page, id) {
   await passConcepts(page);
 }
 
+
+// Levar o progresso para outro aparelho: gera o código e baixa o arquivo no aparelho de origem e importa cada um
+// num contexto novo, sem progresso (outro aparelho). `vigiar` acompanha as páginas novas (erros e arquivos pesados).
+async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, vigiar, check) {
+  await origem.goto(BASE + '#/perfil');
+  await origem.waitForSelector('text=Levar o progresso para outro aparelho');
+  await origem.click('.transferencia >> text=Gerar código');
+  await origem.waitForSelector('#codigo-progresso');
+  const codigo = await origem.inputValue('#codigo-progresso');
+  check(codigo.startsWith('DD1.'), `${rotulo}: código de progresso gerado (${codigo.length} caracteres)`);
+  const [download] = await Promise.all([origem.waitForEvent('download'), origem.click('.transferencia >> text=Baixar arquivo (.json)')]);
+  check(/^detetive-progresso-\d{4}-\d{2}-\d{2}\.json$/.test(download.suggestedFilename()), `${rotulo}: arquivo de progresso baixado (${download.suggestedFilename()})`);
+  const caminho = await download.path();
+  for (const via of ['código', 'arquivo']) {
+    const ctx = await browser.newContext(opcoesCtx);
+    const outro = await ctx.newPage();
+    vigiar(outro);
+    await outro.goto(BASE + '#/perfil');
+    await outro.waitForSelector('#importar-progresso');
+    const antes = await outro.evaluate((k) => localStorage.getItem(k), STORAGE_KEY);
+    check(!antes || !JSON.parse(antes).records[caseId], `${rotulo}: aparelho novo começa sem o ${caseId}`);
+    if (via === 'código') await outro.fill('#importar-progresso', 'Meu progresso:\n' + codigo + '\n');
+    else await outro.setInputFiles('.transferencia input[type=file]', caminho);
+    await outro.locator('.transferencia').getByRole('button', { name: 'Importar', exact: true }).click();
+    const status = outro.locator('.transferencia [role=status]');
+    await status.waitFor();
+    const texto = await status.innerText();
+    const salvo = JSON.parse(await outro.evaluate((k) => localStorage.getItem(k), STORAGE_KEY));
+    check(/^Importado:/.test(texto) && salvo.records[caseId]?.solved === true, `${rotulo}: importar pelo ${via} traz o ${caseId} resolvido (${texto})`);
+    await ctx.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -91,6 +124,9 @@ async function openCase(page, id) {
   check(csv.split('\r\n')[0] === CSV_CABECALHO, 'CSV com o cabeçalho certo');
   check(csv.includes(REFLEXAO), 'CSV traz a reflexão');
   check(csv.includes(',11–100,1,19'), 'CSV traz a previsão de linhas');
+
+  // Levar o progresso para outro aparelho (arquivo e código DD1.)
+  await transferirProgresso(browser, desk, { viewport: { width: 1280, height: 860 }, acceptDownloads: true }, 'd1-01', 'computador', watch, check);
 
   // Resposta errada: explica a diferença sem revelar a resposta
   await openCase(desk, 'd1-02');
@@ -485,6 +521,12 @@ async function openCase(page, id) {
   await phone.click('text=Confirmar resposta');
   await phone.waitForSelector('text=Caso resolvido');
   check(true, 'd3-02 resolvido no celular (modo leve)');
+  // Levar o progresso para outro celular, no modo leve (CompressionStream nativo, sem .wasm).
+  const vigiarCelular = (pg) => {
+    watch(pg);
+    pg.on('request', (r) => { const u = r.url(); if (/\.wasm(\?|$)/.test(u) || /CityMap|duckBrowser|duckdb|InvestigationChallenge|phaser|codemirror/i.test(u)) heavy.push(u); });
+  };
+  await transferirProgresso(browser, phone, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true }, 'd1-05', 'celular', vigiarCelular, check);
   // Caso de SQL aberto no celular: o pré-aquecimento do banco (requestIdleCallback) não pode rodar no modo leve.
   await phone.goto(BASE + '#/caso/d1-01');
   await phone.waitForSelector('.case');

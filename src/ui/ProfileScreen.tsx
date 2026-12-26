@@ -7,6 +7,7 @@ import { copyCsv, csvFileName, downloadCsv } from './exportCsv';
 import { sendMagicLink, signOut, supabaseEnabled } from '../progress/sync';
 import { useProgress, type SyncStatus } from '../progress/useProgress';
 import { TempoEnigmasOpcao } from './TempoEnigmasOpcao';
+import { TransferenciaProgresso } from './TransferenciaProgresso';
 
 // Trilha de Seleção: carregada sob demanda (puxa os cases e os geradores da Sala de Testes).
 const PerfilSelecao = lazy(() => import('./selecao/PerfilSelecao'));
@@ -44,6 +45,7 @@ export function ProfileScreen() {
         {userEmail && (<p>Você entrou como <strong>{userEmail}</strong>. <button onClick={syncNow}>Sincronizar agora</button> <button className="ghost" onClick={() => void signOut()}>Sair</button></p>)}
         {msg && <p role="status">{msg}</p>}
       </section>
+      <TransferenciaProgresso />
       <section>
         <h2>Modo de jogo</h2>
         {(['auto', 'completo', 'leve'] as Modo[]).map((m) => (
@@ -71,7 +73,8 @@ function Barra({ valor, rotulo }: { valor: number; rotulo: string }) {
   return <span className="bar" role="img" aria-label={rotulo}><span style={{ width: `${Math.max(0, Math.min(1, valor)) * 100}%` }} /></span>;
 }
 
-function Evolucao() {
+/** Gráficos de evolução e exportação do histórico (também na janela de perfil do AuroraOS). */
+export function Evolucao() {
   const { progress } = useProgress();
   const today = localDay(new Date());
   const dias = casesPerDay(progress, today);

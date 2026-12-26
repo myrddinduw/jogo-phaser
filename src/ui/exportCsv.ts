@@ -4,26 +4,34 @@
  */
 export const csvFileName = (today: string): string => `detetive-historico-${today}.csv`;
 
-interface DownloadDeps {
+export interface DownloadDeps {
   doc: { createElement: (tag: 'a') => { href: string; download: string; click: () => void; remove: () => void }; body: { appendChild: (n: never) => unknown } };
   url: { createObjectURL: (b: Blob) => string; revokeObjectURL: (u: string) => void };
 }
 
-/** Baixa o CSV com BOM (\uFEFF) para o Excel reconhecer UTF-8. Devolve false se o navegador não deixar. */
-export function downloadCsv(csv: string, nome: string, deps: DownloadDeps = { doc: document as unknown as DownloadDeps['doc'], url: URL }): boolean {
+const depsDoNavegador = (): DownloadDeps => ({ doc: document as unknown as DownloadDeps['doc'], url: URL });
+
+/** Baixa um texto como arquivo `nome`, do tipo `tipo`. Devolve false se o navegador não deixar. */
+export function baixarTexto(conteudo: string, nome: string, tipo: string, deps?: DownloadDeps): boolean {
   try {
-    const href = deps.url.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
-    const a = deps.doc.createElement('a');
+    const d = deps ?? depsDoNavegador();
+    const href = d.url.createObjectURL(new Blob([conteudo], { type: tipo }));
+    const a = d.doc.createElement('a');
     a.href = href;
     a.download = nome;
-    deps.doc.body.appendChild(a as never);
+    d.doc.body.appendChild(a as never);
     a.click();
     a.remove();
-    setTimeout(() => deps.url.revokeObjectURL(href), 1000);
+    setTimeout(() => d.url.revokeObjectURL(href), 1000);
     return true;
   } catch {
     return false;
   }
+}
+
+/** Baixa o CSV com BOM (\uFEFF) para o Excel reconhecer UTF-8. Devolve false se o navegador não deixar. */
+export function downloadCsv(csv: string, nome: string, deps?: DownloadDeps): boolean {
+  return baixarTexto('\uFEFF' + csv, nome, 'text/csv;charset=utf-8', deps);
 }
 
 /** Copia o CSV (sem BOM). Chamar só a partir de um clique. Devolve false se não houver permissão. */
