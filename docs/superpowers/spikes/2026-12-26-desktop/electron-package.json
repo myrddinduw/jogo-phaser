@@ -1,0 +1,46 @@
+{
+  "name": "detetive-de-dados",
+  "version": "0.1.0",
+  "description": "Detetive de Dados",
+  "main": "main.cjs",
+  "author": "Detetive",
+  "private": true,
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "homepage": "https://example.invalid/detetive",
+  "build": {
+    "appId": "br.detetive.dados",
+    "productName": "Detetive de Dados",
+    "files": [
+      "main.cjs",
+      "web/**",
+      "package.json"
+    ],
+    "asar": true,
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Education",
+      "maintainer": "Detetive <detetive@example.invalid>"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "publish": null,
+    "directories": {
+      "output": "release"
+    }
+  },
+  "desktopName": "detetive-de-dados.desktop"
+}

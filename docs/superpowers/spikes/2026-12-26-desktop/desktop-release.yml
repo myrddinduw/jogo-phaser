@@ -1,0 +1,46 @@
+# EXEMPLO (não está no repositório). Gera AppImage + .deb (Ubuntu) e instalador NSIS .exe (Windows) a cada tag v*,
+# e publica num GitHub Release (rascunho). Supõe a pasta desktop/ com main.cjs e o package.json do Electron
+# (como em desktop-spike/electron), e o build web copiado para desktop/web.
+name: desktop-release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # criar o Release e subir os arquivos com o GITHUB_TOKEN (sem chave extra)
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            alvo: --linux AppImage deb
+          - os: windows-latest
+            alvo: --win nsis
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      # Desktop usa só o DuckDB "eh" (Chromium do Electron tem exceções wasm): o mvp sai do pacote (-41 MB).
+      - name: Copiar o build web para o app desktop
+        shell: bash
+        run: |
+          rm -rf desktop/web && cp -r dist desktop/web
+          rm -f desktop/web/assets/duckdb-mvp-*.wasm
+      - working-directory: desktop
+        run: npm ci
+      - name: Empacotar e publicar
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Assinatura no Windows (opcional; sem isso o SmartScreen avisa). Só quando houver certificado:
+          # CSC_LINK: ${{ secrets.WIN_CSC_LINK }}           # .pfx em base64
+          # CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: npx electron-builder ${{ matrix.alvo }} --x64 --publish always
