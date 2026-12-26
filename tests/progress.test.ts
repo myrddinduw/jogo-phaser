@@ -626,3 +626,18 @@ describe('I-2: consolidar sem depender só de revisões', () => {
     expect(consolidatedConcepts(p, casos).has('x')).toBe(true);
   });
 });
+
+describe('promoções vistas no armazenamento local', () => {
+  it('loadLocal mantém promocoesVistas e descarta valor que não é lista de textos', () => {
+    const s = new Map<string, string>();
+    const kv = { getItem: (k: string) => s.get(k) ?? null, setItem: (k: string, v: string) => void s.set(k, v) };
+    kv.setItem('detetive.progress.v1', JSON.stringify({ ...emptyProgress(), promocoesVistas: ['promocao-1'] }));
+    expect(loadLocal(kv).promocoesVistas).toEqual(['promocao-1']);
+    for (const ruim of ['promocao-1', [1, 2], { a: 1 }, null, ['promocao-1', 2]]) {
+      kv.setItem('detetive.progress.v1', JSON.stringify({ ...emptyProgress(), promocoesVistas: ruim }));
+      expect('promocoesVistas' in loadLocal(kv)).toBe(false);
+    }
+    kv.setItem('detetive.progress.v1', JSON.stringify(emptyProgress()));
+    expect(loadLocal(kv)).toEqual(emptyProgress());
+  });
+});

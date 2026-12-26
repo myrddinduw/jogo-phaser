@@ -386,3 +386,35 @@ describe('I-1: aparelho com a versão antiga não devolve um registro da regra n
     expect(stars(m.records.c)).toBe(3);
   });
 });
+
+describe('promoções vistas na sincronização', () => {
+  it('promoções vistas se juntam por união no merge e nas linhas da nuvem', () => {
+    const base = recordResult(emptyProgress(), 'c1', { correct: true, hintsUsed: 0 }, d('2026-12-20T10:00:00Z'));
+    const a = { ...base, promocoesVistas: ['promocao-2'] };
+    const b = { ...emptyProgress(), promocoesVistas: ['promocao-1', 'promocao-2'] };
+    const m = mergeProgress(a, b);
+    expect(m.promocoesVistas).toEqual(['promocao-1', 'promocao-2']);
+    expect(mergeProgress(b, a)).toEqual(m);
+    expect(mergeProgress(m, m)).toEqual(m);
+    expect(mergeProgress(a, emptyProgress()).promocoesVistas).toEqual(['promocao-2']);
+    // nuvem: ida e volta
+    const rows = toRows(m, 'u1');
+    const linha = rows.find((r) => r.item_id === 'promocoes');
+    expect(linha).toEqual({ user_id: 'u1', item_id: 'promocoes', data: ['promocao-1', 'promocao-2'], updated_at: '1970-01-01T00:00:00.000Z' });
+    expect(fromRows(rows)).toEqual(m);
+    // a nuvem só com uma promoção e o local com outra: o pull junta as duas
+    const nuvem = fromRows(toRows({ ...emptyProgress(), promocoesVistas: ['promocao-1'] }, 'u1'));
+    expect(mergeProgress(a, nuvem).promocoesVistas).toEqual(['promocao-1', 'promocao-2']);
+  });
+  it('mergeProgress sem promoções vistas não cria o campo', () => {
+    const a = recordResult(emptyProgress(), 'c1', { correct: true, hintsUsed: 0 }, d('2026-12-20T10:00:00Z'));
+    const m = mergeProgress(a, emptyProgress());
+    expect('promocoesVistas' in m).toBe(false);
+    expect(toRows(m, 'u1').some((r) => r.item_id === 'promocoes')).toBe(false);
+    expect('promocoesVistas' in fromRows(toRows(m, 'u1'))).toBe(false);
+  });
+  it('linha de promoções que não é lista de textos é ignorada', () => {
+    expect('promocoesVistas' in fromRows([{ item_id: 'promocoes', data: 'x' }])).toBe(false);
+    expect('promocoesVistas' in fromRows([{ item_id: 'promocoes', data: ['promocao-1', 3] }])).toBe(false);
+  });
+});

@@ -53,7 +53,15 @@ export interface Progress {
   events: ProgressEvent[];
   /** Banco de histórias STAR da Sala de Entrevista, por id. Apagar só marca `apagada` (ver apagarHistoria). */
   historias: Record<string, Historia>;
+  /**
+   * Conversas de promoção do AuroraOS que quem joga já viu (ids de src/progress/carreira.ts). Ausente = nenhuma.
+   * Fase e cargo não são guardados: são calculados do progresso (faseDaCarreira).
+   */
+  promocoesVistas?: string[];
 }
+
+/** Lista de textos válida para promocoesVistas (valor salvo ou vindo da nuvem); qualquer outra coisa é descartada. */
+export const ehListaDeTextos = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
 /**
  * Conceitos validados pelos nivelamentos (de todos os distritos). `desde`: dia local em que cada conceito foi

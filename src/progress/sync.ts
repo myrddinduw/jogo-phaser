@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { emptyProgress, eventId, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, diaDoNivelamento, migrarRevisoes, type CaseRecord, type Nivelamento, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
+import { ehListaDeTextos, emptyProgress, eventId, UPDATED_AT_MIGRACAO, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, diaDoNivelamento, migrarRevisoes, type CaseRecord, type Nivelamento, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
 
 export { eventId };
@@ -92,7 +92,8 @@ export function mergeNivelamento(a: Nivelamento | null | undefined, b: Nivelamen
 
 /**
  * Junta o progresso de dois aparelhos: registros de caso campo a campo (mergeRecord), revisões e nivelamento pelo
- * mais recente; eventos se somam (união); histórias pela versão mais recente (mergeHistoria). Nada se perde.
+ * mais recente; eventos se somam (união); histórias pela versão mais recente (mergeHistoria); promoções vistas se
+ * somam (união ordenada; o campo só aparece se um dos lados o tem). Nada se perde.
  */
 export function mergeProgress(a: Progress, b: Progress): Progress {
   const records: Record<string, CaseRecord> = {};
@@ -102,13 +103,15 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   const historias: Record<string, Historia> = {};
   const ha = a.historias ?? {}, hb = b.historias ?? {};
   for (const k of new Set([...Object.keys(ha), ...Object.keys(hb)])) historias[k] = mergeHistoria(ha[k], hb[k])!;
-  return {
+  const out: Progress = {
     records,
     reviews,
     placement: mergeNivelamento(a.placement, b.placement),
     events: mergeEvents(a.events ?? [], b.events ?? []),
     historias,
   };
+  if (a.promocoesVistas || b.promocoesVistas) out.promocoesVistas = [...new Set([...a.promocoesVistas ?? [], ...b.promocoesVistas ?? []])].sort();
+  return out;
 }
 
 /** Linha da tabela `eventos` (supabase/migrations/002_eventos.sql). Só se insere; nunca se altera nem apaga. */
@@ -129,6 +132,9 @@ export function toRows(p: Progress, userId: string): ProgressRow[] {
   for (const r of Object.values(p.reviews)) rows.push({ user_id: userId, item_id: `rev:${r.caseId}`, data: r, updated_at: r.updatedAt });
   for (const h of Object.values(p.historias ?? {})) rows.push({ user_id: userId, item_id: `hist:${h.id}`, data: h, updated_at: h.updatedAt });
   if (p.placement) rows.push({ user_id: userId, item_id: 'placement', data: p.placement, updated_at: p.placement.updatedAt });
+  // Promoções vistas: uma linha só, juntada por união no pull (mergeProgress), então a data não decide nada.
+  // Um aparelho com a versão antiga não lê nem regrava essa linha (o upsert é por item).
+  if (p.promocoesVistas?.length) rows.push({ user_id: userId, item_id: 'promocoes', data: [...p.promocoesVistas], updated_at: UPDATED_AT_MIGRACAO });
   return rows;
 }
 
@@ -139,6 +145,7 @@ export function fromRows(rows: Pick<ProgressRow, 'item_id' | 'data'>[]): Progres
     else if (row.item_id.startsWith('rev:')) p.reviews[row.item_id.slice(4)] = row.data as Progress['reviews'][string];
     else if (row.item_id.startsWith('hist:')) p.historias[row.item_id.slice(5)] = row.data as Historia;
     else if (row.item_id === 'placement') p.placement = row.data as Progress['placement'];
+    else if (row.item_id === 'promocoes' && ehListaDeTextos(row.data)) p.promocoesVistas = [...row.data];
   }
   return p;
 }
