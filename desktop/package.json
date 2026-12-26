@@ -1,0 +1,59 @@
+{
+  "name": "detetive-de-dados",
+  "version": "0.1.0",
+  "description": "Detetive de Dados",
+  "main": "main.cjs",
+  "author": "Detetive",
+  "license": "UNLICENSED",
+  "private": true,
+  "homepage": "https://example.invalid/detetive",
+  "desktopName": "detetive-de-dados.desktop",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright": "1.63.0"
+  },
+  "build": {
+    "appId": "br.detetive.dados",
+    "productName": "Detetive de Dados",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "seguranca.cjs",
+      "web/**",
+      "package.json"
+    ],
+    "asar": true,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableCookieEncryption": true,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "enableNodeCliInspectArguments": true
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Education",
+      "maintainer": "Detetive <detetive@example.invalid>"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "publish": null,
+    "directories": {
+      "output": "release"
+    }
+  }
+}

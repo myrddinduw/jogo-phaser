@@ -8,3 +8,7 @@ dist/
 *.png
 !public/**/*.png
 .claude/worktrees/
+desktop/web/
+desktop/release/
+desktop/shots/
+desktop/perfil-teste/

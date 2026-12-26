@@ -9,7 +9,9 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e": "bash scripts/e2e.sh"
+    "e2e": "bash scripts/e2e.sh",
+    "desktop": "bash scripts/desktop.sh",
+    "desktop:fumaca": "cd desktop && EXE=${EXE:-release/linux-unpacked/detetive-de-dados} xvfb-run -a node teste-fumaca.cjs"
   },
   "dependencies": {
     "@codemirror/lang-sql": "^6.10.0",
