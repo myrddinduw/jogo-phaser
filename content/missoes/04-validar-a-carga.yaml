@@ -1,0 +1,83 @@
+id: m-04
+distrito: 0
+ordem: 4
+titulo: Validar a carga do dia
+tipo: investigacao
+conceitos: [having, qualidade-dados, anti-join]
+area: engenharia
+remetente: "Engenharia de Dados · Cargas"
+ambiente: portal
+chamado: CH-1204
+dificuldade: 2
+minutos: 15
+historia: |
+  A carga do Pix de 16 de dezembro de 2024 parou na validação: em controle_cargas, a linha de bruta_pix_carga está
+  com status parou_na_validacao e 458 linhas. Antes de liberar o arquivo para a camada tratada, a Engenharia de
+  Dados quer saber o que barrou a carga. Você vai rodar as três regras de qualidade e decidir o que fazer com cada
+  problema.
+pergunta: |
+  Quais linhas de bruta_pix_carga quebram as regras de qualidade (código repetido, data impossível, conta que não
+  existe) e o que fazer com cada uma?
+pistas:
+  - "codigo_pix identifica um Pix: o mesmo código duas vezes no arquivo é a mesma transação."
+  - O arquivo é da carga de 16 de dezembro de 2024; um movimento depois dessa data ainda não aconteceu.
+  - A coluna conta_id de bruta_pix_carga aponta para a coluna id de contas.
+dicas:
+  - "Uma regra por etapa: agrupar para achar os repetidos, filtrar a data, procurar a conta do outro lado."
+  - "HAVING filtra grupos depois do GROUP BY. Anti-join: LEFT JOIN e WHERE com a chave da direita IS NULL acha a linha sem par."
+  - "Etapa 3: SELECT b.codigo_pix, b.conta_id FROM bruta_pix_carga b LEFT JOIN contas c ON c.id = b.conta_id WHERE … ORDER BY b.codigo_pix"
+etapas:
+  - titulo: Duplicados
+    pergunta: "Liste cada codigo_pix que aparece mais de uma vez em bruta_pix_carga e quantas vezes aparece (vezes), por código."
+    consulta_oficial: |
+      SELECT b.codigo_pix, COUNT(*) AS vezes
+      FROM bruta_pix_carga b
+      GROUP BY b.codigo_pix
+      HAVING COUNT(*) > 1
+      ORDER BY b.codigo_pix
+    correcao:
+      ordem: true
+  - titulo: Datas impossíveis
+    pergunta: "Liste codigo_pix, conta_id e data_movimento das linhas com data_movimento depois de 16 de dezembro de 2024, por código."
+    consulta_oficial: |
+      SELECT b.codigo_pix, b.conta_id, b.data_movimento
+      FROM bruta_pix_carga b
+      WHERE b.data_movimento > DATE '2024-12-16'
+      ORDER BY b.codigo_pix
+    correcao:
+      ordem: true
+  - titulo: Órfãs
+    pergunta: "Liste codigo_pix e conta_id das linhas cuja conta não existe em contas, por código."
+    consulta_oficial: |
+      SELECT b.codigo_pix, b.conta_id
+      FROM bruta_pix_carga b
+      LEFT JOIN contas c ON c.id = b.conta_id
+      WHERE c.id IS NULL
+      ORDER BY b.codigo_pix
+    correcao:
+      ordem: true
+  - titulo: Regra da carga
+    tipo: escolha
+    pergunta: "As três listas barraram a carga. O que você faz com cada tipo de problema antes de liberar o resto do arquivo?"
+    opcoes:
+      - Apagar do arquivo todas as linhas das três listas e carregar o resto.
+      - Carregar o arquivo inteiro e deixar o painel mostrar se algum número parecer estranho.
+      - "Das cópias idênticas, carregar uma; as datas impossíveis e as contas inexistentes vão para a quarentena, sem apagar nem carregar, e a área dona do arquivo recebe o aviso."
+      - Trocar o ano das datas impossíveis, carregar tudo e avisar a área dona do arquivo depois.
+    resposta: 2
+    por_que:
+      0: "Apagar some com o rastro: a área dona não fica sabendo do erro. E apagar todas as cópias apaga também a transação verdadeira, que precisa entrar uma vez."
+      1: "Dado errado na camada tratada contamina tudo o que vem depois. A validação existe para barrar antes da carga, não para o painel descobrir."
+      3: "Trocar o ano é adivinhar a causa. Quem sabe a data certa é a área dona do arquivo; até ela responder, a linha fica na quarentena."
+    explicacao: |
+      Cópia idêntica é a mesma transação repetida no arquivo: carregar uma não muda nada do que aconteceu. Data
+      impossível e conta inexistente são erros que só a fonte sabe corrigir: as linhas ficam separadas, com o motivo,
+      e a área dona do arquivo corrige e reenvia.
+explicacao: |
+  O arquivo tem 458 linhas e 452 códigos distintos: 5 códigos repetidos somam 6 cópias a mais, todas idênticas à
+  original (PIX-JNAIAJ veio 3 vezes). São 5 linhas com data em 2025, um ano depois da carga, e 3 linhas de contas
+  que não existem (440, 448 e 449; a maior conta é a 415). Das cópias fica uma; as datas impossíveis e as contas
+  inexistentes vão para a quarentena, e a área dona do arquivo é avisada. Com as regras aplicadas, entram 444 linhas.
+reflexao: Por que a linha com conta inexistente vai para a quarentena em vez de ser apagada do arquivo?
+correcao:
+  anti_decoreba: true

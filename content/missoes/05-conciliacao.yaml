@@ -1,0 +1,76 @@
+id: m-05
+distrito: 0
+ordem: 5
+titulo: Conciliação de dezembro
+tipo: investigacao
+conceitos: [having, inner-join, cardinalidade]
+area: cartoes
+remetente: "Contabilidade · Fechamento"
+ambiente: portal
+chamado: CH-1205
+dificuldade: 3
+minutos: 15
+historia: |
+  No fechamento de dezembro de 2024, a área de cartões somou as parcelas das compras do mês em tratada_parcelas e
+  chegou a R$ 84.968,28. O razão contábil, bruta_razao_cartoes, fecha em R$ 78.789,00. A Contabilidade não envia o
+  fechamento com R$ 6.179,28 de diferença sem saber de onde ela vem. Você vai achar as causas.
+pergunta: |
+  Por que a soma de dezembro da área não bate com o razão, e o que corrigir?
+pistas:
+  - O razão tem uma linha por compra (tipo compra) e uma por estorno (tipo estorno, com valor negativo).
+  - tratada_parcelas tem uma linha por parcela, então a compra parcelada aparece várias vezes.
+  - tratada_estornos guarda a data em que cada estorno chegou à área.
+dicas:
+  - "Duas causas, uma por etapa: compra cuja soma das parcelas não dá o valor do razão, e estorno que entrou em datas diferentes nos dois lados."
+  - "O JOIN do razão com as parcelas dá uma linha por parcela: agrupe por compra e compare a soma com HAVING."
+  - "Etapa 1: SELECT r.compra_id, r.valor, SUM(p.valor) AS soma_parcelas FROM bruta_razao_cartoes r JOIN tratada_parcelas p ON p.compra_id = r.compra_id WHERE r.tipo = 'compra' GROUP BY … HAVING … ORDER BY r.compra_id"
+etapas:
+  - titulo: Centavos
+    pergunta: "Liste compra_id, o valor do razão (valor) e a soma das parcelas (soma_parcelas) das compras em que os dois diferem, por compra."
+    consulta_oficial: |
+      SELECT r.compra_id, r.valor, SUM(p.valor) AS soma_parcelas
+      FROM bruta_razao_cartoes r
+      JOIN tratada_parcelas p ON p.compra_id = r.compra_id
+      WHERE r.tipo = 'compra'
+      GROUP BY r.compra_id, r.valor
+      HAVING SUM(p.valor) <> r.valor
+      ORDER BY r.compra_id
+    correcao:
+      ordem: true
+  - titulo: Estorno
+    pergunta: "Liste compra_id, data_contabil, data_estorno e valor dos estornos do razão que chegaram à área depois da data contábil, por compra."
+    consulta_oficial: |
+      SELECT r.compra_id, r.data_contabil, e.data_estorno, r.valor
+      FROM bruta_razao_cartoes r
+      JOIN tratada_estornos e ON e.compra_id = r.compra_id
+      WHERE r.tipo = 'estorno' AND e.data_estorno > r.data_contabil
+      ORDER BY r.compra_id
+    correcao:
+      ordem: true
+  - titulo: Correção
+    tipo: escolha
+    pergunta: "A diferença é a soma das duas causas. O que você pede para o fechamento bater?"
+    opcoes:
+      - Lançar na área um ajuste de R$ 6.179,28 para zerar a diferença.
+      - "Corrigir o arredondamento das parcelas (o resto vai na última) e conciliar os estornos pela data contábil, não pela data de chegada."
+      - Arredondar os valores do razão para bater com a soma das parcelas.
+      - Tirar os estornos do razão até eles chegarem à área.
+    resposta: 1
+    por_que:
+      0: "O ajuste esconde as causas: no mês seguinte os centavos voltam, e o estorno de dezembro entra de novo, agora em janeiro."
+      2: "O razão é a referência contábil, e o valor da compra é o que o cliente pagou. Quem errou foi a divisão em parcelas."
+      3: "O estorno aconteceu em dezembro e a data contábil manda. Tirar o estorno do razão faria o razão errar para bater com a área."
+    explicacao: |
+      Ao dividir uma compra, cada parcela é arredondada ao centavo e a soma pode passar ou faltar: o resto do
+      arredondamento vai na última parcela, e a soma volta a dar o valor da compra. O estorno entra no mês da data
+      contábil, 31 de dezembro, mesmo que o arquivo tenha chegado à área em 1º de janeiro.
+explicacao: |
+  Duas causas somam a diferença. Em 23 compras parceladas, a soma das parcelas passa ou falta centavos do valor do
+  razão (na compra 59, 328,34 contra 328,33): no total, R$ 0,15 a mais na área. E 2 estornos, das compras 750 e
+  172, somam R$ 6.179,13: entraram no razão em 31 de dezembro e só chegaram à área em 1º de janeiro de 2025.
+  R$ 0,15 + R$ 6.179,13 = R$ 6.179,28. O JOIN do razão com as parcelas dá 174 linhas para 80 compras: somar r.valor
+  depois dele multiplicaria cada compra pelo número de parcelas, por isso a comparação é feita por compra, com
+  GROUP BY e HAVING.
+reflexao: Por que somar r.valor depois do JOIN com tratada_parcelas daria um total de razão maior que o verdadeiro?
+correcao:
+  anti_decoreba: true
