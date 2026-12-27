@@ -34,7 +34,7 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   `--no-sandbox`). Telas em `desktop/shots/`
 - O e2e e os screenshots sobem o `vite preview` na 4173 por `scripts/preview.sh` (PID do próprio vite, derrubado no
   fim, também em falha ou Ctrl+C). Se a 4173 já estiver ocupada, param com aviso e não derrubam o outro processo
-- CI: `.github/workflows/desktop.yml` (push em `computador-banco` e manual) testa, empacota no Ubuntu (AppImage, .deb) e no
+- CI: `.github/workflows/desktop.yml` (push na `main` e em `computador-banco`, e manual) testa, empacota no Ubuntu (AppImage, .deb) e no
   Windows (NSIS, .zip), roda a fumaça nos dois e guarda pacotes e telas como artifacts; sem segredos, sem assinar, sem
   publicar release (`--publish never`). No Ubuntu 24.04 a fumaça desliga `kernel.apparmor_restrict_unprivileged_userns`
 - `bash scripts/build-artifact.sh` — build para publicar como página do claude.ai (só o DuckDB "eh", com o `.wasm` em gzip,

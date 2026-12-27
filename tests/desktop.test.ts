@@ -85,10 +85,10 @@ describe('app desktop', () => {
     });
   });
 
-  it('workflow do desktop: push em computador-banco e manual, sem publicar e sem segredos', () => {
+  it('workflow do desktop: push na main e em computador-banco e manual, sem publicar e sem segredos', () => {
     const texto = readFileSync(path.join(raiz, '.github/workflows/desktop.yml'), 'utf8');
     const wf = parse(texto);
-    expect(wf.on.push.branches).toEqual(['computador-banco']);
+    expect(wf.on.push.branches).toEqual(['main', 'computador-banco']);
     expect('workflow_dispatch' in wf.on).toBe(true);
     expect(wf.permissions.contents).toBe('read');
     const sistemas = Object.values(wf.jobs).flatMap((j) =>

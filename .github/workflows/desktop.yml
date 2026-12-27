@@ -4,7 +4,7 @@
 name: desktop
 on:
   push:
-    branches: ['computador-banco']
+    branches: ['main', 'computador-banco']
   workflow_dispatch:
 
 permissions:
