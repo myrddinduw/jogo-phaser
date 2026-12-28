@@ -4,8 +4,9 @@ Data: 2026-12-20 · Status: aprovado; emendado em 20/12 com o pacote `2026-12-20
 
 ## 1. Intenção e porquê
 
-Quem joga quer se tornar **cientista de dados pleno numa instituição financeira**. Já tem SQL e Python (pandas,
-matplotlib) em nível intermediário e cursa Estatística (emenda 20/12). Sessões curtas e focadas.
+Quem joga quer se tornar **cientista de dados pleno numa instituição financeira**. Já tem SQL em nível intermediário,
+Python de iniciante (emenda 28/12: os distritos 8 e 9 são curso completo desde a base, não nivelamento) e cursa
+Estatística (emenda 20/12). Sessões curtas e focadas.
 
 **Direção nova (20/12):** o jogo também prepara para as seleções de estágio em andamento (entrevistas de janeiro a
 março de 2027): teste de raciocínio cronometrado, estudo de caso, entrevista comportamental e técnica (SQL, Excel,
