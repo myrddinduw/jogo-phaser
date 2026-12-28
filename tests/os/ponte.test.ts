@@ -79,8 +79,7 @@ describe('ponte de rotas', () => {
     expect(TIPOS_JANELA.map((t) => APPS[t].titulo)).toEqual([
       'Correio interno', 'Terminal SQL', 'Arquivos', 'Manual do Analista', 'Agenda', 'Intranet RH', 'Prédio Aurora',
       'Relatório do expediente', 'Meu crachá', 'Nivelamento', 'Conversa com a gerência', 'Portal de Dados', 'Pipeline',
-      'Servidor de dados', 'Central de Modelos',
-      'Servidor de dados', 'Observatório',
+      'Servidor de dados', 'Central de Modelos', 'Observatório',
     ]);
     expect(['portal', 'pipeline', 'servidor'].map((t) => APPS[t as keyof typeof APPS].icone)).toEqual(['🗄️', '🔀', '🖧']);
     expect(TIPOS_JANELA.filter((t) => !APPS[t].naMesa)).toEqual(['nivelamento', 'promocao']);
