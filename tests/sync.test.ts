@@ -234,11 +234,11 @@ describe('regra nova de estrelas e domínio na sincronização', () => {
     expect(mergeProgress(a, b)).toEqual(mergeProgress(b, a));
     expect(mergeProgress(a, b).records.c).toMatchObject({ revelado: true, chute: true, errosTolerados: 0, wrongAttempts: 2 });
   });
-  it('tolerância: vale a menor; mescla idempotente', () => {
+  it('tolerância: vale a do lado resolvido (nada regride); mescla idempotente', () => {
     const a = comRec(rec({ errosTolerados: 2 }));
     const b = comRec(rec({ errosTolerados: 0, solved: false, solvedAt: undefined }));
     const m = mergeProgress(a, b);
-    expect(m.records.c.errosTolerados).toBe(0);
+    expect(m.records.c.errosTolerados).toBe(2);
     expect(mergeProgress(b, a)).toEqual(m);
     expect(mergeProgress(m, m)).toEqual(m);
   });
@@ -373,7 +373,7 @@ describe('I-1: aparelho com a versão antiga não devolve um registro da regra n
     const b = comRec(rec({ versaoRegra: 3, errosTolerados: 0, updatedAt: '2026-12-25T11:00:00.000Z' }));
     const m = mergeProgress(a, b);
     expect(m).toEqual(mergeProgress(b, a));
-    expect(m.records.c).toMatchObject({ versaoRegra: 3, errosTolerados: 0 });
+    expect(m.records.c).toMatchObject({ versaoRegra: 3, errosTolerados: 2 }); // os dois resolvidos: a maior
     expect(mergeProgress(m, m)).toEqual(m);
     expect(mergeProgress(m, a)).toEqual(m);
   });

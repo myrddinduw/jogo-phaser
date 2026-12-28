@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ehListaDeTextos, emptyProgress, eventId, UPDATED_AT_MIGRACAO, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, diaDoNivelamento, migrarRevisoes, type CaseRecord, type Nivelamento, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
+import { ehListaDeTextos, emptyProgress, localDay, eventId, UPDATED_AT_MIGRACAO, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, diaDoNivelamento, migrarRevisoes, type CaseRecord, type Nivelamento, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
+import { gravarMarcas, lerMarcas, type MarcasSync } from './marcasSync';
+import { avisoDeDescartados, eventoValido, historiaValida, nivelamentoValido, registroValido, revisaoValida } from './validacao';
 
 export { eventId };
 
@@ -15,7 +17,9 @@ function newest<T extends { updatedAt: string }>(a: T | undefined, b: T | undefi
 /**
  * Registro de caso: resolvido nunca volta a não resolvido (um aparelho desatualizado que erra depois não desfaz
  * o acerto do outro). solved = a || b; solvedAt = o mais antigo; dicas e erros = o maior; updatedAt = o mais
- * recente. Regra nova (ver CaseRecord): revelado e chute vêm de qualquer lado resolvido; errosTolerados = o menor;
+ * recente. Regra nova (ver CaseRecord): revelado e chute vêm de qualquer lado resolvido; errosTolerados = a maior
+ * entre os lados resolvidos (sem nenhum resolvido, a menor), para a mescla nunca tirar estrela; revisaoLimpaEm = a
+ * mais antiga;
  * versaoRegra = a maior. Um registro resolvido antes da regra nova (sem versaoRegra nem errosTolerados) continua
  * congelado na regra antiga, a não ser que o outro lado também esteja resolvido e seja da regra nova: assim um
  * aparelho com a versão antiga, que devolve o registro só com os campos antigos, não desfaz a regra nova.
@@ -36,12 +40,17 @@ export function mergeRecord(a: CaseRecord | undefined, b: CaseRecord | undefined
   const resolvidoNovo = [a, b].some((r) => r.solved && daRegraNova(r));
   const congelado = !resolvidoNovo && [a, b].some((r) => r.solved && !daRegraNova(r));
   if (!congelado && [a, b].some(daRegraNova)) {
+    // Com um lado resolvido, vale a tolerância dos resolvidos (a maior, para nada regredir: o celular tolera 0 no
+    // achar-erro e o computador 2); sem nenhum resolvido, a menor, como antes.
+    const resolvidos = [a, b].filter((r) => r.solved && r.errosTolerados !== undefined).map((r) => r.errosTolerados!);
     const tolerancias = [a.errosTolerados, b.errosTolerados].filter((x): x is number => x !== undefined);
-    out.errosTolerados = tolerancias.length ? Math.min(...tolerancias) : 0;
+    out.errosTolerados = resolvidos.length ? Math.max(...resolvidos) : tolerancias.length ? Math.min(...tolerancias) : 0;
     out.versaoRegra = Math.max(REGRA_ATUAL, ...[a.versaoRegra, b.versaoRegra].filter((x): x is number => x !== undefined));
   }
   if ([a, b].some((r) => r.solved && r.revelado)) out.revelado = true;
   if ([a, b].some((r) => r.solved && r.chute)) out.chute = true;
+  const revisoes = [a.revisaoLimpaEm, b.revisaoLimpaEm].filter((x): x is string => !!x).sort();
+  if (out.solved && revisoes.length) out.revisaoLimpaEm = revisoes[0];
   return out;
 }
 
@@ -120,7 +129,15 @@ export interface EventRow { user_id: string; id: string; data: ProgressEvent; at
 export const eventsToRows = (events: ProgressEvent[], userId: string): EventRow[] =>
   events.map((e) => ({ user_id: userId, id: eventId(e), data: e, at: e.at }));
 
-export const eventsFromRows = (rows: Pick<EventRow, 'data'>[]): ProgressEvent[] => mergeEvents(rows.map((r) => r.data));
+/** Eventos das linhas da nuvem; os malformados (eventoValido) ficam de fora. */
+export const eventsFromRows = (rows: Pick<EventRow, 'data'>[]): ProgressEvent[] => mergeEvents(eventosValidosDaNuvem(rows.map((r) => r.data)));
+
+function eventosValidosDaNuvem(dados: unknown[]): ProgressEvent[] {
+  const ok = dados.filter(eventoValido);
+  const aviso = avisoDeDescartados(dados.length - ok.length);
+  if (aviso) console.warn(`Eventos da nuvem: ${aviso}`);
+  return ok;
+}
 
 /** Eventos locais que a nuvem ainda não tem. */
 export const eventsToPush = (local: ProgressEvent[], remoteIds: Set<string>): ProgressEvent[] =>
@@ -138,15 +155,20 @@ export function toRows(p: Progress, userId: string): ProgressRow[] {
   return rows;
 }
 
+/** Progresso das linhas da nuvem; linha malformada (validacao.ts) fica de fora, com aviso no console. */
 export function fromRows(rows: Pick<ProgressRow, 'item_id' | 'data'>[]): Progress {
   const p = emptyProgress();
+  let descartados = 0;
   for (const row of rows) {
-    if (row.item_id.startsWith('rec:')) p.records[row.item_id.slice(4)] = row.data as Progress['records'][string];
-    else if (row.item_id.startsWith('rev:')) p.reviews[row.item_id.slice(4)] = row.data as Progress['reviews'][string];
-    else if (row.item_id.startsWith('hist:')) p.historias[row.item_id.slice(5)] = row.data as Historia;
-    else if (row.item_id === 'placement') p.placement = row.data as Progress['placement'];
-    else if (row.item_id === 'promocoes' && ehListaDeTextos(row.data)) p.promocoesVistas = [...row.data];
+    const id = row.item_id;
+    if (id.startsWith('rec:')) { if (registroValido(id.slice(4), row.data)) p.records[id.slice(4)] = row.data; else descartados++; }
+    else if (id.startsWith('rev:')) { if (revisaoValida(id.slice(4), row.data)) p.reviews[id.slice(4)] = row.data; else descartados++; }
+    else if (id.startsWith('hist:')) { if (historiaValida(id.slice(5), row.data)) p.historias[id.slice(5)] = row.data; else descartados++; }
+    else if (id === 'placement') { if (nivelamentoValido(row.data)) p.placement = row.data; else descartados++; }
+    else if (id === 'promocoes' && ehListaDeTextos(row.data)) p.promocoesVistas = [...row.data];
   }
+  const aviso = avisoDeDescartados(descartados);
+  if (aviso) console.warn(`Progresso da nuvem: ${aviso}`);
   return p;
 }
 
@@ -182,9 +204,10 @@ const PAGINA = 1000; // limite padrão de linhas por resposta da API do Supabase
 
 /**
  * Os eventos mais recentes da nuvem, por grupo (em páginas): MAX_EVENTS dos casos e MAX_EVENTS_TRILHA da Trilha,
- * em consultas separadas, para os simulados não ocuparem as páginas dos eventos de caso.
+ * em consultas separadas, para os simulados não ocuparem as páginas dos eventos de caso. Com `desde`, só os
+ * eventos com `at` a partir dele (sincronização incremental, marcasSync.ts).
  */
-export async function pullEvents(sb: SupabaseClient): Promise<ProgressEvent[]> {
+export async function pullEvents(sb: SupabaseClient, desde?: string): Promise<ProgressEvent[]> {
   const out: ProgressEvent[] = [];
   const trilha = `(${MODOS_TRILHA.join(',')})`;
   for (const [ehTrilha, teto] of [[false, MAX_EVENTS], [true, MAX_EVENTS_TRILHA]] as const) {
@@ -192,42 +215,100 @@ export async function pullEvents(sb: SupabaseClient): Promise<ProgressEvent[]> {
       const ate = Math.min(de + PAGINA, teto) - 1;
       const q = sb.from('eventos').select('data');
       const filtrada = ehTrilha ? q.in('data->>modo', [...MODOS_TRILHA]) : q.not('data->>modo', 'in', trilha);
-      const { data, error } = await filtrada.order('at', { ascending: false }).range(de, ate);
+      const recorte = desde ? filtrada.gte('at', desde) : filtrada;
+      const { data, error } = await recorte.order('at', { ascending: false }).range(de, ate);
       if (error) throw error;
-      out.push(...(data ?? []).map((r) => r.data as ProgressEvent));
+      out.push(...eventosValidosDaNuvem((data ?? []).map((r) => r.data)));
       if ((data ?? []).length < ate - de + 1) break;
     }
   }
   return out;
 }
 
-/**
- * Baixa o progresso e os eventos da nuvem e junta com o local. `remoteEventIds` diz quais eventos a nuvem
- * já tem, para o push mandar só os novos.
- */
-export async function pullAndMerge(local: Progress): Promise<{ progress: Progress; remoteEventIds: Set<string> }> {
-  const sb = await getSupabase();
-  const { data, error } = await sb.from('progresso').select('item_id, data');
-  if (error) throw error;
-  const remoto = fromRows(data ?? []);
-  remoto.events = await pullEvents(sb);
-  // Registros resolvidos vindos da nuvem também precisam de item de revisão (ver migrarRevisoes).
-  return { progress: migrarRevisoes(mergeProgress(local, remoto), new Date()), remoteEventIds: new Set(remoto.events.map(eventId)) };
+/** Todas as linhas de progresso da conta, em páginas de PAGINA (a API corta cada resposta em 1000 linhas). */
+export async function pullProgressRows(sb: SupabaseClient): Promise<Pick<ProgressRow, 'item_id' | 'data'>[]> {
+  const out: Pick<ProgressRow, 'item_id' | 'data'>[] = [];
+  for (let de = 0; ; de += PAGINA) {
+    const { data, error } = await sb.from('progresso').select('item_id, data').order('item_id').range(de, de + PAGINA - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if ((data ?? []).length < PAGINA) return out;
+  }
 }
 
-/** Envia o progresso (upsert por item) e os eventos novos (só insere; um id repetido é ignorado). */
-export async function push(p: Progress, userId: string, remoteEventIds: Set<string> = new Set()): Promise<void> {
-  const sb = await getSupabase();
-  const rows = toRows(p, userId);
+const maior = (...xs: (string | undefined)[]): string | undefined => xs.filter((x): x is string => !!x).sort().pop();
+/** Marca de envio: o maior instante enviado, mas nunca à frente do relógio deste aparelho (item vindo de um aparelho adiantado não esconde as mudanças daqui). */
+const marcaDeEnvio = (antiga: string | undefined, instantes: string[], now: Date): string | undefined => {
+  const m = maior(antiga, ...instantes);
+  return m && m > now.toISOString() ? maior(antiga, now.toISOString()) : m;
+};
+
+/** Pull completo quando não há marca ou o último completo não foi hoje (ver marcasSync.ts). */
+const pullCompleto = (m: MarcasSync, now: Date): boolean => !m.eventosAte || m.cheioEm !== localDay(now);
+
+/**
+ * Baixa o progresso (paginado) e os eventos (só os novos desde a marca, ou todos no pull completo) e junta com o
+ * local. `remoteEventIds` diz quais eventos baixados a nuvem já tem, para o envio não mandá-los de volta. Devolve
+ * as marcas atualizadas, que só devem ser gravadas depois do envio (enviar).
+ */
+export async function puxarEMesclar(sb: SupabaseClient, local: Progress, marcas: MarcasSync, now = new Date()): Promise<{ progress: Progress; remoteEventIds: Set<string>; marcas: MarcasSync }> {
+  const completo = pullCompleto(marcas, now);
+  // Dia novo: o envio também volta a ser completo (leva o que a marca de envio possa ter escondido).
+  const diaNovo = marcas.cheioEm !== localDay(now);
+  const remoto = fromRows(await pullProgressRows(sb));
+  remoto.events = await pullEvents(sb, completo ? undefined : marcas.eventosAte);
+  const vistos = remoto.events.map((e) => e.at);
+  const novas: MarcasSync = completo
+    ? { ...marcas, cheioEm: localDay(now), eventosAte: maior(...vistos), ...(diaNovo ? { progressoEnviadoAte: undefined, eventosEnviadosAte: undefined } : {}) }
+    : { ...marcas, eventosAte: maior(marcas.eventosAte, ...vistos) };
+  if (!novas.eventosAte) delete novas.eventosAte;
+  // Registros resolvidos vindos da nuvem também precisam de item de revisão (ver migrarRevisoes).
+  return { progress: migrarRevisoes(mergeProgress(local, remoto), now), remoteEventIds: new Set(remoto.events.map(eventId)), marcas: limpas(novas) };
+}
+
+const limpas = (m: MarcasSync): MarcasSync => Object.fromEntries(Object.entries(m).filter(([, v]) => v !== undefined)) as MarcasSync;
+
+/**
+ * Envia (upsert por item) só as linhas de progresso mais novas que a marca de envio (e a das promoções vistas, que
+ * se junta por união e não tem data) e os eventos novos (mais novos que a marca e que a nuvem não devolveu; só
+ * insere, um id repetido é ignorado). Devolve as marcas com o envio registrado.
+ */
+export async function enviar(sb: SupabaseClient, p: Progress, userId: string, remoteEventIds: Set<string>, marcas: MarcasSync, now = new Date()): Promise<MarcasSync> {
+  const todas = toRows(p, userId);
+  const desde = marcas.progressoEnviadoAte;
+  const rows = desde ? todas.filter((r) => r.item_id === 'promocoes' || r.updated_at > desde) : todas;
   if (rows.length > 0) {
     const { error } = await sb.from('progresso').upsert(rows, { onConflict: 'user_id,item_id' });
     if (error) throw error;
   }
-  const novos = eventsToRows(eventsToPush(p.events, remoteEventIds), userId);
+  const desdeEv = marcas.eventosEnviadosAte;
+  const eventos = eventsToPush(p.events, remoteEventIds).filter((e) => !desdeEv || e.at > desdeEv);
+  const novos = eventsToRows(eventos, userId);
   for (let i = 0; i < novos.length; i += 500) {
     const { error } = await sb.from('eventos').upsert(novos.slice(i, i + 500), { onConflict: 'user_id,id', ignoreDuplicates: true });
     if (error) throw error;
   }
+  return limpas({
+    ...marcas,
+    progressoEnviadoAte: marcaDeEnvio(desde, todas.filter((r) => r.item_id !== 'promocoes').map((r) => r.updated_at), now),
+    eventosEnviadosAte: marcaDeEnvio(desdeEv, p.events.map((e) => e.at), now),
+  });
+}
+
+/** Onde guardar as marcas da sincronização incremental (sem `ctx`, cada ciclo é completo, como antes). */
+export interface CtxSync { kv: Parameters<typeof lerMarcas>[0]; uid: string }
+
+/** pull do ciclo (syncCycle): puxarEMesclar com as marcas guardadas no aparelho. */
+export async function pullAndMerge(local: Progress, ctx?: CtxSync): Promise<{ progress: Progress; remoteEventIds: Set<string>; marcas: MarcasSync }> {
+  const sb = await getSupabase();
+  return puxarEMesclar(sb, local, ctx ? lerMarcas(ctx.kv, ctx.uid) : {});
+}
+
+/** push do ciclo: envia e, com `ctx`, grava as marcas (as do pull junto, só depois de o envio dar certo). */
+export async function push(p: Progress, userId: string, remoteEventIds: Set<string> = new Set(), ctx?: CtxSync, marcas: MarcasSync = {}): Promise<void> {
+  const sb = await getSupabase();
+  const novas = await enviar(sb, p, userId, remoteEventIds, ctx ? marcas : {});
+  if (ctx) gravarMarcas(ctx.kv, ctx.uid, novas);
 }
 
 export async function sendMagicLink(email: string): Promise<void> {

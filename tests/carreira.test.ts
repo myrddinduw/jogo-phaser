@@ -18,6 +18,7 @@ const ateD3 = (): Progress => {
   return p;
 };
 
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 describe('carreira calculada', () => {
   it('FASES e PROMOCOES seguem o plano', () => {
     expect(FASES.map((f) => [f.fase, f.cargo, f.selo, f.abreComDistrito])).toEqual([
@@ -125,13 +126,13 @@ describe('desbloqueio das missões (Portal de Dados)', () => {
   it('comoAbrirMissoes: textos dos três casos', () => {
     const tudo = comoAbrirMissoes(fase2Com([], false), cases);
     expect(tudo.aberto).toBe(false);
-    expect(tudo.texto).toBe(`Para abrir o Portal de Dados: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) e resolva 🎯 ${chefeD3.titulo}`);
+    expect(tudo.texto).toMatch(new RegExp(`^${esc(`Para abrir o Portal de Dados: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) e resolva 🎯 ${chefeD3.titulo}`)}\\. Faltam?: `));
     expect(tudo.fracao).toBe(0);
     const soChefe = comoAbrirMissoes(fase2Com(conceitosDe(3), false), cases);
     expect(soChefe.texto).toBe(`Para abrir o Portal de Dados: resolva 🎯 ${chefeD3.titulo} (conceitos da Câmara de Compensação: ${nD3}/${nD3} ✓)`);
     expect(soChefe.fracao).toBeCloseTo(nD3 / (nD3 + 1));
     const soConceitos = comoAbrirMissoes(fase2Com([], true), cases);
-    expect(soConceitos.texto).toBe(`Para abrir o Portal de Dados: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) · 🎯 ${chefeD3.titulo} ✓`);
+    expect(soConceitos.texto).toMatch(new RegExp(`^${esc(`Para abrir o Portal de Dados: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) · 🎯 ${chefeD3.titulo} ✓`)}\\. Faltam?: `));
     expect(comoAbrirMissoes(ateD3(), cases)).toEqual({ aberto: true, texto: 'O Portal de Dados está aberto.', fracao: 1 });
   });
 
@@ -149,8 +150,8 @@ describe('desbloqueio das missões (Portal de Dados)', () => {
 
   it('textoComoAbrir sem alvo continua igual; com alvo troca só o nome', () => {
     const info = comoAbrirDistrito(4, fase2Com([], false), cases)!;
-    expect(textoComoAbrir(info)).toBe(`Para abrir o Arquivo Morto: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) e resolva 🎯 ${chefeD3.titulo}`);
-    expect(textoComoAbrir(info, { nome: 'Sala Nova', feminino: true })).toBe(`Para abrir a Sala Nova: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) e resolva 🎯 ${chefeD3.titulo}`);
+    expect(textoComoAbrir(info)).toMatch(new RegExp(`^${esc(`Para abrir o Arquivo Morto: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) e resolva 🎯 ${chefeD3.titulo}`)}\\. Faltam?: `));
+    expect(textoComoAbrir(info, { nome: 'Sala Nova', feminino: true })).toMatch(new RegExp(`^${esc(`Para abrir a Sala Nova: domine os ${nD3} conceitos da Câmara de Compensação (0/${nD3}) e resolva 🎯 ${chefeD3.titulo}`)}\\. Faltam?: `));
     const aberto = comoAbrirDistrito(4, ateD3(), cases)!;
     expect(textoComoAbrir(aberto)).toBe('O Arquivo Morto está aberto.');
     expect(textoComoAbrir(aberto, { nome: 'Sala Nova', feminino: true })).toBe('A Sala Nova está aberta.');

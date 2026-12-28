@@ -7,12 +7,15 @@ import { isMobileFriendly, type Case, type PlacementItem, type Tipo } from '../c
  *   fica congelado com a regra antiga (estrelas e domínio só pelas dicas), para ninguém perder o que já conquistou.
  * - revelado: a resposta foi mostrada depois de errar o limite de tentativas (conta como erro; 1 estrela).
  * - chute: acertou dizendo "Chute" (não conta para o domínio).
+ * - revisaoLimpaEm: instante da primeira revisão certa (sem "Chute") de um caso que não foi resolvido limpo. Conta
+ *   como acerto limpo para o domínio (diaDoDominio), sem mudar as estrelas: quem usou uma dica num conceito com só 3
+ *   casos não fica com o distrito seguinte trancado para sempre.
  * - versaoRegra: REGRA_ATUAL em todo registro gravado pela regra nova. Marca para a sincronização: um aparelho com a
  *   versão antiga devolve o registro sem os campos novos, e a mescla não pode tomá-lo por um registro antigo.
  */
 export interface CaseRecord {
   caseId: string; solved: boolean; hintsUsed: number; wrongAttempts: number; solvedAt?: string; updatedAt: string;
-  errosTolerados?: number; revelado?: boolean; chute?: boolean; versaoRegra?: number;
+  errosTolerados?: number; revelado?: boolean; chute?: boolean; versaoRegra?: number; revisaoLimpaEm?: string;
 }
 
 /** Versão da regra de estrelas e domínio gravada em CaseRecord.versaoRegra (1 = antiga, sem o campo). */
@@ -214,7 +217,13 @@ export function recordReview(p: Progress, caseId: string, correct: boolean, now:
   else next = { ...base, step: item.step + 1, due: addDays(today, INTERVALOS[item.step + 1]) };
   if (armadilha && next.step <= 1 && !next.done) next.armadilha = true;
   else delete next.armadilha;
-  return { ...p, reviews: { ...p.reviews, [caseId]: next } };
+  const out: Progress = { ...p, reviews: { ...p.reviews, [caseId]: next } };
+  // Revisão certa sem "Chute" de um caso resolvido com ajuda: vale como acerto limpo para o domínio (só a primeira).
+  const rec = p.records[caseId];
+  if (correct && confianca !== 0 && rec?.solved && !resolvidoLimpo(rec) && !rec.revisaoLimpaEm) {
+    out.records = { ...p.records, [caseId]: { ...rec, revisaoLimpaEm: ts, updatedAt: ts } };
+  }
+  return out;
 }
 
 /** Uma resposta dada na tela de caso. */
@@ -374,13 +383,25 @@ export function withPlacement(p: Progress, concepts: string[], now: Date): Progr
   return { ...p, placement: { concepts: [...concepts], updatedAt: now.toISOString(), desde } };
 }
 
-/** Dia em que cada conceito ficou dominado pela primeira vez (o ACERTOS_PARA_DOMINAR-ésimo caso limpo, ou o nivelamento). */
+/**
+ * Dia em que o caso conta como acerto limpo para o domínio: o da resolução limpa (resolvidoLimpo) ou, se foi
+ * resolvido com ajuda, o da primeira revisão certa sem "Chute" (revisaoLimpaEm). undefined: ainda não conta.
+ */
+function diaDoAcertoLimpo(r: CaseRecord | undefined): string | undefined {
+  if (resolvidoLimpo(r)) return localDay(new Date(r!.solvedAt ?? r!.updatedAt));
+  if (r?.solved && r.revisaoLimpaEm) return localDay(new Date(r.revisaoLimpaEm));
+  return undefined;
+}
+
+/**
+ * Dia em que cada conceito ficou dominado pela primeira vez (o ACERTOS_PARA_DOMINAR-ésimo caso com acerto limpo,
+ * resolvido ou revisado, ou o nivelamento).
+ */
 function diaDoDominio(p: Progress, cases: Case[]): Map<string, string> {
   const dias = new Map<string, string[]>();
   for (const c of cases) {
-    const r = p.records[c.id];
-    if (!resolvidoLimpo(r)) continue;
-    const dia = localDay(new Date(r!.solvedAt ?? r!.updatedAt));
+    const dia = diaDoAcertoLimpo(p.records[c.id]);
+    if (!dia) continue;
     for (const k of c.conceitos) dias.set(k, [...(dias.get(k) ?? []), dia]);
   }
   const out = new Map<string, string>();
@@ -393,7 +414,8 @@ function diaDoDominio(p: Progress, cases: Case[]): Map<string, string> {
 }
 
 /**
- * Conceitos dominados: ACERTOS_PARA_DOMINAR casos resolvidos de forma limpa (resolvidoLimpo), ou o nivelamento.
+ * Conceitos dominados: ACERTOS_PARA_DOMINAR casos resolvidos de forma limpa (resolvidoLimpo) ou, se resolvidos com
+ * ajuda, depois acertados na revisão sem "Chute" (revisaoLimpaEm), ou o nivelamento.
  * É o que abre o distrito seguinte (isDistrictUnlocked), para o jogo não travar esperando o tempo passar.
  */
 export function masteredConcepts(p: Progress, cases: Case[]): Set<string> {

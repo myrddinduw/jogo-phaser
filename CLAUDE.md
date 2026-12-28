@@ -65,14 +65,21 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   ON." (um `FROM a, b` sem WHERE no Aurora passa de 1,7 milhão de linhas). Mensagens de JOIN: coluna ambígua pede o
   apelido; JOIN sem ON pede o ON. `portability.ts` avisa USING, NATURAL, SEMI/ANTI, FULL, ASOF e POSITIONAL
 - `src/content/` — formato dos casos (`schema.ts`) e carregamento dos YAML
-- `src/progress/` — progresso, estrelas, revisão espaçada, domínio, sync com Supabase (opcional); `missoes.ts`
+- `src/progress/` — progresso, estrelas, revisão espaçada, domínio, sync com Supabase (opcional; incremental pelas
+  marcas de `marcasSync.ts`: eventos só a partir do último `at` visto, envio só do que mudou depois do último envio,
+  completo uma vez por dia e depois de importar; progresso da nuvem paginado); `validacao.ts` descarta itens
+  malformados no carregamento local, na importação e na nuvem; duas abas mesclam antes de gravar (`gravarComMescla`);
+  `ErroDoApp` (raiz do App) oferece exportar e recomeçar; `missoes.ts`
   (`resumoDasMissoes`, `proximaMissao`; no celular, missão com SQL fica "📌 para o computador"). Missão (`ehIdDeMissao`,
   id `m-NN`) grava registro e estrelas, mas nunca entra na revisão espaçada (`recordResult`, `migrarRevisoes`), no
   domínio nem na Sessão de hoje como item
 - `src/ui/` — telas React; `src/map/` — mapa da cidade (Phaser, carregado sob demanda). Um distrito abre quando
-  todos os conceitos dos casos do anterior estão dominados e o chefe dele foi resolvido (`isDistrictUnlocked`); o
-  prédio trancado que já tem casos mostra, ao toque, o que falta (`avisosDoMapa`/`textoComoAbrir` em
-  `src/progress/desbloqueio.ts`). O Phaser escuta toques na janela inteira: a entrada fica desligada com o mapa
+  todos os conceitos dos casos do anterior estão dominados e o chefe dele foi resolvido (`isDistrictUnlocked`).
+  Dominar = 3 casos do conceito com acerto limpo ou o nivelamento; caso resolvido com dica, erro além do tolerado,
+  chute ou resposta revelada não muda de registro, mas passa a contar quando você acerta a revisão dele sem "Chute"
+  (`revisaoLimpaEm` no registro, só para o domínio: as estrelas não mudam). O prédio trancado que já tem casos mostra,
+  ao toque, o que falta (`avisosDoMapa`/`textoComoAbrir` em `src/progress/desbloqueio.ts`: os conceitos que faltam
+  pelo título do cartão e o Nivelamento do distrito anterior). O Phaser escuta toques na janela inteira: a entrada fica desligada com o mapa
   desmontado (`mapaJogo.ts`)
 - `src/aptidao/` — Sala de Testes (Trilha de Seleção): geradores de questões de raciocínio, simulado, treino e revisão `apt:`
 - `src/selecao/` — Sala de Cases (`cases.ts`, `casesUi.ts`), Sala de Entrevista (`entrevista.ts`, `entrevistaUi.ts`) e

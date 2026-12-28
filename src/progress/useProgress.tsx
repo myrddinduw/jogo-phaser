@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Progress } from './model';
-import { loadLocal, saveLocal } from './store';
-import { currentUserId, getSupabase, pullAndMerge, push, supabaseEnabled } from './sync';
+import { gravarComMescla, loadLocal, safeStorage, saveLocal, STORAGE_KEY } from './store';
+import { currentUserId, getSupabase, mergeProgress, pullAndMerge, push, supabaseEnabled } from './sync';
 import { syncCycle } from './syncCycle';
+import { zerarMarcas } from './marcasSync';
 import { authParamsIn, finishLoginRedirect } from '../app/router';
 import { avisoDoLinkDeLogin, type ErroDeLogin } from './loginLink';
 
@@ -26,6 +27,14 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const [avisoLogin, setAvisoLogin] = useState<string | null>(null);
   const latest = useRef(progress);
   const timer = useRef<number | undefined>(undefined);
+  /** Texto que esta aba gravou por último (gravarComMescla: outra aba gravou se o armazenamento tiver outro). */
+  const ultimoGravado = useRef<string | null>(null);
+  /** Grava mesclando com o que outra aba gravou; devolve o progresso gravado. */
+  const gravar = useCallback((next: Progress): Progress => {
+    const r = gravarComMescla(safeStorage(), next, ultimoGravado.current);
+    ultimoGravado.current = r.gravado;
+    return r.progress;
+  }, []);
 
   const syncNow = useCallback(async () => {
     if (!supabaseEnabled()) return;
@@ -36,25 +45,53 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       setSyncStatus('sincronizando');
       await syncCycle({
         getLatest: () => latest.current,
-        commit: (merged) => { latest.current = merged; saveLocal(merged); setProgress(merged); },
-        pull: pullAndMerge,
-        push: (p, ids) => push(p, uid, ids),
+        commit: (merged) => { const p = gravar(merged); latest.current = p; setProgress(p); },
+        pull: (local) => pullAndMerge(local, { kv: safeStorage(), uid }),
+        push: (p, ids, marcas) => push(p, uid, ids, { kv: safeStorage(), uid }, marcas),
       });
       setSyncStatus('sincronizado');
     } catch {
       setSyncStatus(navigator.onLine ? 'erro' : 'offline');
     }
-  }, []);
+  }, [gravar]);
 
-  const commit = useCallback((next: Progress) => {
-    latest.current = next;
-    saveLocal(next); // local primeiro: nunca se perde
-    setProgress(next);
+  const agendarSync = useCallback(() => {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void syncNow(), 1500);
   }, [syncNow]);
 
+  const commit = useCallback((next: Progress) => {
+    const p = gravar(next); // local primeiro: nunca se perde (mesclado com o de outra aba)
+    latest.current = p;
+    setProgress(p);
+    agendarSync();
+  }, [gravar, agendarSync]);
+
   const update = useCallback((fn: (p: Progress) => Progress) => commit(fn(latest.current)), [commit]);
+
+  /** Substitui sem mesclar ("Apagar progresso local"): o que estava salvo sai de verdade, e a sincronização recomeça completa. */
+  const replace = useCallback((next: Progress) => {
+    saveLocal(next);
+    zerarMarcas(safeStorage()); // a próxima sincronização baixa tudo de novo da nuvem
+    ultimoGravado.current = JSON.stringify(next);
+    latest.current = next;
+    setProgress(next);
+    agendarSync();
+  }, [agendarSync]);
+
+  // Outra aba gravou: junta já na memória desta, para a tela mostrar e a próxima gravação partir do mesclado.
+  useEffect(() => {
+    const on = (e: StorageEvent) => {
+      if (e.key !== STORAGE_KEY || !e.newValue) return;
+      const valor = e.newValue;
+      const deOutraAba = loadLocal({ getItem: () => valor, setItem: () => undefined });
+      const p = mergeProgress(latest.current, deOutraAba);
+      latest.current = p;
+      setProgress(p);
+    };
+    window.addEventListener('storage', on);
+    return () => window.removeEventListener('storage', on);
+  }, []);
 
   useEffect(() => {
     if (!supabaseEnabled()) return;
@@ -86,7 +123,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, [syncNow]);
 
   return (
-    <ProgressContext.Provider value={{ progress, update, syncStatus, userEmail, syncNow: () => void syncNow(), replace: commit }}>
+    <ProgressContext.Provider value={{ progress, update, syncStatus, userEmail, syncNow: () => void syncNow(), replace }}>
       {avisoLogin && (
         <div className="aviso-login" role="alert">
           <p>{avisoLogin}</p>
