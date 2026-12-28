@@ -12,6 +12,7 @@ import { SecaoDaRevisaoCodigo } from './revisaoCodigo/RevisaoCodigoScreen';
 import { SecaoDaCentral } from './modelos/SecaoDaCentral';
 import { SecaoDoObservatorio } from './observatorio/SecaoDoObservatorio';
 import { SecaoDoCaderno } from './caderno/SecaoDoCaderno';
+import { SecaoDosPaineis } from './paineis/SecaoDosPaineis';
 import { ListaDeMissoes, PortalFechado, TEXTO_MISSOES } from './missoes/MissoesScreen';
 import { secaoDeMissoes } from './missoes/telaDeMissao';
 import { Stars } from './Stars';
@@ -67,6 +68,7 @@ export function Home({ light }: { light: boolean }) {
       <SecaoDaRevisaoCodigo progress={progress} />
       <SecaoDaCentral />
       <SecaoDoObservatorio />
+      <SecaoDosPaineis />
 
       <SecaoDoCaderno light={light} />
 

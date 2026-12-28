@@ -1,0 +1,3 @@
+/* Janela dos Painéis no AuroraOS: a tela do site, com largura de leitura. Só variáveis do tema. */
+.os-paineis-corpo { max-width: 1100px; }
+.os-paineis-corpo .paineis-svg { background: var(--panel2); }

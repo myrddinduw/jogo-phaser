@@ -24,6 +24,7 @@ export function pedidoDaRota(r: Route): { janela: TipoJanela; params: ParamsJane
     case 'modelos': return { janela: 'modelos', params: {} };
     case 'observatorio': return { janela: 'observatorio', params: {} };
     case 'caderno': return { janela: 'caderno', params: {} };
+    case 'paineis': return { janela: 'paineis', params: {} };
     case 'inicio': return null;
     default: return r.name.startsWith('selecao') ? { janela: 'rh', params: { rota: r } } : null;
   }

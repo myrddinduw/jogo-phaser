@@ -26,6 +26,8 @@ const CentralDeModelos = lazy(() => import('../ui/modelos/CentralDeModelos'));
 const ObservatorioScreen = lazy(() => import('../ui/observatorio/ObservatorioScreen'));
 /** Caderno: no modo leve só o aviso de 📌; no computador o editor e o DuckDB vêm sob demanda. */
 const CadernoScreen = lazy(() => import('../ui/caderno/CadernoScreen'));
+/** Painéis: montar painéis no estilo BI, com as séries prontas (sem DuckDB), baixados só ao abrir a tela. */
+const PaineisScreen = lazy(() => import('../ui/paineis/PaineisScreen'));
 
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
@@ -64,6 +66,7 @@ function Shell() {
         {route.name === 'modelos' && <Suspense fallback={<p className="muted">Carregando a Central de Modelos…</p>}><CentralDeModelos light={light} /></Suspense>}
         {route.name === 'observatorio' && <Suspense fallback={<p className="muted">Abrindo o Observatório…</p>}><ObservatorioScreen light={light} /></Suspense>}
         {route.name === 'caderno' && <Suspense fallback={<p className="muted">Abrindo o Caderno…</p>}><CadernoScreen light={light} /></Suspense>}
+        {route.name === 'paineis' && <Suspense fallback={<p className="muted">Abrindo os Painéis…</p>}><PaineisScreen light={light} /></Suspense>}
         {route.name === 'revisao' && <ReviewScreen key={route.item ?? ''} light={light} item={route.item} />}
         {route.name === 'nivelamento' && <PlacementScreen key={route.distrito ?? 1} distrito={route.distrito ?? 1} />}
         {route.name === 'perfil' && <ProfileScreen />}

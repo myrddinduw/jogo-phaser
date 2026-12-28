@@ -18,10 +18,11 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   etapas no computador e a etapa 1 por toque no celular sem `.wasm`; Observatório: seção da Home, os 4 experimentos e o
   toque no celular sem `.wasm`; Simulado de entrevista técnica em `tests/e2e/simuladoTecnico.cjs`, com o relógio do
   Playwright (`page.clock`): SQL certo na base B, case errado, pausa que congela o relógio, tempo esgotado, relatório,
-  histórico no progresso e o seguinte sem repetir; no celular, as SQL viram escolhas, sem `.wasm`) e
+  histórico no progresso e o seguinte sem repetir; no celular, as SQL viram escolhas, sem `.wasm`; Painéis: seção da Home,
+  recomendada do pedido 1, eixo cortado do pedido 3, contador local e o cartão do pedido 4 por toque no celular sem `.wasm`) e
   `tests/e2e/trilha.cjs` (Trilha de Seleção: Centro com as três salas e o Simulado de entrevista técnica, simulado, case com SQL, história STAR, cartão técnico, modo leve) e
   `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas (com `#/revisao-codigo` e r-01 resolvido no Correio), menu Iniciar, alvos de toque do Clássico e o expediente completo em 1280×720 e 1920×1080 nos três
-  temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Central de Modelos, Observatório, Relatório, crachá
+  temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Central de Modelos, Observatório, Painéis, Relatório, crachá
   exportando e importando, promoção que abre o Portal, e a missão de ponta a ponta: "Chamado aberto" da Sessão de hoje →
   Pipeline, Portal → "Ver pedido de acesso pendente" → m-01 resolvida → leitura, Correio (Chamados do Portal) → m-02 no Pipeline,
   fechar e reabrir por `#/missao/m-02` na mesma etapa, Servidor com consulta em `controle_cargas`, Terminal com as
@@ -166,6 +167,14 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   `central.ts` (as 5 etapas previsão → ação → explicação, leituras em regra de bolso, etapas feitas só no aparelho em
   `detetive.modelos.etapas`); telas em `src/ui/modelos/` (gráficos em SVG próprio, role="img" com os números),
   carregadas sob demanda, sem DuckDB. Testes: `tests/modelos.test.ts` (casos feitos à mão) e `tests/centralModelos.test.ts`
+- Painéis (ideia 13; `#/paineis`, seção na Home, janela `paineis` na mesa do AuroraOS): montar o painel de 8 pedidos no
+  estilo BI (medida, dimensão, gráfico e, quando cabe, ordenação, eixo no zero e contagem ao lado) e ler a crítica, com a
+  escolha recomendada ao lado de um exemplo que engana. Lógica pura em `src/paineis/` — `pedidos.ts` (pedidos, recomendada e
+  `armadilha` de cada um), `critica.ts` (`REGRAS`, uma por armadilha: eixo cortado, pizza com fatias demais, média sem
+  contagem, linha em categoria, soma de taxas, dois eixos…; `criticar` dá o veredito) e `feitos.ts` (contador só no
+  aparelho, `detetive.paineis.feitos`); séries do Banco Aurora (semente 1) prontas em `dadosPaineis.ts`, geradas por
+  `calculo.ts` e conferidas em `tests/paineisDados.test.ts` (`GERAR_PAINEIS=1` reescreve). Telas em `src/ui/paineis/`
+  (SVG próprio com `<title>`/`<desc>`), carregadas sob demanda, sem DuckDB. Testes: `tests/paineis.test.ts`
 - `content/cases/*.yaml` — cases da Sala de Cases; `content/entrevista/*.yaml` — modelos STAR, perguntas comportamentais
   e cartões técnicos
 - `tests/node/duckNode.ts` — DuckDB em Node para testes
