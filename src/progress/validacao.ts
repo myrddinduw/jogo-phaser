@@ -4,7 +4,7 @@
  * corrompido, de uma versão com bug) sai antes de chegar às telas, que contam com os tipos de model.ts: um evento sem
  * `conceitos` ou uma história sem `updatedAt` derrubava o app inteiro.
  */
-import { ehListaDeTextos, type CaseRecord, type Historia, type Nivelamento, type Progress, type ProgressEvent, type ReviewItem } from './model';
+import { ehListaDeTextos, type CaseRecord, type Historia, type Nivelamento, type Progress, type ProgressEvent, type ResumoGestao, type ReviewItem } from './model';
 
 const objeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const texto = (x: unknown): x is string => typeof x === 'string' && x.length > 0;
@@ -40,6 +40,13 @@ export function historiaValida(id: string, h: unknown): h is Historia {
     && ehListaDeTextos(h.palavrasChave) && texto(h.updatedAt) && opcional(h.apagada, booleano);
 }
 
+/** Resumo para a gestão (E4): texto livre, data e, opcional, a lista de conferência como booleanos. */
+export function resumoValido(id: string, r: unknown): r is ResumoGestao {
+  if (!objeto(r)) return false;
+  return r.caseId === id && textoLivre(r.texto) && texto(r.updatedAt)
+    && opcional(r.conferencia, (c) => Array.isArray(c) && c.every(booleano));
+}
+
 export function nivelamentoValido(n: unknown): n is Nivelamento {
   if (!objeto(n)) return false;
   return ehListaDeTextos(n.concepts) && texto(n.updatedAt)
@@ -68,10 +75,11 @@ export function sanearProgresso(bruto: unknown): Saneado {
   const records = soOsValidos<CaseRecord>(p.records, registroValido);
   const reviews = soOsValidos<ReviewItem>(p.reviews, revisaoValida);
   const historias = soOsValidos<Historia>(p.historias, historiaValida);
+  const resumos = soOsValidos<ResumoGestao>(p.resumos, resumoValido);
   const eventos = Array.isArray(p.events) ? p.events : [];
   const events = eventos.filter(eventoValido);
   const placementOk = p.placement === undefined || p.placement === null || nivelamentoValido(p.placement);
-  const descartados = records.descartados + reviews.descartados + historias.descartados + (eventos.length - events.length)
+  const descartados = records.descartados + reviews.descartados + historias.descartados + resumos.descartados + (eventos.length - events.length)
     + (placementOk ? 0 : 1) + (p.events !== undefined && !Array.isArray(p.events) ? 1 : 0);
   const progress: Progress = {
     records: records.validos, reviews: reviews.validos,
@@ -80,6 +88,8 @@ export function sanearProgresso(bruto: unknown): Saneado {
   };
   // promocoesVistas só entra quando é lista de textos (ausente = nenhuma; valor estranho é descartado).
   if (ehListaDeTextos(p.promocoesVistas)) progress.promocoesVistas = [...p.promocoesVistas];
+  // resumos (E4) só entra quando o progresso traz o campo (ausente = nenhum resumo).
+  if (p.resumos !== undefined && p.resumos !== null) progress.resumos = resumos.validos;
   return { progress, descartados };
 }
 

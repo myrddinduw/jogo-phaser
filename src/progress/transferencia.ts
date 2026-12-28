@@ -117,7 +117,7 @@ export async function lerProgressoComAviso(texto: string, now = new Date()): Pro
   // contam com os tipos). Depois, a migração das revisões, como no carregamento local.
   const { progress, descartados } = sanearProgresso(p);
   const out = migrarRevisoes(progress, now);
-  const vazio = !Object.keys(out.records).length && !Object.keys(out.reviews).length && !out.events.length && !Object.keys(out.historias).length && !out.placement;
+  const vazio = !Object.keys(out.records).length && !Object.keys(out.reviews).length && !out.events.length && !Object.keys(out.historias).length && !Object.keys(out.resumos ?? {}).length && !out.placement;
   if (vazio && descartados) throw new Error('Os registros deste progresso estão corrompidos: nada pôde ser aproveitado. Gere o código ou o arquivo de novo no outro aparelho.');
   return { progresso: out, aviso: avisoDeDescartados(descartados) };
 }

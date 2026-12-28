@@ -2,7 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ehListaDeTextos, emptyProgress, localDay, eventId, UPDATED_AT_MIGRACAO, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, diaDoNivelamento, migrarRevisoes, type CaseRecord, type Nivelamento, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
 import { gravarMarcas, lerMarcas, type MarcasSync } from './marcasSync';
-import { avisoDeDescartados, eventoValido, historiaValida, nivelamentoValido, registroValido, revisaoValida } from './validacao';
+import { avisoDeDescartados, eventoValido, historiaValida, nivelamentoValido, registroValido, resumoValido, revisaoValida } from './validacao';
+import { mergeResumos } from './resumos';
 
 export { eventId };
 
@@ -102,7 +103,8 @@ export function mergeNivelamento(a: Nivelamento | null | undefined, b: Nivelamen
 /**
  * Junta o progresso de dois aparelhos: registros de caso campo a campo (mergeRecord), revisões e nivelamento pelo
  * mais recente; eventos se somam (união); histórias pela versão mais recente (mergeHistoria); promoções vistas se
- * somam (união ordenada; o campo só aparece se um dos lados o tem). Nada se perde.
+ * somam (união ordenada; o campo só aparece se um dos lados o tem); resumos para a gestão pelo mais recente de cada
+ * item (mergeResumo). Nada se perde.
  */
 export function mergeProgress(a: Progress, b: Progress): Progress {
   const records: Record<string, CaseRecord> = {};
@@ -120,6 +122,8 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     historias,
   };
   if (a.promocoesVistas || b.promocoesVistas) out.promocoesVistas = [...new Set([...a.promocoesVistas ?? [], ...b.promocoesVistas ?? []])].sort();
+  const resumos = mergeResumos(a.resumos, b.resumos);
+  if (resumos) out.resumos = resumos;
   return out;
 }
 
@@ -148,6 +152,7 @@ export function toRows(p: Progress, userId: string): ProgressRow[] {
   for (const r of Object.values(p.records)) rows.push({ user_id: userId, item_id: `rec:${r.caseId}`, data: r, updated_at: r.updatedAt });
   for (const r of Object.values(p.reviews)) rows.push({ user_id: userId, item_id: `rev:${r.caseId}`, data: r, updated_at: r.updatedAt });
   for (const h of Object.values(p.historias ?? {})) rows.push({ user_id: userId, item_id: `hist:${h.id}`, data: h, updated_at: h.updatedAt });
+  for (const r of Object.values(p.resumos ?? {})) rows.push({ user_id: userId, item_id: `res:${r.caseId}`, data: r, updated_at: r.updatedAt });
   if (p.placement) rows.push({ user_id: userId, item_id: 'placement', data: p.placement, updated_at: p.placement.updatedAt });
   // Promoções vistas: uma linha só, juntada por união no pull (mergeProgress), então a data não decide nada.
   // Um aparelho com a versão antiga não lê nem regrava essa linha (o upsert é por item).
@@ -164,6 +169,7 @@ export function fromRows(rows: Pick<ProgressRow, 'item_id' | 'data'>[]): Progres
     if (id.startsWith('rec:')) { if (registroValido(id.slice(4), row.data)) p.records[id.slice(4)] = row.data; else descartados++; }
     else if (id.startsWith('rev:')) { if (revisaoValida(id.slice(4), row.data)) p.reviews[id.slice(4)] = row.data; else descartados++; }
     else if (id.startsWith('hist:')) { if (historiaValida(id.slice(5), row.data)) p.historias[id.slice(5)] = row.data; else descartados++; }
+    else if (id.startsWith('res:')) { if (resumoValido(id.slice(4), row.data)) (p.resumos ??= {})[id.slice(4)] = row.data; else descartados++; }
     else if (id === 'placement') { if (nivelamentoValido(row.data)) p.placement = row.data; else descartados++; }
     else if (id === 'promocoes' && ehListaDeTextos(row.data)) p.promocoesVistas = [...row.data];
   }
