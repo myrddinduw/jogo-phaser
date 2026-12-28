@@ -12,7 +12,8 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   mapa, d3-02 com duas mini-tabelas no celular, trava do produto acidental; missões de dados: Portal fechado e "Missão
   não encontrada" sem progresso, seção da Home, m-02 inteira no computador e "Próxima missão →", última decisão do
   m-04 revelada, m-01 só de escolha no celular sem `.wasm`; trilha expressa: seção da Home, `#/expressa`, x-01 resolvido
-  fora da revisão e a trilha com 📌 no celular sem `.wasm`) e
+  fora da revisão e a trilha com 📌 no celular sem `.wasm`; modo Seleção: ligar, Dia 1 de 14 com 4 itens, pausar e
+  retomar, a questão da Sala de Testes feita, o widget do AuroraOS e o celular) e
   `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve) e
   `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas, menu Iniciar, alvos de toque do Clássico e o expediente completo em 1280×720 e 1920×1080 nos três
   temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Relatório, crachá
@@ -84,6 +85,13 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   ao toque, o que falta (`avisosDoMapa`/`textoComoAbrir` em `src/progress/desbloqueio.ts`: os conceitos que faltam
   pelo título do cartão e o Nivelamento do distrito anterior). O Phaser escuta toques na janela inteira: a entrada fica desligada com o mapa
   desmontado (`mapaJogo.ts`)
+- Modo Seleção (`src/progress/planoSelecao.ts`, painel na `SessaoDeHoje`, que o widget do AuroraOS reaproveita): plano
+  opcional de 14 dias; cada dia sorteia e guarda em `Progress.planoSelecao.dias` 1 `apt:<categoria>` (1 questão,
+  `#/selecao/treino/<cat>/selecao`), 1 `tec:<cartão>` (vencido ou novo), 1 caso do D1–D3 já resolvido (revisão em
+  variante; antes de vencer, `filaComAntecipada` na Revisão) e 1 `star:<pergunta>` (`#/selecao/entrevista/treinar/<id>`).
+  Revisão vencida primeiro, nada repete em 3 dias seguidos, categoria sem item cai para Sala de Testes/Entrevista; no
+  celular o caso vira um que roda nele ou fica 📌. "Dia N" = dias em que a sessão abriu com o plano ligado (pausar não
+  perde nada). Mescla `mergePlano` (união dos dias; linha `selecao` na nuvem, enviada sempre); `resumoDoPlano` no fim
 - `src/aptidao/` — Sala de Testes (Trilha de Seleção): geradores de questões de raciocínio, simulado, treino e revisão `apt:`
 - `src/selecao/` — Sala de Cases (`cases.ts`, `casesUi.ts`), Sala de Entrevista (`entrevista.ts`, `entrevistaUi.ts`) e
   resumo do Centro de Seleção (`centro.ts`); `src/data/setores/` — bases fictícias de cada setor dos cases
