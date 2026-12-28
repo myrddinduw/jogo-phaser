@@ -701,7 +701,7 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   check(await svg1.locator('title').count() === 1 && (await svg1.locator('desc').textContent()).includes('Contagem por faixa: de 0,00 a 0,05:'),
     'Observatório 1: gráfico com título e descrição com os números');
   await obs.locator('#obs-n-falsos').fill('2000');
-  await obs.waitForSelector('#obs-falsos-positivos >> text=com 2.000 clientes por grupo');
+  await obs.waitForSelector('#obs-falsos-positivos figcaption:has-text("com 2.000 clientes por grupo")');
   check(true, 'Observatório 1: o controle deslizante refaz a simulação com 2.000 clientes por grupo');
   await obs.click('#obs-teste-ab >> text=Crédito Pessoal Fácil × Pix Parcelado');
   await obs.click('#obs-teste-ab >> text=Com frequência: mais de 10% das vezes');
@@ -727,7 +727,7 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   }
   check(await obsCel.locator('.obs-explicacao').count() === 4 && await obsCel.locator('.obs-svg').count() >= 5, 'celular: os 4 experimentos do Observatório rodam por toque');
   await obsCel.locator('#obs-limite-central .obs-controle button:has-text("5")').tap();
-  await obsCel.waitForSelector('#obs-limite-central >> text=Médias de 5 compras');
+  await obsCel.waitForSelector('#obs-limite-central figcaption:has-text("Médias de 5 compras")');
   check(pesadosObs.length === 0, `celular: o Observatório no modo leve não baixa .wasm, DuckDB nem editor (${pesadosObs.join(', ')})`);
   await obsCelCtx.close();
 

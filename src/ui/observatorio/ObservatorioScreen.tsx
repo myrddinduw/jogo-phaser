@@ -157,7 +157,7 @@ function TesteAB() {
         <>
           <p className="obs-destaque">p-valor da permutação: <strong>{fmtP(r.permutacao.pValor)}</strong> · teste z: <strong>{fmtP(r.z.pValor)}</strong></p>
           <GraficoHistograma id="obs-h-ab" titulo={`Diferenças de taxa em ${fmtNum(EMBARALHAMENTOS, 0)} embaralhamentos`}
-            resumo={`Diferença real: ${pts(r.z.diferenca)}. ${fmtNum(r.permutacao.extremos, 0)} de ${fmtNum(EMBARALHAMENTOS, 0)} embaralhamentos deram diferença tão grande ou maior, nos dois sentidos (barras em destaque).`}
+            resumo={`Diferença real: ${fmtNum(r.z.diferenca * 100, 1)} pontos percentuais. ${fmtNum(r.permutacao.extremos, 0)} de ${fmtNum(EMBARALHAMENTOS, 0)} embaralhamentos deram diferença tão grande ou maior, nos dois sentidos (barras em destaque).`}
             h={r.histograma} formatarX={pts}
             destaque={(i) => Math.min(Math.abs(r.histograma.limites[i]), Math.abs(r.histograma.limites[i + 1])) >= Math.abs(r.z.diferenca) - 1e-12}
             marcas={[{ x: r.z.diferenca, rotulo: 'real' }, { x: -r.z.diferenca, rotulo: 'espelho' }]} />

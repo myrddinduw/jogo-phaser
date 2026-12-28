@@ -109,6 +109,14 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   revisão espaçada (`recordResult`/`migrarRevisoes`) e não tem janela no AuroraOS (nem link no Centro de Seleção, que
   também abre na Intranet RH). Cartões em `content/conceitos/expressa.yaml`, cada um no andar em que o conceito vai
   morar (`distrito` por cartão): para os casos x-NN contarem no domínio do D4–D6, some `allExpressa()` aos casos
+- `src/observatorio/` — Observatório (`#/observatorio`, seção da Home, janela `observatorio` do AuroraOS na mesa desde o
+  começo; tela em `src/ui/observatorio/`, carregada sob demanda): estatística por simulação em JS puro, sem DuckDB.
+  4 experimentos prever → simular → explicar (`experimentos.ts`): falsos positivos com p < 0,05 (controle de tamanho
+  da amostra), lei dos grandes números (n = 20, 200, 2.000), teorema central do limite e teste A/B nas `ofertas`
+  (permutação × teste z de duas proporções). Simulações com semente (`criarRng`) em `simulacao.ts`, normal em
+  `normal.ts`; contagens das campanhas guardadas em `dadosAB.ts` (o celular não gera o banco) e conferidas contra o
+  gerador em `tests/observatorio.test.ts`. Gráficos SVG próprios com `<title>`, `<desc>` e legenda com os números.
+  Nada vai para o progresso
 - `content/missoes/*.yaml` — missões de dados (`allMissoes`, `missaoById`; fora de `allCases()`); telas em
   `src/ui/missoes/` (`#/missoes`, `#/missao/<id>`; decisões puras em `telaDeMissao.ts`, inclusive
   `estadoDaTelaDeMissao`, que o Pipeline também usa)
