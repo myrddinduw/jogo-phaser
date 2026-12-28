@@ -90,7 +90,9 @@ describe('mapa: o que falta para abrir cada prédio trancado', () => {
   it('sem progresso: D2 e D3 trancados com o texto do que falta; D1 aberto e distritos sem casos sem aviso', () => {
     const av = avisosDoMapa(emptyProgress(), cases);
     expect([...av.keys()]).toEqual([2, 3]);
-    expect(av.get(3)).toBe('Para abrir a Câmara de Compensação: domine os 6 conceitos da Tesouraria (0/6) e resolva 🎯 Dois saques no mesmo dia em cidades diferentes');
+    expect(av.get(3)).toBe('Para abrir a Câmara de Compensação: domine os 6 conceitos da Tesouraria (0/6) e resolva 🎯 Dois saques no mesmo dia em cidades diferentes. '
+      + 'Faltam: Resumir com COUNT, SUM, AVG, MIN e MAX; COUNT(*), COUNT(coluna) e COUNT(DISTINCT); Um resumo por grupo com GROUP BY e mais 3. '
+      + 'Acerte a revisão dos casos feitos com ajuda ou faça o Nivelamento da Tesouraria.');
   });
   it('com o D2 dominado e o d2-18 resolvido, a Câmara de Compensação abre e sai dos avisos', () => {
     const p = recordResult(withPlacement(emptyProgress(), [...conceitos(1), ...conceitos(2)], agora), 'd1-15', ok, agora);

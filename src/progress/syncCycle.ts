@@ -1,4 +1,5 @@
 import type { Progress } from './model';
+import type { MarcasSync } from './marcasSync';
 import { mergeProgress } from './sync';
 
 export interface SyncCycleDeps {
@@ -6,8 +7,9 @@ export interface SyncCycleDeps {
   getLatest: () => Progress;
   /** Grava o estado mesclado (memória, armazenamento local e tela). */
   commit: (p: Progress) => void;
-  pull: (local: Progress) => Promise<{ progress: Progress; remoteEventIds: Set<string> }>;
-  push: (p: Progress, remoteEventIds: Set<string>) => Promise<void>;
+  pull: (local: Progress) => Promise<{ progress: Progress; remoteEventIds: Set<string>; marcas?: MarcasSync }>;
+  /** `marcas`: as do pull (sincronização incremental), gravadas só depois de o envio dar certo. */
+  push: (p: Progress, remoteEventIds: Set<string>, marcas?: MarcasSync) => Promise<void>;
 }
 
 /**
@@ -16,9 +18,9 @@ export interface SyncCycleDeps {
  * rede respondia (um caso resolvido, um evento novo) não pode ser sobrescrito pela foto antiga.
  */
 export async function syncCycle(deps: SyncCycleDeps): Promise<Progress> {
-  const { progress: remoto, remoteEventIds } = await deps.pull(deps.getLatest());
+  const { progress: remoto, remoteEventIds, marcas } = await deps.pull(deps.getLatest());
   const merged = mergeProgress(deps.getLatest(), remoto);
   deps.commit(merged);
-  await deps.push(merged, remoteEventIds);
+  await deps.push(merged, remoteEventIds, marcas);
   return merged;
 }

@@ -191,3 +191,119 @@ describe('4. duas abas não apagam o progresso uma da outra', () => {
     expect(lidas).toBe(1);
   });
 });
+
+import { enviar, puxarEMesclar } from '../src/progress/sync';
+import { lerMarcas, gravarMarcas, zerarMarcas, type MarcasSync } from '../src/progress/marcasSync';
+import { recordEvent } from '../src/progress/model';
+
+/** Cliente Supabase falso: tabelas em memória, com os filtros que sync.ts usa, e o registro das consultas. */
+function supabaseFalso() {
+  const tabelas: Record<string, Record<string, unknown>[]> = { progresso: [], eventos: [] };
+  const consultas: { tabela: string; ops: string[] }[] = [];
+  const enviados: { tabela: string; linhas: Record<string, unknown>[] }[] = [];
+  const valor = (linha: Record<string, unknown>, col: string): unknown =>
+    col.startsWith('data->>') ? (linha.data as Record<string, unknown>)[col.slice(7)] : linha[col];
+  const sb = {
+    from: (tabela: string) => {
+      const ops: string[] = [];
+      let linhas = [...tabelas[tabela]];
+      const q = {
+        select: (cols: string) => { ops.push(`select ${cols}`); return q; },
+        in: (col: string, v: string[]) => { ops.push(`in ${col}`); linhas = linhas.filter((l) => v.includes(valor(l, col) as string)); return q; },
+        not: (col: string, _op: string, v: string) => { ops.push(`not ${col}`); const lista = v.slice(1, -1).split(','); linhas = linhas.filter((l) => !lista.includes(valor(l, col) as string)); return q; },
+        gte: (col: string, v: string) => { ops.push(`gte ${col} ${v}`); linhas = linhas.filter((l) => (valor(l, col) as string) >= v); return q; },
+        order: (col: string, o?: { ascending?: boolean }) => { ops.push(`order ${col}`); linhas.sort((a, b) => String(valor(a, col)).localeCompare(String(valor(b, col))) * (o?.ascending === false ? -1 : 1)); return q; },
+        range: (de: number, ate: number) => { ops.push(`range ${de}-${ate}`); return Promise.resolve({ data: linhas.slice(de, ate + 1), error: null }); },
+        upsert: (novas: Record<string, unknown>[]) => {
+          enviados.push({ tabela, linhas: novas });
+          const chave = tabela === 'progresso' ? 'item_id' : 'id';
+          for (const n of novas) {
+            const i = tabelas[tabela].findIndex((l) => l[chave] === n[chave]);
+            if (i < 0) tabelas[tabela].push(n); else if (tabela === 'progresso') tabelas[tabela][i] = n;
+          }
+          return Promise.resolve({ error: null });
+        },
+      };
+      consultas.push({ tabela, ops });
+      return q;
+    },
+  };
+  return { sb: sb as unknown as Parameters<typeof puxarEMesclar>[0], tabelas, consultas, enviados };
+}
+
+describe('5. sincronização incremental', () => {
+  const uid = 'u1';
+  const ev = (at: string, caseId: string): ProgressEvent => ({ at, caseId, tipo: 'logica', conceitos: ['x'], modo: 'caso', correto: true, dicas: 0, segundos: 1 });
+  const agora = new Date('2026-12-20T12:00:00.000Z');
+  async function ciclo(f: ReturnType<typeof supabaseFalso>, local: Progress, marcas: MarcasSync, now = agora) {
+    const r = await puxarEMesclar(f.sb, local, marcas, now);
+    const m = await enviar(f.sb, r.progress, uid, r.remoteEventIds, r.marcas, now);
+    return { progress: r.progress, marcas: m };
+  }
+  const enviadosDe = (f: ReturnType<typeof supabaseFalso>, tabela: string) => f.enviados.filter((e) => e.tabela === tabela).flatMap((e) => e.linhas);
+
+  it('primeira vez baixa tudo e envia tudo; depois, sem mudança, não baixa eventos velhos nem reenvia nada', async () => {
+    const f = supabaseFalso();
+    f.tabelas.eventos.push({ user_id: uid, id: 'y', data: ev('2026-12-20T09:00:00.000Z', 'd1-08'), at: '2026-12-20T09:00:00.000Z' });
+    let p = recordResult(emptyProgress(), 'd1-01', { correct: true, hintsUsed: 0 }, new Date('2026-12-20T10:00:00.000Z'));
+    p = recordEvent(p, ev('2026-12-20T10:00:00.000Z', 'd1-01'));
+    const um = await ciclo(f, p, {});
+    expect(f.consultas.some((c) => c.ops.some((o) => o.startsWith('gte')))).toBe(false);
+    expect(enviadosDe(f, 'progresso').map((l) => l.item_id).sort()).toEqual(['rec:d1-01', 'rev:d1-01']);
+    expect(enviadosDe(f, 'eventos')).toHaveLength(1);
+    f.consultas.length = 0; f.enviados.length = 0;
+    await ciclo(f, um.progress, um.marcas, new Date('2026-12-20T12:05:00.000Z'));
+    const consultaEventos = f.consultas.filter((c) => c.tabela === 'eventos');
+    expect(consultaEventos.length).toBeGreaterThan(0);
+    expect(consultaEventos.every((c) => c.ops.includes('gte at 2026-12-20T09:00:00.000Z'))).toBe(true);
+    expect(enviadosDe(f, 'progresso')).toEqual([]);
+    expect(enviadosDe(f, 'eventos')).toEqual([]);
+  });
+
+  it('só envia o que mudou depois do último envio e baixa o evento novo de outro aparelho', async () => {
+    const f = supabaseFalso();
+    const um = await ciclo(f, recordEvent(recordResult(emptyProgress(), 'd1-01', { correct: true, hintsUsed: 0 }, new Date('2026-12-20T10:00:00.000Z')), ev('2026-12-20T10:00:00.000Z', 'd1-01')), {});
+    f.tabelas.eventos.push({ user_id: uid, id: 'x', data: ev('2026-12-20T11:00:00.000Z', 'd1-09'), at: '2026-12-20T11:00:00.000Z' });
+    f.enviados.length = 0;
+    const t = new Date('2026-12-20T12:30:00.000Z');
+    const p = recordEvent(recordResult(um.progress, 'd1-02', { correct: true, hintsUsed: 0 }, t), ev(t.toISOString(), 'd1-02'));
+    const dois = await ciclo(f, p, um.marcas, new Date('2026-12-20T12:31:00.000Z'));
+    expect(enviadosDe(f, 'progresso').map((l) => l.item_id).sort()).toEqual(['rec:d1-02', 'rev:d1-02']);
+    expect(enviadosDe(f, 'eventos').map((l) => (l.data as ProgressEvent).caseId)).toEqual(['d1-02']);
+    expect(dois.progress.events.map((e) => e.caseId)).toContain('d1-09');
+  });
+
+  it('o select do progresso é paginado com range', async () => {
+    const f = supabaseFalso();
+    for (let i = 0; i < 2500; i++) {
+      const id = `c${String(i).padStart(4, '0')}`;
+      f.tabelas.progresso.push({ user_id: uid, item_id: `rec:${id}`, data: { caseId: id, solved: false, hintsUsed: 0, wrongAttempts: 1, updatedAt: '2026-12-01T00:00:00.000Z' }, updated_at: '2026-12-01T00:00:00.000Z' });
+    }
+    const r = await puxarEMesclar(f.sb, emptyProgress(), {}, agora);
+    expect(Object.keys(r.progress.records)).toHaveLength(2500);
+    const paginas = f.consultas.filter((c) => c.tabela === 'progresso');
+    expect(paginas.map((c) => c.ops.find((o) => o.startsWith('range')))).toEqual(['range 0-999', 'range 1000-1999', 'range 2000-2999']);
+  });
+
+  it('uma vez por dia (e depois de zerar as marcas) volta a baixar e enviar tudo', async () => {
+    const f = supabaseFalso();
+    const um = await ciclo(f, recordResult(emptyProgress(), 'd1-01', { correct: true, hintsUsed: 0 }, new Date('2026-12-20T10:00:00.000Z')), {});
+    f.consultas.length = 0; f.enviados.length = 0;
+    await ciclo(f, um.progress, um.marcas, new Date('2026-12-22T09:00:00.000Z'));
+    expect(f.consultas.some((c) => c.ops.some((o) => o.startsWith('gte')))).toBe(false);
+    expect(enviadosDe(f, 'progresso').length).toBeGreaterThan(0);
+  });
+
+  it('marcas guardadas no aparelho por conta; zerar apaga todas', () => {
+    const m = new Map<string, string>();
+    const kv = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    expect(lerMarcas(kv, 'u1')).toEqual({});
+    gravarMarcas(kv, 'u1', { eventosAte: '2026-12-20T10:00:00.000Z' });
+    gravarMarcas(kv, 'u2', { eventosAte: '2026-12-21T10:00:00.000Z' });
+    expect(lerMarcas(kv, 'u1')).toEqual({ eventosAte: '2026-12-20T10:00:00.000Z' });
+    m.set('detetive.sync.v1', '{"u1":{"eventosAte":5}}');
+    expect(lerMarcas(kv, 'u1')).toEqual({});
+    zerarMarcas(kv);
+    expect(lerMarcas(kv, 'u2')).toEqual({});
+  });
+});

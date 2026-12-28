@@ -65,7 +65,11 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   ON." (um `FROM a, b` sem WHERE no Aurora passa de 1,7 milhão de linhas). Mensagens de JOIN: coluna ambígua pede o
   apelido; JOIN sem ON pede o ON. `portability.ts` avisa USING, NATURAL, SEMI/ANTI, FULL, ASOF e POSITIONAL
 - `src/content/` — formato dos casos (`schema.ts`) e carregamento dos YAML
-- `src/progress/` — progresso, estrelas, revisão espaçada, domínio, sync com Supabase (opcional); `missoes.ts`
+- `src/progress/` — progresso, estrelas, revisão espaçada, domínio, sync com Supabase (opcional; incremental pelas
+  marcas de `marcasSync.ts`: eventos só a partir do último `at` visto, envio só do que mudou depois do último envio,
+  completo uma vez por dia e depois de importar; progresso da nuvem paginado); `validacao.ts` descarta itens
+  malformados no carregamento local, na importação e na nuvem; duas abas mesclam antes de gravar (`gravarComMescla`);
+  `ErroDoApp` (raiz do App) oferece exportar e recomeçar; `missoes.ts`
   (`resumoDasMissoes`, `proximaMissao`; no celular, missão com SQL fica "📌 para o computador"). Missão (`ehIdDeMissao`,
   id `m-NN`) grava registro e estrelas, mas nunca entra na revisão espaçada (`recordResult`, `migrarRevisoes`), no
   domínio nem na Sessão de hoje como item

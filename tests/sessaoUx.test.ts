@@ -142,7 +142,7 @@ describe('como abrir o próximo distrito', () => {
     expect(info).toMatchObject({ distrito: 2, anterior: 1, dominados: 1, total: 3, chefe: { id: 'd1-04', titulo: 'O cadastro fantasma' }, chefeResolvido: false, aberto: false });
     expect(info.fracao).toBeCloseTo(1 / 4);
     expect(textoComoAbrir(info)).toMatch(new RegExp(`^${esc('Para abrir a Tesouraria: domine os 3 conceitos da Agência Central (1/3) e resolva 🎯 O cadastro fantasma')}\\. Faltam?: `));
-    expect(textoComoAbrir(info)).toContain('. Faltam: b, c. Acerte a revisão dos casos feitos com ajuda ou faça o Nivelamento da Agência Central.');
+    expect(textoComoAbrir(info)).toContain('. Faltam: b; c. Acerte a revisão dos casos feitos com ajuda ou faça o Nivelamento da Agência Central.');
   });
   it('com tudo feito, fica aberto; só falta o chefe ou só faltam conceitos', () => {
     let p = withPlacement(emptyProgress(), ['a', 'b', 'c'], d(TODAY));

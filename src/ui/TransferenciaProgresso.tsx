@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useProgress } from '../progress/useProgress';
 import { arquivoDeProgresso, codigoDeProgresso, juntarImportado, lerProgressoComAviso, nomeDoArquivo, resumoDaImportacao, textoDoResumo } from '../progress/transferencia';
 import { baixarTexto, copyCsv } from './exportCsv';
+import { zerarMarcas } from '../progress/marcasSync';
+import { safeStorage } from '../progress/store';
 
 /**
  * Levar o progresso para outro aparelho sem conta: baixar um arquivo .json ou gerar um código DD1. para colar no
@@ -34,6 +36,8 @@ export function TransferenciaProgresso() {
       // Junta sobre o progresso de agora, não sobre o capturado antes dos awaits.
       let resumo = '';
       update((atual) => { const depois = juntarImportado(atual, importado); resumo = textoDoResumo(resumoDaImportacao(atual, depois)); return depois; });
+      // Itens importados podem ser mais antigos que as marcas da sincronização incremental: a próxima é completa.
+      zerarMarcas(safeStorage());
       setStatus(descartados ? `${resumo} ${descartados}` : resumo);
       setColado(''); setArquivo(null);
     } catch (e) {

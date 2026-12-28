@@ -79,7 +79,8 @@ function textoDoQueFalta(info: ComoAbrir): string {
   const titulos = info.faltam.map((k) => conceptCard(k)?.titulo ?? k);
   const nomeados = titulos.slice(0, MAX_FALTAM_NOMEADOS);
   const resto = titulos.length - nomeados.length;
-  const lista = resto > 0 ? `${nomeados.join(', ')} e mais ${resto}` : nomeados.join(', ');
+  // "; " separa: os títulos têm vírgulas ("Resumir com COUNT, SUM, AVG, MIN e MAX").
+  const lista = resto > 0 ? `${nomeados.join('; ')} e mais ${resto}` : nomeados.join('; ');
   const falta = `${titulos.length === 1 ? 'Falta' : 'Faltam'}: ${lista}.`;
   const nivelamento = placementOf(info.anterior)
     ? ` Acerte a revisão dos casos feitos com ajuda ou faça o Nivelamento ${com('de', info.anterior)}.`

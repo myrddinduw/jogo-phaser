@@ -3,6 +3,7 @@ import type { Progress } from './model';
 import { gravarComMescla, loadLocal, safeStorage, saveLocal, STORAGE_KEY } from './store';
 import { currentUserId, getSupabase, mergeProgress, pullAndMerge, push, supabaseEnabled } from './sync';
 import { syncCycle } from './syncCycle';
+import { zerarMarcas } from './marcasSync';
 import { authParamsIn, finishLoginRedirect } from '../app/router';
 import { avisoDoLinkDeLogin, type ErroDeLogin } from './loginLink';
 
@@ -45,8 +46,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       await syncCycle({
         getLatest: () => latest.current,
         commit: (merged) => { const p = gravar(merged); latest.current = p; setProgress(p); },
-        pull: pullAndMerge,
-        push: (p, ids) => push(p, uid, ids),
+        pull: (local) => pullAndMerge(local, { kv: safeStorage(), uid }),
+        push: (p, ids, marcas) => push(p, uid, ids, { kv: safeStorage(), uid }, marcas),
       });
       setSyncStatus('sincronizado');
     } catch {
@@ -68,9 +69,10 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback((fn: (p: Progress) => Progress) => commit(fn(latest.current)), [commit]);
 
-  /** Substitui sem mesclar ("Apagar progresso local"): o que estava salvo sai de verdade. */
+  /** Substitui sem mesclar ("Apagar progresso local"): o que estava salvo sai de verdade, e a sincronização recomeça completa. */
   const replace = useCallback((next: Progress) => {
     saveLocal(next);
+    zerarMarcas(safeStorage()); // a próxima sincronização baixa tudo de novo da nuvem
     ultimoGravado.current = JSON.stringify(next);
     latest.current = next;
     setProgress(next);
