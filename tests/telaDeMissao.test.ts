@@ -37,7 +37,7 @@ tipo: investigacao
 conceitos: [select-colunas]
 area: cadastro
 remetente: Marketing · Campanhas
-ambiente: ${ordem === 2 ? 'homologacao' : 'portal'}
+ambiente: ${ordem === 2 ? 'homologacao' : 'producao'}
 chamado: CH-900${ordem}
 historia: h
 pergunta: p
@@ -100,7 +100,7 @@ describe('seção de missões e Sessão de hoje', () => {
 
 describe('tela da missão', () => {
   it('cabeçalho: missão, chamado, remetente e o selo do ambiente', () => {
-    expect(cabecalhoDaMissao(m1)).toBe('Missão 1 · CH-9001 · Marketing · Campanhas · PORTAL DE DADOS');
+    expect(cabecalhoDaMissao(m1)).toBe('Missão 1 · CH-9001 · Marketing · Campanhas · PRODUÇÃO · LEITURA');
     expect(cabecalhoDaMissao(m2)).toBe('Missão 2 · CH-9002 · Marketing · Campanhas · HOMOLOGAÇÃO');
   });
 

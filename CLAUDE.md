@@ -111,8 +111,13 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   confidencial com missão não resolvida mostra "Ver pedido de acesso pendente" → Pipeline) e "Chamados das áreas"; Pipeline
   (`src/os/pipeline/`) = esteira das etapas (`esteiraDaMissao`, lida da etapa guardada no aparelho por `ouvirEtapas`) com
   a `CaseScreen` embaixo — a missão só é jogada aqui; Correio (pasta "Chamados do Portal") e Portal só levam até ela;
-  Servidor (`src/os/servidor/`) = Terminal com o selo do ambiente, rascunho próprio e tabelas por camada (lê tudo: o
-  acesso pedido no Portal é narrativa)
+  Servidor (`src/os/servidor/`) = Terminal com o selo do ambiente, rascunho próprio e tabelas por camada; antes de
+  executar, `erroDePermissao` (`permissao.ts`, tabelas da consulta por `tabelasCitadas` de `src/engine/tabelasCitadas.ts`,
+  sem strings nem comentários) recusa tabela confidencial com o pedido ainda sem resposta (`acessoDaTabela` =
+  'solicitar'): "Sem permissão de leitura em <tabela>. O acesso depende do pedido no Portal de Dados." O Terminal comum
+  não confere acesso (as tabelas de camada só aparecem nele com as missões abertas)
+- Manual do Analista (`src/os/manual/`): cartões de conceito por andar e o glossário do banco (`glossario.ts`: verbetes
+  de até duas frases, sem norma e sem algarismo na definição, `tests/os/glossario.test.ts`), com a mesma busca
 - Janela nova = `src/os/apps/<tipo>.tsx` com `export default` recebendo `PropsConteudoJanela` (`params`, `abrir`,
   `fechar`, `ativa`), o tipo em `TIPOS_JANELA` (`janelas/tipos.ts`) e em `APPS`; CSS próprio com classes `os-<tipo>-…` e
   só as variáveis de `variaveisDoTema` (nada de cor fixa). `tests/os/integracao.test.ts` exige um arquivo por tipo e
@@ -127,7 +132,10 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   `hashchange`) também (`acaoDaPonte(hash, comeco, 'popstate')`). O `window.scrollTo(0, 0)` das telas do site vira topo do corpo
   da janela ativa (`rolagem.ts`, áreas com `data-rolagem-principal`)
 - Carreira (`src/progress/carreira.ts`): fase, cargo e selo do ambiente são **calculados** do progresso
-  (`estadoDaCarreira`); o único dado novo no progresso é `promocoesVistas` (união na mescla e na importação). Concluir a
+  (`estadoDaCarreira`). Selos = ambientes reais: TREINAMENTO (fase 1, sandbox), HOMOLOGAÇÃO (2) e PRODUÇÃO · LEITURA
+  (3 a 6). `passagem` de cada fase (`passagemDaFase`, no Meu crachá): a fase 3 é a **efetivação** (sai do estágio,
+  conversa `promocao-1`), a 5 a promoção a Pleno, a 6 **mudança de trilha** (Analista → Cientista), sem conversa;
+  textos sem lei nem prazo; o único dado novo no progresso é `promocoesVistas` (união na mescla e na importação). Concluir a
   conversa de promoção (`concluirPromocao`) marca a promoção vista e põe as perguntas técnicas na revisão (`tec:…`).
   Desbloqueio único das missões: `missoesAbertas(p, cases)` = fase ≥ 3 (D3 dominado + d3-18 resolvido), no site, no
   celular e no AuroraOS, **sem depender da conversa de promoção**; `comoAbrirMissoes` dá o texto do que falta ("Para
@@ -200,8 +208,9 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 1. Um YAML por missão em `content/missoes/` (nome `NN-titulo-curto.yaml`, `NN` = número do id e da `ordem`). Formato
    em `src/content/schema.ts` (`parseMissao` = `parseCase` mais as regras abaixo); copie uma missão parecida.
 2. Campos: os de um caso `investigacao` com `id` `m-NN`, `distrito: 0`, `area` escrita no YAML e `etapas` (2 ou mais),
-   mais `remetente` (área ou equipe, nunca pessoa com nome, ex.: "Produtos · Pix"), `ambiente` (`portal` ou
-   `homologacao`, selo de `ROTULO_AMBIENTE`) e `chamado` (`CH-NNNN`, único). Sem nivelamento, sem chefe, sem a regra
+   mais `remetente` (área ou equipe, nunca pessoa com nome, ex.: "Produtos · Pix"), `ambiente` (`producao` =
+   produção somente leitura, ou `homologacao`; selo de `ROTULO_AMBIENTE`; o valor antigo `portal` ainda é lido como
+   `producao` — o Portal de Dados é aplicativo, não ambiente) e `chamado` (`CH-NNNN`, único). Sem nivelamento, sem chefe, sem a regra
    de 3 casos por conceito; conceitos só de cartões que já existem.
 3. Etapas: sem `tipo` (ou `tipo: sql`) é a etapa de consulta de sempre (`pergunta`, `consulta_oficial`, `correcao`);
    `tipo: escolha` (só em missão) tem `pergunta`, `opcoes` (≥ 2, distintas), `resposta`, `por_que` de cada opção errada

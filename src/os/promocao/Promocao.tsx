@@ -1,5 +1,5 @@
 /**
- * Conversa com a gerência (promoção): uma cerimônia, sem reprovação. Mostra o que quem joga domina por andar e as
+ * Conversa com a gerência (efetivação ou promoção): uma cerimônia, sem reprovação. Mostra o que quem joga domina por andar e as
  * perguntas do roteiro; ao concluir, as perguntas técnicas entram na revisão espaçada e a promoção fica marcada como vista.
  */
 import { useState } from 'react';
@@ -22,7 +22,7 @@ export function Promocao({ abrir, fechar }: PropsConteudoJanela) {
     const r = ROTEIROS[concluida];
     return (
       <div className="os-promocao os-promocao-fim">
-        <h2>Parabéns: agora seu cargo é {r.novoCargo} 🎉</h2>
+        <h2>{r.fim}</h2>
         <p>As perguntas da conversa foram para a sua revisão. Elas voltam na Agenda nos próximos dias.</p>
         <p className="os-promocao-anuncio">📣 {r.anuncio}</p>
         <div className="os-promocao-acoes">

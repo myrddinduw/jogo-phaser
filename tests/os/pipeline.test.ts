@@ -16,7 +16,7 @@ tipo: investigacao
 conceitos: [select-colunas]
 area: cadastro
 remetente: Governança de Dados
-ambiente: portal
+ambiente: producao
 chamado: CH-100${ordem}
 historia: h
 pergunta: p

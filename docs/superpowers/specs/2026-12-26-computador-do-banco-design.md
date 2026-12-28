@@ -109,7 +109,7 @@ Promoções: uma conversa de "promoção" ao fim das fases 2, 4 e 6, com pergunt
 cartões técnicos e a Sala de Entrevista). A primeira promoção (fim da fase 2) acontece quando o D3 está dominado e o
 chefe d3-18 resolvido, e é ela que abre o Portal de Dados.
 
-O ambiente aparece sempre na barra de tarefas (TREINAMENTO, HOMOLOGAÇÃO, PRODUÇÃO SOMENTE LEITURA). Nas fases 1–2 o
+O ambiente aparece sempre na barra de tarefas (TREINAMENTO, HOMOLOGAÇÃO, PRODUÇÃO · LEITURA; o Portal de Dados é aplicativo, não ambiente). Nas fases 1–2 o
 selo é narrativa: os dados e as respostas dos casos continuam os de hoje (nada de mascarar nomes que os casos usam).
 
 Encaixe com os distritos que já estão planejados em `src/map/districts.ts` (D4 Arquivo Morto: datas, textos e

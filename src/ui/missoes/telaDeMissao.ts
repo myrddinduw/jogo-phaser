@@ -45,7 +45,7 @@ export function chamadoDaSessao(p: Progress, cases: Case[], missoes: Case[], lig
   return proximaMissao(p, missoes, light);
 }
 
-/** "Missão 1 · CH-1201 · Marketing · Campanhas · PORTAL DE DADOS". */
+/** "Missão 1 · CH-1201 · Marketing · Campanhas · PRODUÇÃO · LEITURA". */
 export function cabecalhoDaMissao(c: Case): string {
   if (!c.missao) return `Caso ${c.ordem}`;
   return `Missão ${c.ordem} · ${c.missao.chamado} · ${c.missao.remetente} · ${ROTULO_AMBIENTE[c.missao.ambiente]}`;

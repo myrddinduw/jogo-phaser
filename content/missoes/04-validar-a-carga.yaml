@@ -6,7 +6,7 @@ tipo: investigacao
 conceitos: [having, qualidade-dados, anti-join]
 area: engenharia
 remetente: "Engenharia de Dados · Cargas"
-ambiente: portal
+ambiente: producao
 chamado: CH-1204
 dificuldade: 2
 minutos: 15

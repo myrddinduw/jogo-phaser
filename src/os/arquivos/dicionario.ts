@@ -142,7 +142,7 @@ export const DICIONARIO: Record<string, { descricao: string; colunas: Record<str
   bruta_pix_carga: {
     descricao: 'Camada bruta: o arquivo do Pix como chegou da fonte, antes da validação. Tem linhas repetidas, datas impossíveis e contas que não existem.',
     colunas: {
-      codigo_pix: { oQueE: 'Código do Pix; deveria ser único, e o mesmo código repetido indica linha duplicada no arquivo.' },
+      codigo_pix: { oQueE: 'Identificador do Pix; deveria ser único, e o mesmo identificador repetido indica linha duplicada no arquivo.' },
       conta_id: { oQueE: 'Conta movimentada (liga com contas.id); algumas não têm par.', chave: 'FK' },
       data_movimento: { oQueE: 'Dia do movimento; deveria ser o dia da carga, e há datas no futuro.' },
       valor: { oQueE: 'Valor do Pix, em reais.' },

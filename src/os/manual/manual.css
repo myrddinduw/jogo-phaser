@@ -8,3 +8,8 @@
 .os-manual-item:hover { border-color: var(--accent); }
 .os-manual-trancado { cursor: default; opacity: 0.75; }
 .os-manual-trancado:hover { border-color: var(--line); }
+.os-manual-glossario h3 { margin: 16px 0 6px; }
+.os-manual-glossario dl { margin: 0; display: grid; gap: 6px; }
+.os-manual-verbete { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.os-manual-verbete dt { font-weight: 600; }
+.os-manual-verbete dd { margin: 2px 0 0; color: var(--muted); }

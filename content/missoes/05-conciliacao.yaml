@@ -6,7 +6,7 @@ tipo: investigacao
 conceitos: [having, inner-join, cardinalidade]
 area: cartoes
 remetente: "Contabilidade · Fechamento"
-ambiente: portal
+ambiente: producao
 chamado: CH-1205
 dificuldade: 3
 minutos: 15

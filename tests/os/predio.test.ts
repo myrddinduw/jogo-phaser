@@ -58,7 +58,7 @@ describe('Relatório do expediente', () => {
   it('linha de carreira: cargo, selo e o que falta para a fase seguinte', () => {
     expect(linhaDeCarreira(estadoDaCarreira(emptyProgress(), cases)))
       .toMatch(/^Estágio em Dados · TREINAMENTO · Próxima fase: Para abrir a Câmara de Compensação: /);
-    expect(linhaDeCarreira({ fase: 6, cargo: 'Cientista de Dados Pleno', selo: 'PRODUÇÃO SOMENTE LEITURA', promocaoPendente: null, proxima: null }))
-      .toBe('Cientista de Dados Pleno · PRODUÇÃO SOMENTE LEITURA');
+    expect(linhaDeCarreira({ fase: 6, cargo: 'Cientista de Dados Pleno', selo: 'PRODUÇÃO · LEITURA', promocaoPendente: null, proxima: null }))
+      .toBe('Cientista de Dados Pleno · PRODUÇÃO · LEITURA');
   });
 });

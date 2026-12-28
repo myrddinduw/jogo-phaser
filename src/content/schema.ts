@@ -53,10 +53,15 @@ export interface EtapaSql {
 export interface EtapaEscolha { tipo: 'escolha'; titulo?: string; pergunta: string; opcoes: string[]; resposta: number; porQue: PorQue; explicacao: string }
 export type Etapa = EtapaSql | EtapaEscolha;
 
-/** Ambiente em que a missão acontece (selo mostrado no chamado); os rótulos são os selos de FASES (carreira.ts). */
-export const AMBIENTES = ['portal', 'homologacao'] as const;
+/**
+ * Ambiente em que a missão acontece (selo mostrado no chamado); os rótulos são os selos de FASES (carreira.ts).
+ * `producao` = produção somente leitura. O Portal de Dados é um aplicativo, não um ambiente: o valor antigo `portal`
+ * ainda é aceito no YAML e lido como `producao` (AMBIENTES_LEGADOS).
+ */
+export const AMBIENTES = ['producao', 'homologacao'] as const;
 export type Ambiente = (typeof AMBIENTES)[number];
-export const ROTULO_AMBIENTE: Record<Ambiente, string> = { portal: 'PORTAL DE DADOS', homologacao: 'HOMOLOGAÇÃO' };
+export const AMBIENTES_LEGADOS: Record<string, Ambiente> = { portal: 'producao' };
+export const ROTULO_AMBIENTE: Record<Ambiente, string> = { producao: 'PRODUÇÃO · LEITURA', homologacao: 'HOMOLOGAÇÃO' };
 /** Dados do chamado de uma missão de dados: área que pediu, ambiente e número (CH-NNNN). */
 export interface Missao { remetente: string; ambiente: Ambiente; chamado: string }
 
@@ -336,7 +341,8 @@ function lerCaso(dados: unknown, file: string): { c: Case; raw: Raw } {
   const camposMissao = [raw.remetente, raw.ambiente, raw.chamado].filter((v) => v !== undefined && v !== null).length;
   if (camposMissao > 0) {
     if (camposMissao < 3) fail('missão precisa de remetente, ambiente e chamado');
-    const remetente = String(raw.remetente).trim(), ambiente = String(raw.ambiente).trim(), chamado = String(raw.chamado).trim();
+    const remetente = String(raw.remetente).trim(), chamado = String(raw.chamado).trim();
+    const lido = String(raw.ambiente).trim(), ambiente = AMBIENTES_LEGADOS[lido] ?? lido;
     if (!remetente) fail('"remetente" vazio');
     if (!AMBIENTES.includes(ambiente as Ambiente)) fail(`ambiente desconhecido "${ambiente}" (use: ${AMBIENTES.join(', ')})`);
     if (!/^CH-\d{4}$/.test(chamado)) fail(`chamado "${chamado}" deve ter o formato CH-NNNN`);
