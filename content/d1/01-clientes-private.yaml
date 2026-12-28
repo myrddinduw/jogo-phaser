@@ -13,6 +13,7 @@ historia: |
 pergunta: Liste nome, cidade e segmento dos clientes do segmento private.
 pistas:
   - Os clientes ficam na tabela clientes; o segmento está escrito em minúsculas.
+  - "A prévia das tabelas mostra só as primeiras linhas. Para ver quais segmentos existem, rode SELECT DISTINCT segmento FROM clientes: o DISTINCT tira as repetições."
 dicas:
   - A tabela é clientes.
   - Filtre com WHERE pela coluna segmento.

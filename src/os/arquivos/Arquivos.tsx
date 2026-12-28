@@ -7,10 +7,15 @@ import { useProgress } from '../../progress/useProgress';
 import { ResultTable } from '../../ui/ResultTable';
 import type { PropsConteudoJanela } from '../janelas/tipos';
 import { DICIONARIO } from './dicionario';
+import { textoDaPrevia, valoresDaTabela } from './valores';
 import { andarDaTabela, casosQueCitam, rotuloDoAndar, TABELAS_POR_ANDAR } from './tabelas';
 import './arquivos.css';
 
-type Previa = { estado: 'carregando' } | { estado: 'erro'; msg: string } | { estado: 'ok'; linhas: string; previa: QueryResult };
+type Previa = { estado: 'carregando' } | { estado: 'erro'; msg: string }
+  | { estado: 'ok'; linhas: string; previa: QueryResult; valores: Record<string, string> };
+
+/** Linhas da prévia: só as primeiras; o aviso e os valores distintos evitam concluir que um valor "não existe". */
+const LINHAS_PREVIA = 6;
 
 /** Explorador das tabelas do banco de treinamento (semente 1): colunas, dicionário, contagem e prévia. */
 export function Arquivos({ params, abrir }: PropsConteudoJanela) {
@@ -36,8 +41,11 @@ export function Arquivos({ params, abrir }: PropsConteudoJanela) {
       try {
         const run = await (await import('../../engine/duckBrowser')).getBrowserRunner(1);
         const n = await run(`SELECT count(*) AS linhas FROM ${tabela}`);
-        const p = await run(`SELECT * FROM ${tabela} LIMIT 6`);
-        if (vivo) setPrevia({ estado: 'ok', linhas: String(n.rows[0]?.[0] ?? '?'), previa: p });
+        const p = await run(`SELECT * FROM ${tabela} LIMIT ${LINHAS_PREVIA}`);
+        const linhas = String(n.rows[0]?.[0] ?? '?');
+        const cols = auroraSchema().find((t) => t.name === tabela)?.columns ?? [];
+        const valores = await valoresDaTabela(tabela, cols, Number(linhas), run);
+        if (vivo) setPrevia({ estado: 'ok', linhas, previa: p, valores });
       } catch (e) {
         if (vivo) setPrevia({ estado: 'erro', msg: (e as Error).message });
       }
@@ -90,6 +98,7 @@ export function Arquivos({ params, abrir }: PropsConteudoJanela) {
         ) : (
           <section className="os-arquivos-previa" aria-label="Prévia das primeiras linhas">
             <h3>Prévia</h3>
+            <p className="muted os-arquivos-aviso-previa">{textoDaPrevia(previa.previa.rows.length, Number(previa.linhas))}</p>
             <ResultTable result={previa.previa} />
           </section>
         )}
@@ -104,7 +113,12 @@ export function Arquivos({ params, abrir }: PropsConteudoJanela) {
                   <td><code>{c.name}</code></td>
                   <td className="muted">{c.type}</td>
                   <td>{dic.colunas[c.name]?.chave && <span className="os-arquivos-chave">{dic.colunas[c.name].chave}</span>}</td>
-                  <td>{dic.colunas[c.name]?.oQueE ?? ''}</td>
+                  <td>
+                    {dic.colunas[c.name]?.oQueE ?? ''}
+                    {!trancada && previa.estado === 'ok' && previa.valores[c.name] && (
+                      <span className="os-arquivos-valores muted">{previa.valores[c.name]}</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

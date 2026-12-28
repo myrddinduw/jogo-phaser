@@ -541,6 +541,10 @@ async function auditar(page) {
       const linhas = await p.locator(`${J} .os-arquivos-previa tbody tr`).count();
       const dic = await p.locator(`${J} .os-arquivos-dicionario tbody tr`).count();
       check(linhas === 6 && dic >= 10, `${tag} clientes: 6 linhas de prévia e o dicionário (${linhas}, ${dic})`);
+      const aviso = await p.locator(`${J} .os-arquivos-aviso-previa`).innerText();
+      check(aviso === 'Primeiras 6 de 300 linhas. Para ver tudo, consulte no Terminal.', `${tag} Arquivos: aviso de prévia parcial (${aviso})`);
+      const valores = await p.locator(`${J} .os-arquivos-dicionario tr:has(code:text-is("segmento")) .os-arquivos-valores`).innerText();
+      check(valores.includes("'private'") && valores.includes("'alta_renda'"), `${tag} Arquivos: valores de segmento com private (${valores})`);
       await acaoVisivel(p, `${J} button:has-text("Abrir no Terminal")`, 'Arquivos: "Abrir no Terminal"');
       await conferirJanela(p, 'arquivos', '07-arquivos');
       await p.keyboard.press('Control+F4');

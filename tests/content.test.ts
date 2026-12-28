@@ -372,6 +372,18 @@ describe('Distrito 1: números citados nas histórias e explicações (base de t
   it('d1-01: 19 clientes private', async () => {
     expect(await oficial('d1-01')).toHaveLength(19);
   });
+  it('d1-01: a pista ensina a ver os segmentos com SELECT DISTINCT e explica o DISTINCT, sem entregar o filtro', async () => {
+    const pista = caso('d1-01').pistas.find((p) => p.includes('SELECT DISTINCT segmento FROM clientes'));
+    expect(pista).toBeDefined();
+    expect(pista).toMatch(/primeiras linhas/);
+    expect(pista).toMatch(/DISTINCT [^.]*repeti/);
+    expect(pista).not.toMatch(/WHERE|'private'/);
+    // o private não está nas primeiras linhas, mas aparece no DISTINCT, nas duas bases
+    for (const db of [A, B]) {
+      expect((await db.run('SELECT segmento FROM clientes LIMIT 6')).rows.flat()).not.toContain('private');
+      expect((await db.run('SELECT DISTINCT segmento FROM clientes')).rows.flat()).toContain('private');
+    }
+  });
   it('d1-02: Bruno Almeida (ids 32 e 296, 38850.17) em 8º e 9º', async () => {
     const r = await oficial('d1-02');
     expect(r).toHaveLength(10);
