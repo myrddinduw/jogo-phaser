@@ -1,0 +1,19 @@
+/*
+ * Pixelify Sans (SIL Open Font License 1.1, The Pixelify Sans Project Authors), só o subconjunto latino, pesos 400 e
+ * 700, copiados sem modificação do pacote @fontsource/pixelify-sans 6.0.0. Fonte de pixel das barras de título, do
+ * botão Iniciar e do logon no tema Clássico; o que ela não tem (→, ✕) cai na fonte seguinte da pilha.
+ */
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('./pixelify-sans-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('./pixelify-sans-latin-700-normal.woff2') format('woff2');
+}

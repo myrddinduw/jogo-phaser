@@ -13,15 +13,15 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   não encontrada" sem progresso, seção da Home, m-02 inteira no computador e "Próxima missão →", última decisão do
   m-04 revelada, m-01 só de escolha no celular sem `.wasm`) e
   `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve) e
-  `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas e o expediente completo em 1280×720 e 1920×1080 nos dois
+  `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas, menu Iniciar, alvos de toque do Clássico e o expediente completo em 1280×720 e 1920×1080 nos três
   temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Relatório, crachá
   exportando e importando, promoção que abre o Portal, e a missão de ponta a ponta: "Chamado aberto" da Sessão de hoje →
   Pipeline, Portal → "Ver pedido de acesso pendente" → m-01 resolvida → leitura, Correio (Chamados do Portal) → m-02 no Pipeline,
   fechar e reabrir por `#/missao/m-02` na mesma etapa, Servidor com consulta em `controle_cargas`, Terminal com as
   tabelas de camada — com auditoria de texto cortado, contraste AA e link fora da ponte em cada janela, maximizada e em
   meia tela; antes da promoção a mesa não tem Portal, Pipeline nem Servidor; `SHOTS=<pasta>` salva as telas,
-  `COMBOS=retro-1280x720` roda só uma combinação)
-- `bash scripts/screenshot.sh [pasta]` — screenshots de computador, celular e do AuroraOS (1280×720 e 1920×1080, dois temas;
+  `COMBOS=classico-1280x720` roda só uma combinação)
+- `bash scripts/screenshot.sh [pasta]` — screenshots de computador, celular e do AuroraOS (1280×720 e 1920×1080, três temas, com o menu Iniciar;
   Portal, Pipeline no meio do m-02 e Servidor em 1280×720)
 - `npm run desktop` — empacota o app desktop (Electron) a partir do build: `scripts/desktop.sh` (padrão AppImage e .deb;
   `bash scripts/desktop.sh --win nsis zip` no Windows); saída em `desktop/release/` (`linux-unpacked/` é o que a fumaça usa).
@@ -89,10 +89,13 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `src/os/` — AuroraOS, o computador do banco (carregado só por `import()` a partir do `App.tsx`; o site e o celular
   nunca baixam o pacote nem as fontes dele). Abre em `#/os` no navegador (rota de teste; `#/site` volta) e sempre no app
   instalado (`escolherCasca` em `src/app/casca.ts`). Casca: `AuroraOS.tsx` (crachá → mesa), `Login`, `Mesa`,
-  `BarraDeTarefas`, `Moldura` (janela com encaixe só por CSS: máximo, meia tela à esquerda/direita; limite de erro
+  `BarraDeTarefas` (botão Iniciar com o menu dos apps da mesa, `menuIniciar.ts`; "Encerrar o expediente" volta ao crachá), `Moldura` (janela com encaixe só por CSS: máximo, meia tela à esquerda/direita; limite de erro
   por janela), `WidgetSessao` (Sessão de hoje por cima das janelas; some ao tocar numa janela). Lógica pura em
   `janelas/` (gerenciador, atalhos Ctrl+F4/F6/F7/F8/F10 e F6 — o resto das teclas fica com o editor), `temas.ts`
-  (Corporativo e Retrô; `CORES_FIXAS`), `perfil.ts` (nome e tema só no aparelho, `detetive.os.perfil`), `apps.ts`
+  (Clássico — o padrão, computador de escritório de época com relevo, ícones de pixel de `icones.tsx` e Pixelify Sans nos
+  títulos, ver `docs/superpowers/specs/2026-12-28-aurora-os-visual-antigo.md` —, Corporativo e Retrô; `CORES_FIXAS`),
+  `perfil.ts` (nome e tema só no aparelho, `detetive.os.perfil`; "corporativo" sem `temaEscolhido` é o padrão antigo e
+  abre no Clássico), `apps.ts`
   (títulos e ícones; `soComMissoes` e `appsDaMesa`) e `registro.ts` (`import.meta.glob('./apps/*.tsx')`)
 - Portal de Dados, Pipeline e Servidor (janelas `portal`, `pipeline`, `servidor`, só na mesa com as missões abertas; antes,
   o link direto mostra o que falta): Portal (`src/os/portal/`) = catálogo por camada (`CATALOGO`, `acessoDaTabela`:
@@ -304,7 +307,7 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 
 ## Regras
 - Lógica nova com teste antes (TDD). Conteúdo novo sempre passa no `npm test`.
-- Cor fixa nova no CSS de `src/ui/` precisa de substituta nos dois temas do AuroraOS em `CORES_FIXAS` (`src/os/temas.ts`);
+- Cor fixa nova no CSS de `src/ui/` precisa de substituta nos três temas do AuroraOS em `CORES_FIXAS` (`src/os/temas.ts`);
   `tests/os/temas.test.ts` falha até ela entrar. O e2e do AuroraOS audita o contraste das telas reaproveitadas
 - Tudo precisa funcionar com toque. O modo leve não pode baixar nenhum `.wasm` nem carregar DuckDB, Phaser ou o editor, e precisa ficar
   interativo em até 3 s no servidor local (o e2e confere e imprime o tempo).

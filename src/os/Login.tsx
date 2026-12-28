@@ -36,6 +36,12 @@ export function Login({ perfil, entrar }: { perfil: PerfilLocal | null; entrar: 
   return (
     <div className="os-login">
       <main className="os-login-cartao">
+        {/* Barra de título e faixa do logon na rede (só aparecem no tema Clássico). */}
+        <div className="os-login-titulo" aria-hidden="true"><Icone nome="logo" /><span>Logon na rede · Banco Aurora</span></div>
+        <div className="os-login-faixa" aria-hidden="true">
+          <Icone nome="logo" className="os-icone os-login-faixa-logo" />
+          <span><b>AuroraOS</b><small>Estação de trabalho · Diretoria de Dados</small></span>
+        </div>
         <section className="os-cracha" aria-label="Seu crachá">
           <div className="os-cracha-topo"><Icone nome="logo" /><span>Banco Aurora</span></div>
           <div className="os-cracha-foto"><Icone nome="pessoa" /></div>
@@ -58,6 +64,7 @@ export function Login({ perfil, entrar }: { perfil: PerfilLocal | null; entrar: 
               onChange={(e) => { setNome(e.target.value); if (erro) setErro(null); }} />
             {erro && <p id={idErro} className="os-login-erro" role="alert">{erro}</p>}
           </>}
+          <p className="os-login-rede"><span>Rede</span><span className="os-login-rede-valor">AURORA-CENTRAL</span></p>
           <button type="submit" className="os-botao-principal" autoFocus={!!perfil}>Entrar no expediente →</button>
           {primeiraVez(progress) && <button type="button" className="os-botao-link" onClick={() => enviar('nivelamento')}>Primeira vez? Fazer o nivelamento (5 min)</button>}
         </form>

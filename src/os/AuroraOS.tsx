@@ -13,11 +13,12 @@ import { expedienteDeHoje } from './expediente';
 import { acaoDoAtalho } from './janelas/atalhos';
 import { ESTADO_INICIAL, reduzirJanelas } from './janelas/gerenciador';
 import type { EstadoJanelas, ParamsJanela, TipoJanela } from './janelas/tipos';
+import { EstiloDosIcones, estiloDosIcones } from './icones';
 import { Login } from './Login';
 import { Mesa } from './Mesa';
 import { Moldura } from './Moldura';
 import { EVENTO_PERFIL, lerPerfil, type PerfilLocal } from './perfil';
-import { cssDasCoresFixas, variaveisDoTema } from './temas';
+import { TEMA_PADRAO, cssDasCoresFixas, variaveisDoTema } from './temas';
 import { desviarRolagemParaJanela } from './rolagem';
 import { usePonteDeRotas } from './usePonteDeRotas';
 import { WidgetSessao } from './WidgetSessao';
@@ -26,6 +27,7 @@ import { WidgetSessao } from './WidgetSessao';
 const CHAVE_EXPEDIENTE = 'detetive.os.expediente';
 function expedienteAberto(): boolean { try { return sessionStorage.getItem(CHAVE_EXPEDIENTE) === '1'; } catch { return false; } }
 function marcarExpediente(): void { try { sessionStorage.setItem(CHAVE_EXPEDIENTE, '1'); } catch { /* sem sessão: pede o crachá ao recarregar */ } }
+function desmarcarExpediente(): void { try { sessionStorage.removeItem(CHAVE_EXPEDIENTE); } catch { /* sem sessão: nada guardado */ } }
 
 function useAgora(ms: number): Date {
   const [agora, setAgora] = useState(() => new Date());
@@ -37,7 +39,7 @@ function iniciar(abrir: TipoJanela | undefined): EstadoJanelas {
   return abrir ? reduzirJanelas(ESTADO_INICIAL, { tipo: 'abrir', janela: abrir, params: abrir === 'nivelamento' ? { distrito: 1 } : {} }) : ESTADO_INICIAL;
 }
 
-function AreaDeTrabalho({ abrirAoEntrar }: { abrirAoEntrar?: TipoJanela }) {
+function AreaDeTrabalho({ abrirAoEntrar, nome, encerrar }: { abrirAoEntrar?: TipoJanela; nome: string; encerrar: () => void }) {
   const { progress } = useProgress();
   const cases = allCases();
   const [estado, despachar] = useReducer(reduzirJanelas, abrirAoEntrar, iniciar);
@@ -97,8 +99,8 @@ function AreaDeTrabalho({ abrirAoEntrar }: { abrirAoEntrar?: TipoJanela }) {
           )}
         </div>
       </Mesa>
-      <BarraDeTarefas estado={estado} carreira={carreira} expediente={expediente} agora={agora} sessaoAberta={sessaoAberta}
-        alternarSessao={() => setSessaoAberta((v) => !v)}
+      <BarraDeTarefas estado={estado} tipos={tiposDaMesa} nome={nome} carreira={carreira} expediente={expediente} agora={agora} sessaoAberta={sessaoAberta}
+        alternarSessao={() => setSessaoAberta((v) => !v)} mostrarSessao={mostrarSessao} abrirApp={(t) => abrir(t)} encerrar={encerrar}
         clicarApp={(t) => despachar({ tipo: estado.focada === t ? 'minimizar' : 'focar', janela: t })}
         mostrarMesa={() => estado.janelas.forEach((j) => { if (!j.minimizada) despachar({ tipo: 'minimizar', janela: j.tipo }); })} />
     </>
@@ -119,13 +121,17 @@ export default function AuroraOS() {
   useEffect(() => { document.title = 'AuroraOS · Banco Aurora'; }, []);
   useEffect(() => desviarRolagemParaJanela(window), []);
 
-  const tema = perfil?.tema ?? 'corporativo';
+  const tema = perfil?.tema ?? TEMA_PADRAO;
   const entrar = (p: PerfilLocal, abrir?: TipoJanela) => { setPerfil(p); marcarExpediente(); setEntrada({ abrir }); };
+  // "Encerrar o expediente" (menu Iniciar): volta ao crachá; o progresso já está salvo no aparelho.
+  const encerrar = () => { desmarcarExpediente(); setEntrada(null); };
 
   return (
-    <div className="os" data-tema={tema} style={variaveisDoTema(tema) as CSSProperties}>
-      <style>{cssDasCoresFixas(tema)}</style>
-      {perfil && entrada ? <AreaDeTrabalho abrirAoEntrar={entrada.abrir} /> : <Login perfil={perfil} entrar={entrar} />}
-    </div>
+    <EstiloDosIcones.Provider value={estiloDosIcones(tema)}>
+      <div className="os" data-tema={tema} style={variaveisDoTema(tema) as CSSProperties}>
+        <style>{cssDasCoresFixas(tema)}</style>
+        {perfil && entrada ? <AreaDeTrabalho abrirAoEntrar={entrada.abrir} nome={perfil.nome} encerrar={encerrar} /> : <Login perfil={perfil} entrar={entrar} />}
+      </div>
+    </EstiloDosIcones.Provider>
   );
 }

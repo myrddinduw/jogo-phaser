@@ -1,12 +1,13 @@
 // Teste de ponta a ponta da casca do AuroraOS (computador do banco) no Chromium headless sobre o `vite preview`:
 // login com crachá, mesa, barra de tarefas, molduras, atalhos, ponte de rotas e o site sem o pacote do AuroraOS.
-// Depois, o expediente completo em 1280×720 e 1920×1080 nos dois temas: Correio (d1-01 resolvido e "Próximo caso →"),
+// Menu Iniciar (teclado, abrir app, encerrar o expediente), alvos de toque do Clássico e o perfil antigo que vira Clássico.
+// Depois, o expediente completo em 1280×720 e 1920×1080 nos três temas: Correio (d1-01 resolvido e "Próximo caso →"),
 // Terminal, Arquivos, Manual, Agenda, Intranet RH, Prédio, Relatório, Meu crachá (exportar e importar) e a conversa de
 // promoção (que abre o Portal de Dados) e uma missão de ponta a ponta (Sessão de hoje → Pipeline, Portal → Ver pedido
 // de acesso pendente → m-01, Correio → m-02 no Pipeline com fechar e reabrir, Servidor); cada janela maximizada e em meia tela passa
 // por uma auditoria de texto cortado e de contraste (WCAG AA). Antes da promoção, a mesa não tem as janelas das missões.
 // Roda depois do smoke e da Trilha (scripts/e2e.sh). Cada verificação imprime ✓ ou ✗; sai com código 1 se alguma
-// falhar. SHOTS=<pasta>: salva as telas. COMBOS=corporativo-1280x720,…: só essas combinações do expediente completo.
+// falhar. SHOTS=<pasta>: salva as telas. COMBOS=classico-1280x720,…: só essas combinações do expediente completo.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -21,7 +22,7 @@ const TITULOS_DA_MESA = {
   correio: 'Correio interno', terminal: 'Terminal SQL', arquivos: 'Arquivos', manual: 'Manual do Analista', agenda: 'Agenda',
   rh: 'Intranet RH', predio: 'Prédio Aurora', relatorio: 'Relatório do expediente', perfil: 'Meu crachá',
 };
-const PACOTE_DO_OS = /AuroraOS|\/inter-|jetbrains-mono/i;
+const PACOTE_DO_OS = /AuroraOS|\/inter-|jetbrains-mono|pixelify/i;
 
 let falhas = 0;
 const ok = (msg) => console.log('✓', msg);
@@ -125,10 +126,10 @@ const estadosDaEsteira = (page) => page.locator('section[data-janela="pipeline"]
   .evaluateAll((els) => els.map((e) => (e.className.match(/os-pipeline-(feita|atual|pendente)/) || [])[1]));
 
 /** Perfil já criado (o login só pede "Entrar no expediente") e, opcionalmente, um progresso semeado. */
-async function novoContexto(browser, { w, h, tema = 'corporativo', prog = null, extra = {} }) {
+async function novoContexto(browser, { w, h, tema = 'classico', prog = null, extra = {} }) {
   const c = await browser.newContext({ viewport: { width: w, height: h }, ...extra });
   await c.addInitScript(([k, t, kp, p]) => {
-    if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ nome: 'Alex M.', tema: t, criadoEm: '2026-12-26T10:00:00.000Z' }));
+    if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ nome: 'Alex M.', tema: t, temaEscolhido: true, criadoEm: '2026-12-26T10:00:00.000Z' }));
     if (p && !localStorage.getItem(kp)) localStorage.setItem(kp, p);
   }, [CHAVE_PERFIL, tema, STORAGE_KEY, prog]);
   return c;
@@ -237,7 +238,8 @@ async function auditar(page) {
     check(/^\d\d:\d\d$/.test(hora), `mesa: relógio (${hora})`);
     check(await page.locator('.os-sessao:has-text("Sessão de hoje")').count() === 1, 'mesa: widget da Sessão de hoje aberto');
     const perfil = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), CHAVE_PERFIL);
-    check(perfil?.nome === 'Alex M.' && perfil?.tema === 'corporativo', 'login: perfil salvo no aparelho, no tema Corporativo');
+    check(perfil?.nome === 'Alex M.' && perfil?.tema === 'classico', 'login: perfil salvo no aparelho, no tema Clássico (o padrão)');
+    check(await page.getAttribute('.os', 'data-tema') === 'classico', 'login: a mesa abre no Clássico');
   });
 
   await etapa('cada ícone da mesa abre uma janela role=dialog com o título do app', async () => {
@@ -315,7 +317,7 @@ async function auditar(page) {
     check(await page.getAttribute('.os', 'data-tema') === 'retro', 'tema Retrô continua depois de recarregar (e a aba volta direto à mesa)');
     await page.evaluate(([k, ev]) => {
       const p = JSON.parse(localStorage.getItem(k));
-      localStorage.setItem(k, JSON.stringify({ ...p, tema: 'corporativo' }));
+      localStorage.setItem(k, JSON.stringify({ ...p, tema: 'classico' }));
       window.dispatchEvent(new Event(ev));
     }, [CHAVE_PERFIL, EVENTO_PERFIL]);
   });
@@ -381,7 +383,71 @@ async function auditar(page) {
     check(await page.evaluate(() => !!document.activeElement?.closest('.os-barra')), 'F6 leva o foco para a barra de tarefas');
     await page.keyboard.press('Control+F4');
   });
+
+  await etapa('menu Iniciar: apps da mesa, teclado, abrir uma janela e encerrar o expediente', async () => {
+    await limparMesa(page);
+    const iniciar = page.locator('.os-barra-iniciar');
+    await iniciar.click();
+    const menu = page.locator('#os-menu-iniciar[role="menu"]');
+    await menu.waitFor();
+    check(await iniciar.getAttribute('aria-expanded') === 'true', 'Iniciar: aria-expanded verdadeiro com o menu aberto');
+    const rotulos = await menu.locator('[role="menuitem"]').allTextContents();
+    check(JSON.stringify(rotulos.slice(0, -3)) === JSON.stringify(Object.values(TITULOS_DA_MESA)) && rotulos.slice(-3).join('|') === 'Sessão de hoje|Mostrar a área de trabalho|Encerrar o expediente',
+      `Iniciar: os apps da mesa na ordem e as ações do expediente (${rotulos.join(', ')})`);
+    check(await page.evaluate(() => document.activeElement?.getAttribute('data-item')) === 'correio', 'Iniciar: o foco vai para o primeiro item');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    check(await page.evaluate(() => document.activeElement?.getAttribute('data-item')) === 'arquivos', 'Iniciar: seta para baixo anda pelos itens');
+    await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
+    check(await page.evaluate(() => document.activeElement?.getAttribute('data-item')) === 'sair', 'Iniciar: seta para cima dá a volta até o último item');
+    await page.keyboard.press('Escape');
+    check(await menu.count() === 0 && await page.evaluate(() => document.activeElement?.classList.contains('os-barra-iniciar')), 'Iniciar: Esc fecha o menu e devolve o foco ao botão');
+    await iniciar.click();
+    await menu.locator('[data-item="manual"]').click();
+    await janela(page, 'manual').waitFor();
+    check(await menu.count() === 0 && await focada(page) === 'manual', 'Iniciar: escolher um app fecha o menu e abre a janela focada');
+    await page.keyboard.press('Control+F4');
+    await iniciar.click();
+    await page.mouse.click(640, 300);
+    check(await menu.count() === 0, 'Iniciar: tocar fora fecha o menu');
+    await iniciar.click();
+    await menu.locator('[data-item="sair"]').click();
+    await page.waitForSelector('.os-login');
+    check(await page.locator('.os-barra').count() === 0 && await page.locator('.os-login input').count() === 0, 'Encerrar o expediente: volta ao crachá com o perfil guardado');
+    await page.reload();
+    await page.waitForSelector('.os-login');
+    check(true, 'Encerrar o expediente: recarregar pede o crachá de novo');
+    await entrar(page);
+  });
+
+  await etapa('Clássico: alvos de toque de pelo menos 32 px na barra, nas janelas e no menu', async () => {
+    await limparMesa(page);
+    await page.click('.os-icone-mesa[data-app="agenda"]');
+    await janela(page, 'agenda').waitFor();
+    await page.click('.os-barra-iniciar');
+    const pequenos = await page.evaluate(() => [...document.querySelectorAll('.os-barra button, .os-janela-controles button, .os-menu-item, .os-icone-mesa')]
+      .map((b) => { const r = b.getBoundingClientRect(); return { n: b.getAttribute('aria-label') || b.textContent.trim().slice(0, 20), w: r.width, h: r.height }; })
+      .filter((r) => r.w < 32 || r.h < 32).map((r) => `${r.n} ${Math.round(r.w)}×${Math.round(r.h)}`));
+    check(pequenos.length === 0, `Clássico: todo alvo com 32 px ou mais${pequenos.length ? ' — ' + pequenos.join(' | ') : ''}`);
+    const achados = await auditar(page);
+    check(achados.length === 0, `Clássico: menu Iniciar aberto sem texto cortado nem contraste ruim${achados.length ? ' — ' + achados.slice(0, 6).join(' | ') : ''}`);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+F4');
+  });
   await ctx.close();
+
+  await etapa('perfil antigo com o Corporativo de fábrica abre no Clássico; o Corporativo escolhido fica', async () => {
+    for (const [extra, esperado] of [[{}, 'classico'], [{ temaEscolhido: true }, 'corporativo']]) {
+      const c = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      await c.addInitScript(([k, e]) => localStorage.setItem(k, JSON.stringify({ nome: 'Alex M.', tema: 'corporativo', criadoEm: '2026-12-26T10:00:00.000Z', ...e })), [CHAVE_PERFIL, extra]);
+      const p = await c.newPage();
+      vigiar(p, 'perfil antigo');
+      await p.goto(BASE + '#/os');
+      await p.waitForSelector('.os-login');
+      check(await p.getAttribute('.os', 'data-tema') === esperado, `perfil "corporativo"${extra.temaEscolhido ? ' escolhido' : ' de fábrica'}: tema ${esperado}`);
+      await c.close();
+    }
+  });
 
   await etapa('Primeira vez? abre o nivelamento já na entrada', async () => {
     const c = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -412,8 +478,8 @@ async function auditar(page) {
     }
   });
 
-  // ---------- Expediente completo, em 1280×720 e 1920×1080 nos dois temas ----------
-  const COMBOS = (process.env.COMBOS || 'corporativo-1280x720,retro-1280x720,corporativo-1920x1080,retro-1920x1080').split(',');
+  // ---------- Expediente completo, em 1280×720 e 1920×1080 nos três temas ----------
+  const COMBOS = (process.env.COMBOS || 'classico-1280x720,corporativo-1280x720,retro-1280x720,classico-1920x1080,corporativo-1920x1080,retro-1920x1080').split(',');
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   for (const combo of COMBOS) {
     const [tema, tam] = combo.split('-');
@@ -450,7 +516,7 @@ async function auditar(page) {
     await etapa(`${tag} login e mesa`, async () => {
       await p.goto(BASE + '#/os');
       await p.waitForSelector('.os-login');
-      await p.evaluate(([k, t]) => localStorage.setItem(k, JSON.stringify({ nome: 'Alex M.', tema: t, criadoEm: '2026-12-26T10:00:00.000Z' })), [CHAVE_PERFIL, tema]);
+      await p.evaluate(([k, t]) => localStorage.setItem(k, JSON.stringify({ nome: 'Alex M.', tema: t, temaEscolhido: true, criadoEm: '2026-12-26T10:00:00.000Z' })), [CHAVE_PERFIL, tema]);
       await p.reload();
       await p.waitForSelector('.os-login');
       await p.waitForTimeout(200);

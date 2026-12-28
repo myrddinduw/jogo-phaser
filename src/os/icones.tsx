@@ -1,6 +1,8 @@
+import { createContext, useContext } from 'react';
 import type { TipoJanela } from './janelas/tipos';
+import type { Tema } from './temas';
 
-/** Ícones de traço do AuroraOS (desenhos próprios do jogo, 24×24, cor do texto). */
+/** Ícones de traço do AuroraOS (Corporativo e Retrô; desenhos próprios do jogo, 24×24, cor do texto). */
 const TRACOS = {
   logo: '<path d="M3 17a9 9 0 0 1 18 0"/><path d="M6.5 17a5.5 5.5 0 0 1 11 0"/><path d="M10 17a2 2 0 0 1 4 0"/><path d="M2 20.5h20"/>',
   correio: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
@@ -19,11 +21,143 @@ const TRACOS = {
   servidor: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M5.5 8h3M15.5 8h3M5.5 11h3M15.5 11h3"/><circle cx="7" cy="16.5" r="0.8"/><circle cx="17" cy="16.5" r="0.8"/>',
   sessao: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h9M7.5 17.5h6"/>',
   pessoa: '<circle cx="12" cy="9" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>',
-} as const satisfies Record<TipoJanela | 'logo' | 'sessao' | 'pessoa', string>;
+  mesa: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4M6.5 7.5h2M6.5 10.5h2"/>',
+  sair: '<path d="M14 4H6v16h8"/><path d="M10 12h10M17 9l3 3-3 3"/>',
+} as const satisfies Record<TipoJanela | 'logo' | 'sessao' | 'pessoa' | 'mesa' | 'sair', string>;
 
 export type NomeIcone = keyof typeof TRACOS;
 
+/**
+ * Tintas dos ícones de pixel: cada letra da grade vira uma variável do tema (variaveisDoTema). `.` = transparente.
+ * k contorno · w claro · c sombra cinza · y amarelo · b azul · g verde · r vermelho.
+ */
+export const TINTAS_DO_PIXEL = {
+  k: '--os-px-contorno', w: '--os-px-claro', c: '--os-relevo-escuro', y: '--os-px-amarelo', b: '--os-px-azul', g: '--os-px-verde', r: '--os-px-vermelho',
+} as const;
+type Tinta = keyof typeof TINTAS_DO_PIXEL;
+
+/** Ícones de pixel do tema Clássico: desenhos próprios do jogo numa grade de 16×16 (mostrados a 16 ou 32 px). */
+export const PIXELS: Record<NomeIcone, readonly string[]> = {
+  logo: [
+    '................', '................', '......yyyy......', '....yyyyyyyy....', '...yyyyyyyyyy...', '..yyyyyyyyyyyy..', '..yyyyyyyyyyyy..', '.yyyyyyyyyyyyyy.',
+    'kkkkkkkkkkkkkkkk', '................', '.bbbbbbbbbbbbbb.', '................', '...bbbbbbbbbb...', '................', '.....bbbbbb.....', '................',
+  ],
+  correio: [
+    '................', '................', 'kkkkkkkkkkkkkkkk', 'kwwwwwwwwwwwwwwk', 'kkwwwwwwwwwwwwkk', 'kwkwwwwwwwwwwkwk', 'kwwkwwwwwwwwkwwk', 'kwwwkwwwwwwkwwwk',
+    'kwwwwkkwwkkwwwwk', 'kwwwkwwkkwwkwwwk', 'kwwkwwwwwwwwkwwk', 'kwkwwwwwwwwwwkwk', 'kkwwwwwwwwwwwwkk', 'kkkkkkkkkkkkkkkk', '................', '................',
+  ],
+  terminal: [
+    '................', 'kkkkkkkkkkkkkkkk', 'kcccccccccccccck', 'kckkkkkkkkkkkkck', 'kckgkkkkkkkkkkck', 'kckkgkkkkkkkkkck', 'kckgkkggggkkkkck', 'kckkkkkkkkkkkkck',
+    'kckggggkgggkkkck', 'kckkkkkkkkkkkkck', 'kcccccccccccccck', 'kkkkkkkkkkkkkkkk', '......kccck.....', '....kkkkkkkk....', '...kcccccccck...', '...kkkkkkkkkk...',
+  ],
+  arquivos: [
+    '................', '................', '.kkkkk..........', 'kyyyyyk.........', 'kyyyyyykkkkkkkk.', 'kyyyyyyyyyyyyyyk', 'kywwwwwwwwwwwwyk', 'kkkkkkkkkkkkkkkk',
+    'kyyyyyyyyyyyyyyk', 'kyyyyyyyyyyyyyyk', 'kyyyyyyyyyyyyyyk', 'kyyyyyyyyyyyyyyk', 'kyyyyyyyyyyyyyck', 'kkkkkkkkkkkkkkkk', '................', '................',
+  ],
+  manual: [
+    '................', '..kkkkkkkkkkk...', '..kbbbbbbbbbbk..', '..kbwwwwwwwwbk..', '..kbwkkkkkwwbk..', '..kbwwwwwwwwbk..', '..kbwkkkkwwwbk..', '..kbwwwwwwwwbk..',
+    '..kbbbbbbbbbbk..', '..kbbbbbbbbbbk..', '..kbbbbbbbbbbk..', '..kbbbbbbbbbbk..', '..kkkkkkkkkkkk..', '..kwwwwwwwwwwk..', '...kkkkkkkkkkk..', '................',
+  ],
+  agenda: [
+    '................', '...kk..kk..kk...', '.kkkkkkkkkkkkkk.', '.krrrrrrrrrrrrk.', '.krrrrrrrrrrrrk.', '.kkkkkkkkkkkkkk.', '.kwwwwwwwwwwwwk.', '.kwkwkwkwkwkwwk.',
+    '.kwwwwwwwwwwwwk.', '.kwkwkwbbwkwwwk.', '.kwwwwwbbwwwwwk.', '.kwkwkwkwkwkwwk.', '.kwwwwwwwwwwwwk.', '.kkkkkkkkkkkkkk.', '................', '................',
+  ],
+  rh: [
+    '................', '......kkkk......', '......kggk......', '......kggk......', '......kkkk......', '.......kk.......', '..kkkkkkkkkkkk..', '..kk........kk..',
+    '..kk........kk..', 'kkkkkk....kkkkkk', 'kbbbbk....kyyyyk', 'kbbbbk....kyyyyk', 'kkkkkk....kkkkkk', '................', '................', '................',
+  ],
+  predio: [
+    '................', '....kkkkkkkk....', '....kcccccck....', '....kcbccbck....', '....kcccccck....', '....kcbccbck....', '....kcccccck....', 'kkkkkcbccbckkkkk',
+    'kcccccccccccccck', 'kcbcbccbccbcbcck', 'kcccccccccccccck', 'kcbcbccbccbcbcck', 'kccccckkkkccccck', 'kccccckwwkccccck', 'kkkkkkkkkkkkkkkk', '................',
+  ],
+  relatorio: [
+    '................', '..kkkkkkkkk.....', '..kwwwwwwwkk....', '..kwwwwwwwkwk...', '..kwwwwwwwkkkk..', '..kwwwwwwwwwwk..', '..kwwwwwwwwrwk..', '..kwwwwwwwwrwk..',
+    '..kwwwwwgwwrwk..', '..kwwbwwgwwrwk..', '..kwwbwwgwwrwk..', '..kwwbwwgwwrwk..', '..kwkkkkkkkkwk..', '..kwwwwwwwwwwk..', '..kkkkkkkkkkkk..', '................',
+  ],
+  perfil: [
+    '................', '......kkkk......', '......kcck......', '.kkkkkkkkkkkkkk.', '.kbbbbbbbbbbbbk.', '.kwwwwwwwwwwwwk.', '.kwkkkkwwwwwwwk.', '.kwkyykwkkkkwwk.',
+    '.kwkyykwwwwwwwk.', '.kwkkkkwkkkwwwk.', '.kwkbbkwwwwwwwk.', '.kwkkkkwwwwwwwk.', '.kwwwwwwwwwwwwk.', '.kkkkkkkkkkkkkk.', '................', '................',
+  ],
+  nivelamento: [
+    '................', '.....kkkkkk.....', '...kkrrrrrrkk...', '..krrwwwwwwrrk..', '.krwwwwwwwwwwrk.', '.krwwrrrrrrwwrk.', 'krwwrrwwwwrrwwrk', 'krwwrwwrrwwrwwrk',
+    'krwwrwwrrwwrwwrk', 'krwwrrwwwwrrwwrk', '.krwwrrrrrrwwrk.', '.krwwwwwwwwwwrk.', '..krrwwwwwwrrk..', '...kkrrrrrrkk...', '.....kkkkkk.....', '................',
+  ],
+  promocao: [
+    '................', '................', '......kkkk......', '.....k....k.....', '.kkkkkkkkkkkkkk.', '.kyyyyyyyyyyyyk.', '.kyyyyyyyyyyyyk.', '.kyyyyyyyyyyyyk.',
+    '.kkkkkkwwkkkkkk.', '.kyyyyykkyyyyyk.', '.kyyyyyyyyyyyyk.', '.kyyyyyyyyyyyyk.', '.kyyyyyyyyyyyyk.', '.kkkkkkkkkkkkkk.', '................', '................',
+  ],
+  portal: [
+    '................', '....kkkkkkkk....', '..kkbbbbbbbbkk..', '.kbbwwwwwwwwbbk.', '.kbbbbbbbbbbbbk.', '.kbbbbbbbbbbbbk.', '.kkkbbbbbbbbkkk.', '.kbbkkkkkkkkbbk.',
+    '.kbbbbbbbbbbbbk.', '.kbbbbbbbbbbbbk.', '.kkkbbbbbbbbkkk.', '.kbbkkkkkkkkbbk.', '.kbbbbbbbbbbbbk.', '..kkbbbbbbbbkk..', '....kkkkkkkk....', '................',
+  ],
+  pipeline: [
+    '................', '................', '................', '................', 'kkkk..kkkk..kkkk', 'kbbk..kyyk..kggk', 'kbbk..kyyk..kggk', 'kbbkkkkyykkkkggk',
+    'kbbkkkkyykkkkggk', 'kbbk..kyyk..kggk', 'kbbk..kyyk..kggk', 'kkkk..kkkk..kkkk', '................', '................', '................', '................',
+  ],
+  servidor: [
+    '....kkkkkkkk....', '....kcccccck....', '....kckkkkck....', '....kcccccck....', '....kckkkkck....', '....kcccccck....', '....kckkkkck....', '....kcccccck....',
+    '....kccccgck....', '....kccccrck....', '....kcccccck....', '....kcccccck....', '....kcccccck....', '....kkkkkkkk....', '...kkkkkkkkkk...', '................',
+  ],
+  sessao: [
+    '......kkkk......', '..kkkkkcckkkkk..', '..kyyyykkyyyyk..', '..kywwwwwwwwyk..', '..kywgwkkkkwyk..', '..kyggwwwwwwyk..', '..kywwwwwwwwyk..', '..kywgwkkkkwyk..',
+    '..kyggwwwwwwyk..', '..kywwwwwwwwyk..', '..kywkwkkkkwyk..', '..kywwwwwwwwyk..', '..kyyyyyyyyyyk..', '..kkkkkkkkkkkk..', '................', '................',
+  ],
+  pessoa: [
+    '................', '......kkkk......', '.....kcccck.....', '....kcccccck....', '....kcccccck....', '....kcccccck....', '.....kcccck.....', '......kkkk......',
+    '....kkkkkkkk....', '..kkcccccccckk..', '.kcccccccccccck.', 'kcccccccccccccck', 'kcccccccccccccck', 'kkkkkkkkkkkkkkkk', '................', '................',
+  ],
+  mesa: [
+    '................', '................', '................', 'kkkkkkkkkkkkkkkk', 'kbbbbbbbbbbbbbbk', 'kbwbbbbbbbbbbbbk', 'kbbbbbbbbbbbbbbk', 'kbwbbbbbbbbbbbbk',
+    'kbbbbbbbbbbbbbbk', 'kbbbbbbbbbbbbbbk', 'kkkkkkkkkkkkkkkk', 'kcccccccccccccck', 'kkkkkkkkkkkkkkkk', '................', '................', '................',
+  ],
+  sair: [
+    '................', '..kkkkkkkk......', '..kyyyyyyk......', '..kyyyyyyk......', '..kyyyyyyk......', '..kyyyyyyk..k...', '..kyyyyyyk..kk..', '..kyyyykyrrrrrk.',
+    '..kyyyykyrrrrrk.', '..kyyyyyyk..kk..', '..kyyyyyyk..k...', '..kyyyyyyk......', '..kyyyyyyk......', '..kkkkkkkk......', '................', '................',
+  ],
+};
+
+/** Uma faixa horizontal de pixels vizinhos com a mesma tinta (um <rect> só). */
+export interface Faixa { x: number; y: number; w: number; tinta: Tinta }
+
+export function retangulosDoPixel(linhas: readonly string[]): Faixa[] {
+  const faixas: Faixa[] = [];
+  linhas.forEach((linha, y) => {
+    for (let x = 0; x < linha.length;) {
+      const ch = linha[x];
+      let fim = x + 1;
+      while (fim < linha.length && linha[fim] === ch) fim++;
+      if (ch !== '.') faixas.push({ x, y, w: fim - x, tinta: ch as Tinta });
+      x = fim;
+    }
+  });
+  return faixas;
+}
+
+const SVG_DOS_PIXELS = new Map<NomeIcone, string>();
+function svgDosPixels(nome: NomeIcone): string {
+  let s = SVG_DOS_PIXELS.get(nome);
+  if (!s) {
+    s = retangulosDoPixel(PIXELS[nome]).map((f) => `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="1" style="fill:var(${TINTAS_DO_PIXEL[f.tinta]})"/>`).join('');
+    SVG_DOS_PIXELS.set(nome, s);
+  }
+  return s;
+}
+
+export type EstiloIcone = 'traco' | 'pixel';
+/** Os ícones de pixel são do Clássico; Corporativo e Retrô continuam com os de traço. */
+export function estiloDosIcones(tema: Tema): EstiloIcone { return tema === 'classico' ? 'pixel' : 'traco'; }
+
+/** A casca informa o estilo dos ícones do tema em uso (sem provedor: traço). */
+export const EstiloDosIcones = createContext<EstiloIcone>('traco');
+
 export function Icone({ nome, className }: { nome: NomeIcone; className?: string }) {
+  const estilo = useContext(EstiloDosIcones);
+  if (estilo === 'pixel') {
+    return (
+      <svg className={(className ?? 'os-icone') + ' os-icone-pixel'} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" focusable="false"
+        dangerouslySetInnerHTML={{ __html: svgDosPixels(nome) }} />
+    );
+  }
   return (
     <svg className={className ?? 'os-icone'} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round"
       strokeLinejoin="round" aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: TRACOS[nome] }} />

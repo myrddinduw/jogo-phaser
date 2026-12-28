@@ -1,5 +1,5 @@
 // Screenshots do jogo: computador (caso-chefe com resultado), celular (início e montar peças) e o AuroraOS (#/os) em
-// 1280×720 e 1920×1080 nos dois temas (mesa com a Sessão de hoje e Correio + Agenda lado a lado) e, com o progresso da
+// 1280×720 e 1920×1080 nos três temas (login, mesa com a Sessão de hoje, menu Iniciar e Correio + Agenda lado a lado) e, com o progresso da
 // fase 3 (Portal de Dados aberto), o Portal, o Pipeline no meio do m-02 (etapa 1 certa) e o Servidor.
 const fs = require('fs');
 const path = require('path');
@@ -50,16 +50,19 @@ const M02 = parseYaml(fs.readFileSync(path.join('content', 'missoes', '02-painel
   await phone.click('.bank .piece >> nth=0'); await phone.click('.bank .piece >> nth=0');
   await phone.screenshot({ path: `${out}/celular-pecas.png` });
   // AuroraOS: perfil já criado, então o crachá só pede "Entrar no expediente".
-  for (const tema of ['corporativo', 'retro']) {
+  for (const tema of ['classico', 'corporativo', 'retro']) {
     for (const [w, h] of [[1280, 720], [1920, 1080]]) {
       const c = await b.newContext({ viewport: { width: w, height: h } });
-      await c.addInitScript((t) => { if (!localStorage.getItem('detetive.os.perfil')) localStorage.setItem('detetive.os.perfil', JSON.stringify({ nome: 'Alex M.', tema: t, criadoEm: '2026-12-26T10:00:00.000Z' })); }, tema);
+      await c.addInitScript((t) => { if (!localStorage.getItem('detetive.os.perfil')) localStorage.setItem('detetive.os.perfil', JSON.stringify({ nome: 'Alex M.', tema: t, temaEscolhido: true, criadoEm: '2026-12-26T10:00:00.000Z' })); }, tema);
       const p = await c.newPage();
       await p.goto(BASE + '#/os'); await p.waitForSelector('.os-login'); await p.waitForTimeout(300);
       await p.screenshot({ path: `${out}/os-${tema}-${w}x${h}-login.png` });
       await p.click('text=Entrar no expediente'); await p.waitForSelector('.os-barra'); await p.waitForTimeout(300);
       await p.screenshot({ path: `${out}/os-${tema}-${w}x${h}-mesa.png` });
       await p.click('.os-sessao-fechar');
+      await p.click('.os-barra-iniciar'); await p.waitForSelector('#os-menu-iniciar'); await p.waitForTimeout(200);
+      await p.screenshot({ path: `${out}/os-${tema}-${w}x${h}-menu.png` });
+      await p.keyboard.press('Escape');
       await p.click('.os-icone-mesa[data-app="correio"]'); await p.keyboard.press('Control+F7');
       await p.evaluate(() => { location.hash = '#/revisao'; }); await p.waitForSelector('section[data-janela="agenda"]');
       await p.keyboard.press('Control+F8'); await p.waitForTimeout(600);
@@ -69,7 +72,7 @@ const M02 = parseYaml(fs.readFileSync(path.join('content', 'missoes', '02-painel
     // Portal de Dados, Pipeline (m-02 com a etapa 1 certa) e Servidor, em 1280×720.
     const c = await b.newContext({ viewport: { width: 1280, height: 720 } });
     await c.addInitScript(([t, prog]) => {
-      if (!localStorage.getItem('detetive.os.perfil')) localStorage.setItem('detetive.os.perfil', JSON.stringify({ nome: 'Alex M.', tema: t, criadoEm: '2026-12-26T10:00:00.000Z' }));
+      if (!localStorage.getItem('detetive.os.perfil')) localStorage.setItem('detetive.os.perfil', JSON.stringify({ nome: 'Alex M.', tema: t, temaEscolhido: true, criadoEm: '2026-12-26T10:00:00.000Z' }));
       if (!localStorage.getItem('detetive.progress.v1')) localStorage.setItem('detetive.progress.v1', prog);
     }, [tema, progressoFase3()]);
     const p = await c.newPage();

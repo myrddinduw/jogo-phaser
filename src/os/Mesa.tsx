@@ -10,7 +10,7 @@ import type { TipoJanela } from './janelas/tipos';
 export function Mesa({ tipos, abrir, children }: { tipos: TipoJanela[]; abrir: (t: TipoJanela) => void; children?: ReactNode }) {
   return (
     <div className="os-mesa">
-      <div className="os-marca" aria-hidden="true"><Icone nome="logo" /><span>BANCO AURORA</span></div>
+      <div className="os-marca" aria-hidden="true"><Icone nome="logo" /><span>BANCO AURORA</span><small>AuroraOS · rede corporativa</small></div>
       <nav className="os-icones" aria-label="Ícones da área de trabalho">
         {tipos.map((t) => (
           <button key={t} type="button" className="os-icone-mesa" data-app={t} onClick={() => abrir(t)}>

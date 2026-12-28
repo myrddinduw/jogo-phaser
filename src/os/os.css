@@ -1,10 +1,12 @@
 /*
  * Casco do AuroraOS (login, mesa, barra de tarefas, molduras). Tudo dentro de `.os` e com o prefixo `os-`, para não
  * colidir com as telas reaproveitadas do site. Cores só pelas variáveis de variaveisDoTema (src/os/temas.ts),
- * aplicadas no `div.os`; os ajustes abaixo por tema são só de forma (fonte, cantos, contorno de foco).
+ * aplicadas no `div.os`; os ajustes abaixo por tema são só de forma (fonte, cantos, relevo, contorno de foco). O tema
+ * Clássico (o padrão) fica no fim do arquivo.
  */
 .os {
   --os-fonte: 'Inter', 'Segoe UI', 'Ubuntu', 'Cantarell', system-ui, sans-serif;
+  --os-fonte-pixel: 'Pixelify Sans', var(--os-fonte);
   --os-fonte-codigo: 'JetBrains Mono', 'Cascadia Mono', 'Ubuntu Mono', Consolas, monospace;
   --os-altura-barra: 44px;
   --os-raio: 8px;
@@ -77,8 +79,10 @@
 .os-login-form .os-botao-principal { margin-top: 16px; min-height: 42px; font-size: 15px; justify-content: center; }
 .os-login-form .os-botao-link { margin-top: 12px; font-size: 13px; }
 .os-login-erro { color: var(--bad); font-weight: 600; }
-.os-login-rodape { position: absolute; bottom: 10px; left: 0; right: 0; margin: 0; text-align: center; font-size: 12.5px; color: var(--os-texto-barra); }
-.os-login-rodape a { color: var(--os-texto-barra); }
+.os-login-rodape { position: absolute; bottom: 10px; left: 0; right: 0; margin: 0; text-align: center; font-size: 12.5px; color: var(--os-texto-mesa); }
+.os-login-rodape a { color: var(--os-texto-mesa); }
+/* Barra de título, faixa e rede do logon: só no Clássico. */
+.os-login-titulo, .os-login-faixa, .os-login-rede { display: none; }
 @media (max-width: 720px) {
   .os-login-cartao { grid-template-columns: minmax(0, 380px); }
   .os-cracha { display: none; }
@@ -86,13 +90,14 @@
 
 /* ---------- Mesa ---------- */
 .os-mesa { position: absolute; inset: 0 0 var(--os-altura-barra) 0; overflow: hidden; }
-.os-marca { position: absolute; right: 24px; bottom: 24px; display: flex; flex-direction: column; align-items: flex-end; color: var(--os-texto-barra); opacity: 0.16; pointer-events: none; }
+.os-marca { position: absolute; right: 24px; bottom: 24px; display: flex; flex-direction: column; align-items: flex-end; color: var(--os-texto-mesa); opacity: 0.16; pointer-events: none; }
+.os-marca small { display: none; }
 .os-marca .os-icone { width: 120px; height: 120px; }
 .os-marca span { font-size: 22px; font-weight: 700; letter-spacing: 0.04em; }
 .os-icones { position: absolute; left: 14px; top: 14px; bottom: 14px; display: grid; grid-template-rows: repeat(auto-fill, 96px); grid-auto-flow: column; grid-auto-columns: 92px; gap: 4px 8px; }
 .os .os-icone-mesa {
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; margin: 0; min-height: 0; height: 96px;
-  padding: 6px 2px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--os-texto-barra);
+  padding: 6px 2px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--os-texto-mesa);
   font: inherit; font-size: 12.5px; line-height: 1.25; text-align: center; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); cursor: pointer;
 }
 .os .os-icone-mesa:hover { background: rgba(255, 255, 255, 0.12); }
@@ -186,8 +191,9 @@
   background: transparent; border: 0; border-radius: 6px; color: var(--os-texto-barra); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
 }
 .os .os-barra button:hover, .os .os-barra button.os-ativo { background: rgba(255, 255, 255, 0.12); }
-.os .os-barra .os-barra-inicio { font-weight: 700; }
-.os-barra-inicio .os-icone { width: 22px; height: 22px; }
+.os .os-barra .os-barra-iniciar { font-weight: 700; }
+.os-barra-iniciar .os-icone { width: 22px; height: 22px; }
+.os .os-barra .os-barra-mesa { padding: 0 8px; min-width: 36px; justify-content: center; }
 .os-barra-sep { width: 1px; height: 24px; background: rgba(255, 255, 255, 0.15); margin: 0 4px; flex: none; }
 .os-barra-apps { display: flex; gap: 2px; min-width: 0; overflow: hidden; }
 .os .os-barra-app::after { content: ''; position: absolute; bottom: 2px; left: 35%; right: 35%; height: 3px; border-radius: 2px; background: var(--os-foco); }
@@ -200,6 +206,26 @@
 .os-trilho i { display: block; height: 100%; background: var(--os-foco); }
 .os-relogio { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
 .os-relogio b { font-size: 13.5px; }
+/* Menu Iniciar (acima do botão). */
+.os-menu {
+  position: absolute; left: 4px; bottom: calc(100% + 2px); min-width: 280px; max-height: calc(100vh - var(--os-altura-barra) - 8px); overflow: auto;
+  display: flex; flex-direction: column; padding: 4px; background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--os-raio); box-shadow: var(--os-sombra);
+}
+.os-menu-topo { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 4px; background: var(--os-titulo); color: var(--os-texto-titulo); }
+.os-menu-topo b { display: block; font-size: 15px; }
+.os-menu-topo small { display: block; font-size: 12px; }
+.os .os-menu-logo { width: 32px; height: 32px; }
+.os-menu-lista { display: flex; flex-direction: column; }
+.os .os-menu .os-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; min-height: 0; margin: 0; padding: 0 10px;
+  background: transparent; border: 0; border-radius: 4px; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; white-space: nowrap;
+}
+.os .os-menu .os-menu-item:hover, .os .os-menu .os-menu-item:focus-visible { background: var(--accent); color: var(--os-texto-destaque); }
+.os .os-menu-icone { width: 18px; height: 18px; }
+.os-menu-sep { height: 0; margin: 4px 2px; border-top: 1px solid var(--line); }
+.os[data-tema='retro'] .os-menu { border: 2px solid var(--accent); }
+.os[data-tema='retro'] .os-menu-item { text-transform: uppercase; letter-spacing: 0.04em; }
 @media (max-width: 1100px) {
   .os-barra-app-nome { display: none; }
 }
@@ -207,3 +233,193 @@
   .os-expediente-texto { display: none; }
   .os-barra-sessao span { display: none; }
 }
+
+/* ======================================================================================================================
+ * Tema Clássico (o padrão): computador de escritório de época. Face cinza com bordas chanfradas (luz em cima e à
+ * esquerda, sombra embaixo e à direita), barra de título em degradê com botões quadrados, cantos retos, nada de sombra
+ * difusa nem transparência, mesa azul-petróleo lisa, ícones de pixel e fonte de pixel nos títulos. Visual original do
+ * jogo; as cores vêm todas de variaveisDoTema.
+ * ==================================================================================================================== */
+.os[data-tema='classico'] {
+  color-scheme: light;
+  --os-raio: 0;
+  --os-sombra: none;
+  --os-foco: var(--text);
+  --os-foco-fundo: transparent;
+  --os-altura-titulo: 38px;
+  /* Relevo saltado (botão, janela), afundado (campo, bandeja, botão apertado) e a moldura grossa da janela. */
+  --os-relevo-alto: inset 1px 1px 0 var(--os-relevo-claro), inset -1px -1px 0 var(--os-relevo-sombra), inset -2px -2px 0 var(--os-relevo-escuro);
+  --os-relevo-fundo: inset 1px 1px 0 var(--os-relevo-escuro), inset -1px -1px 0 var(--os-relevo-claro), inset 2px 2px 0 var(--os-relevo-sombra);
+  --os-relevo-raso: inset 1px 1px 0 var(--os-relevo-escuro), inset -1px -1px 0 var(--os-relevo-claro);
+  --os-relevo-janela: inset 1px 1px 0 var(--panel), inset -1px -1px 0 var(--os-relevo-sombra), inset 2px 2px 0 var(--os-relevo-claro), inset -2px -2px 0 var(--os-relevo-escuro);
+  font-size: 13px;
+  background: var(--os-mesa);
+}
+/* Ícones de pixel em escala inteira: 16 px (1×) nas barras, 32 px (2×) na mesa e no menu. */
+.os[data-tema='classico'] .os-icone { width: 16px; height: 16px; }
+/* Cantos retos em tudo (as telas do site entram arredondadas). */
+.os[data-tema='classico'] *, .os[data-tema='classico'] *::before, .os[data-tema='classico'] *::after { border-radius: 0 !important; }
+.os[data-tema='classico'] :focus-visible { outline: 2px dotted var(--os-foco); outline-offset: 1px; box-shadow: none; }
+
+/* Barras de rolagem largas, de face cinza em relevo. */
+.os[data-tema='classico'] ::-webkit-scrollbar { width: 16px; height: 16px; }
+.os[data-tema='classico'] ::-webkit-scrollbar-track { background: var(--bg); }
+.os[data-tema='classico'] ::-webkit-scrollbar-thumb {
+  background: var(--panel); border: 2px solid; border-color: var(--os-relevo-claro) var(--os-relevo-sombra) var(--os-relevo-sombra) var(--os-relevo-claro);
+}
+.os[data-tema='classico'] ::-webkit-scrollbar-corner { background: var(--panel); }
+
+/* Botões: os do casco e os das telas do site (sem classe os-) viram botões de face cinza em relevo. */
+.os[data-tema='classico'] .os-botao,
+.os[data-tema='classico'] .os-botao-principal,
+.os[data-tema='classico'] :is(.os-janela-corpo, .os-sessao-corpo, .os-aviso) :is(button, .button):not([class*='os-']) {
+  background: var(--panel); color: var(--text); border: 1px solid var(--os-relevo-sombra); box-shadow: var(--os-relevo-alto);
+  padding: 6px 16px; min-height: 34px;
+}
+.os[data-tema='classico'] .os-botao-principal,
+.os[data-tema='classico'] :is(.os-janela-corpo, .os-sessao-corpo, .os-aviso) :is(button.primary, .button.primary) {
+  background: var(--accent); color: var(--os-texto-destaque);
+}
+.os[data-tema='classico'] :is(.os-janela-corpo, .os-sessao-corpo, .os-aviso) :is(button, .button):not([class*='os-']):active:not(:disabled),
+.os[data-tema='classico'] :is(.os-janela-corpo, .os-sessao-corpo) :is(button, .button):not([class*='os-']):is([aria-pressed='true'], [aria-checked='true'], .selected, .on, .placed) {
+  box-shadow: var(--os-relevo-fundo); padding-top: 7px; padding-bottom: 5px;
+}
+.os[data-tema='classico'] :is(.os-janela-corpo, .os-sessao-corpo) :is(.option, .line).selected:is(.selected, button, div, li) { border-color: var(--accent); box-shadow: var(--os-relevo-fundo), inset 0 0 0 4px var(--accent); }
+.os[data-tema='classico'] .os-botao-link { box-shadow: none; }
+
+/* Campos afundados, brancos. */
+.os[data-tema='classico'] :is(input:not([type='radio']):not([type='checkbox']):not([type='file']):not([type='range']), select, textarea),
+.os[data-tema='classico'] .os-login-form input {
+  background: var(--os-relevo-claro); color: var(--text); border: 0; box-shadow: var(--os-relevo-fundo); padding: 6px 8px;
+}
+
+/* ---------- Logon na rede ---------- */
+.os[data-tema='classico'] .os-login-cartao {
+  grid-template-columns: 250px minmax(0, 400px); padding: 3px; background: var(--panel); box-shadow: var(--os-relevo-janela); overflow: visible;
+}
+.os[data-tema='classico'] .os-login-titulo {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px;
+  background: linear-gradient(90deg, var(--os-titulo), var(--os-titulo-fim)); color: var(--os-texto-titulo);
+  font-family: var(--os-fonte-pixel); font-weight: 700; font-size: 14px;
+}
+.os[data-tema='classico'] .os-login-titulo .os-icone { width: 16px; height: 16px; }
+.os[data-tema='classico'] .os-login-faixa {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; margin: 3px 0 0; padding: 12px 18px;
+  background: var(--os-mesa); color: var(--os-texto-mesa); box-shadow: var(--os-relevo-raso);
+}
+.os[data-tema='classico'] .os-login-faixa-logo { width: 48px; height: 48px; }
+.os[data-tema='classico'] .os-login-faixa b { display: block; font-family: var(--os-fonte-pixel); font-size: 26px; line-height: 1.1; letter-spacing: 0.02em; }
+.os[data-tema='classico'] .os-login-faixa small { display: block; font-size: 12.5px; }
+.os[data-tema='classico'] .os-cracha {
+  margin: 14px 0 14px 14px; padding: 16px 14px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); box-shadow: var(--os-relevo-raso);
+}
+.os[data-tema='classico'] .os-cracha::before { background: var(--os-relevo-escuro); height: 8px; width: 50px; margin-left: -25px; }
+.os[data-tema='classico'] .os-cracha-topo { font-family: var(--os-fonte-pixel); font-size: 15px; margin-top: 6px; }
+.os[data-tema='classico'] .os-cracha-topo .os-icone { width: 32px; height: 32px; }
+.os[data-tema='classico'] .os-cracha-foto { width: 96px; height: 112px; margin: 14px auto 10px; border: 0; background: var(--bg); box-shadow: var(--os-relevo-fundo); }
+.os[data-tema='classico'] .os-cracha-foto .os-icone { width: 64px; height: 64px; opacity: 1; }
+.os[data-tema='classico'] .os-cracha-nome { font-size: 16px; }
+.os[data-tema='classico'] .os-cracha-cargo { color: var(--accent); }
+.os[data-tema='classico'] .os-cracha dt { opacity: 1; color: var(--muted); }
+.os[data-tema='classico'] .os-cracha-barras { opacity: 1; height: 22px; }
+.os[data-tema='classico'] .os-login-form { padding: 18px 20px 18px; }
+.os[data-tema='classico'] .os-login-form .os-titulo-sec { display: none; }
+.os[data-tema='classico'] .os-login-form h1 { font-size: 17px; }
+.os[data-tema='classico'] .os-login-form label { font-weight: 400; }
+.os[data-tema='classico'] .os-login-rede { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; }
+.os[data-tema='classico'] .os-login-rede-valor { flex: 1; padding: 6px 8px; background: var(--panel); box-shadow: var(--os-relevo-raso); font-family: var(--os-fonte-codigo); font-size: 12.5px; }
+.os[data-tema='classico'] .os-login-form .os-botao-principal { align-self: flex-end; min-height: 36px; font-size: 13.5px; }
+@media (max-width: 720px) {
+  .os[data-tema='classico'] .os-login-cartao { grid-template-columns: minmax(0, 400px); }
+}
+
+/* ---------- Mesa ---------- */
+.os[data-tema='classico'] .os-marca { opacity: 0.22; right: 28px; bottom: 28px; }
+/* A marca d'água do papel de parede fica de uma cor só (o logo de pixel tem amarelo e azul). */
+.os[data-tema='classico'] .os-marca .os-icone { filter: grayscale(1) brightness(4); }
+.os[data-tema='classico'] .os-marca .os-icone { width: 128px; height: 128px; }
+.os[data-tema='classico'] .os-marca span { font-family: var(--os-fonte-pixel); font-size: 26px; }
+.os[data-tema='classico'] .os-marca small { display: block; font-size: 13px; }
+.os[data-tema='classico'] .os-icones { grid-template-rows: repeat(auto-fill, 84px); grid-auto-columns: 88px; gap: 6px 6px; }
+.os[data-tema='classico'] .os-icone-mesa { height: 84px; padding: 4px 2px; border: 0; text-shadow: none; gap: 5px; }
+.os[data-tema='classico'] .os-icone-mesa:hover { background: transparent; }
+.os[data-tema='classico'] .os-chip { width: 32px; height: 32px; background: transparent; border: 0; }
+.os[data-tema='classico'] .os-chip .os-icone { width: 32px; height: 32px; }
+.os[data-tema='classico'] .os-icone-nome { padding: 1px 3px; }
+.os[data-tema='classico'] .os-icone-mesa:focus-visible { outline: 0; }
+.os[data-tema='classico'] .os-icone-mesa:is(:focus-visible, :active) .os-icone-nome {
+  background: var(--accent); color: var(--os-texto-destaque); outline: 1px dotted var(--os-texto-mesa); outline-offset: 0;
+}
+
+/* ---------- Janelas ---------- */
+.os[data-tema='classico'] .os-janela { padding: 3px; background: var(--panel); border: 0; box-shadow: var(--os-relevo-janela); }
+.os[data-tema='classico'] .os-janela-titulo {
+  height: var(--os-altura-titulo); gap: 6px; padding: 0 3px 0 6px; border: 0;
+  background: linear-gradient(90deg, var(--os-titulo-inativo), var(--os-titulo-inativo-fim)); color: var(--os-texto-titulo-inativo);
+}
+.os[data-tema='classico'] .os-ativa > .os-janela-titulo { background: linear-gradient(90deg, var(--os-titulo), var(--os-titulo-fim)); color: var(--os-texto-titulo); }
+.os[data-tema='classico'] .os-janela-nome { font-family: var(--os-fonte-pixel); font-weight: 700; font-size: 14px; letter-spacing: 0.02em; }
+.os[data-tema='classico'] .os-janela-controles { gap: 2px; }
+.os[data-tema='classico'] .os-janela-controles button,
+.os[data-tema='classico'] .os-sessao-fechar {
+  width: 32px; height: 32px; background: var(--panel); color: var(--text); border: 0; box-shadow: var(--os-relevo-alto);
+  font-size: 13px; font-weight: 700;
+}
+.os[data-tema='classico'] .os-janela-controles .os-fechar { margin-left: 4px; }
+.os[data-tema='classico'] .os-janela-controles button:hover, .os[data-tema='classico'] .os-sessao-fechar:hover { background: var(--panel); }
+.os[data-tema='classico'] .os-janela-controles button:active, .os[data-tema='classico'] .os-sessao-fechar:active,
+.os[data-tema='classico'] .os-janela-controles button[aria-pressed='true'] { box-shadow: var(--os-relevo-fundo); background: var(--panel2); }
+.os[data-tema='classico'] .os-janela-corpo { margin-top: 3px; background: var(--panel); }
+
+/* Sessão de hoje e avisos: janelas também. */
+.os[data-tema='classico'] .os-sessao, .os[data-tema='classico'] .os-aviso { padding: 3px; background: var(--panel); border: 0; box-shadow: var(--os-relevo-janela); }
+.os[data-tema='classico'] .os-sessao-titulo {
+  height: var(--os-altura-titulo); padding: 0 3px 0 6px; border: 0;
+  background: linear-gradient(90deg, var(--os-titulo), var(--os-titulo-fim)); color: var(--os-texto-titulo);
+}
+.os[data-tema='classico'] .os-sessao-titulo h2 { font-family: var(--os-fonte-pixel); font-weight: 700; font-size: 14px; }
+.os[data-tema='classico'] .os-sessao-titulo h2 span { color: inherit; font-weight: 400; }
+.os[data-tema='classico'] .os-sessao-corpo { margin-top: 3px; background: var(--panel); }
+.os[data-tema='classico'] .os-sessao section.today { background: var(--panel); }
+.os[data-tema='classico'] .os-aviso { padding: 10px 12px; border-left: 0; }
+.os[data-tema='classico'] .os-aviso-de { color: var(--muted); }
+
+/* ---------- Barra de tarefas ---------- */
+.os[data-tema='classico'] .os-barra {
+  gap: 4px; padding: 0 4px; background: var(--os-barra); color: var(--os-texto-barra); border: 0;
+  box-shadow: inset 0 1px 0 var(--panel), inset 0 2px 0 var(--os-relevo-claro);
+}
+.os[data-tema='classico'] .os-barra button {
+  height: 36px; padding: 0 10px; background: var(--os-barra); color: var(--os-texto-barra); border: 0; box-shadow: var(--os-relevo-alto);
+}
+.os[data-tema='classico'] .os-barra button:hover { background: var(--os-barra); }
+.os[data-tema='classico'] .os-barra button.os-ativo, .os[data-tema='classico'] .os-barra button:active {
+  background: var(--panel2); box-shadow: var(--os-relevo-fundo);
+}
+.os[data-tema='classico'] .os-barra .os-barra-iniciar { font-family: var(--os-fonte-pixel); font-size: 15px; padding: 0 12px 0 8px; gap: 6px; }
+.os[data-tema='classico'] .os-barra-iniciar .os-icone { width: 32px; height: 32px; margin: -4px 0; }
+.os[data-tema='classico'] .os-barra-app { min-width: 0; max-width: 200px; justify-content: flex-start; }
+.os[data-tema='classico'] .os-barra-app::after { display: none; }
+.os[data-tema='classico'] .os-barra-app.os-minimizado { font-style: italic; }
+.os[data-tema='classico'] .os-barra-sep { width: 2px; height: 32px; background: none; box-shadow: inset 1px 0 0 var(--os-relevo-escuro), inset -1px 0 0 var(--os-relevo-claro); }
+.os[data-tema='classico'] .os-barra .os-barra-mesa { padding: 0; width: 36px; }
+.os[data-tema='classico'] .os-bandeja { height: 36px; margin-left: 0; gap: 12px; padding: 0 10px; box-shadow: var(--os-relevo-raso); }
+.os[data-tema='classico'] .os-barra-sessao { margin-left: auto; }
+.os[data-tema='classico'] .os-selo { border: 1px solid var(--line); }
+.os[data-tema='classico'] .os-trilho { height: 8px; background: var(--os-relevo-claro); box-shadow: var(--os-relevo-raso); padding: 1px; }
+.os[data-tema='classico'] .os-trilho i { background: repeating-linear-gradient(90deg, var(--accent) 0 5px, transparent 5px 7px); }
+.os[data-tema='classico'] .os-relogio b { font-size: 13px; }
+
+/* ---------- Menu Iniciar (dentro da barra: as regras levam .os-barra para vencer as dos botões dela) ---------- */
+.os[data-tema='classico'] .os-menu { left: 2px; bottom: calc(100% - 2px); padding: 3px; border: 0; background: var(--panel); box-shadow: var(--os-relevo-janela); }
+.os[data-tema='classico'] .os-menu-topo {
+  margin: 0 0 3px; padding: 8px 10px; background: linear-gradient(90deg, var(--os-titulo), var(--os-titulo-fim));
+}
+.os[data-tema='classico'] .os-menu .os-menu-logo { width: 32px; height: 32px; }
+.os[data-tema='classico'] .os-menu-topo b { font-family: var(--os-fonte-pixel); font-size: 18px; letter-spacing: 0.02em; }
+.os[data-tema='classico'] .os-barra .os-menu .os-menu-item {
+  height: 40px; padding: 0 12px 0 6px; background: transparent; color: var(--text); box-shadow: none; font-family: var(--os-fonte); font-size: 13px;
+}
+.os[data-tema='classico'] .os-barra .os-menu .os-menu-item:is(:hover, :focus-visible, :active) { background: var(--accent); color: var(--os-texto-destaque); box-shadow: none; outline: 0; }
+.os[data-tema='classico'] .os-menu .os-menu-icone { width: 32px; height: 32px; }
+.os[data-tema='classico'] .os-menu-sep { margin: 3px 2px; border: 0; height: 2px; box-shadow: inset 0 1px 0 var(--os-relevo-escuro), inset 0 -1px 0 var(--os-relevo-claro); }

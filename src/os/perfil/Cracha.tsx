@@ -5,15 +5,12 @@ import { safeStorage } from '../../progress/store';
 import { useProgress } from '../../progress/useProgress';
 import { Evolucao } from '../../ui/ProfileScreen';
 import { TransferenciaProgresso } from '../../ui/TransferenciaProgresso';
-import { EVENTO_PERFIL, lerPerfil, novoPerfil, salvarPerfil, validarNome, type PerfilLocal } from '../perfil';
-import type { Tema } from '../temas';
+import { EVENTO_PERFIL, escolherTema, lerPerfil, novoPerfil, salvarPerfil, validarNome, type PerfilLocal } from '../perfil';
+import { OPCOES_DE_TEMA, type Tema } from '../temas';
 import { textoDaFase, textoProximaEtapa } from './carreiraTexto';
 import './perfil.css';
 
-const TEMAS_ROTULO: { tema: Tema; rotulo: string; descricao: string }[] = [
-  { tema: 'corporativo', rotulo: 'Corporativo', descricao: 'janelas claras, barra azul-petróleo' },
-  { tema: 'retro', rotulo: 'Retrô', descricao: 'terminal âmbar sobre fundo escuro' },
-];
+const TEMAS_ROTULO = OPCOES_DE_TEMA;
 
 /** Meu crachá: nome e tema (perfil local deste aparelho), carreira calculada, transferência e evolução. */
 export function Cracha() {
@@ -49,7 +46,7 @@ export function Cracha() {
 
   const trocarTema = (tema: Tema) => {
     if (!perfil || perfil.tema === tema) return;
-    salvar({ ...perfil, tema });
+    salvar(escolherTema(perfil, tema));
     setAviso(`Tema ${TEMAS_ROTULO.find((t) => t.tema === tema)?.rotulo} aplicado.`);
   };
 
