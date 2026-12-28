@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAVE_PERFIL, lerPerfil, novoPerfil, salvarPerfil, validarNome } from '../../src/os/perfil';
+import { CHAVE_PERFIL, escolherTema, lerPerfil, novoPerfil, salvarPerfil, validarNome } from '../../src/os/perfil';
 
 const kv = (v: string | null) => ({ getItem: (k: string) => (k === CHAVE_PERFIL ? v : null) });
 
@@ -15,9 +15,29 @@ describe('perfil local do AuroraOS', () => {
     expect(lerPerfil({ getItem: () => { throw new Error('sem acesso'); } })).toBeNull();
   });
 
-  it('tema desconhecido volta ao Corporativo', () => {
-    expect(lerPerfil(kv('{"nome":"Alex","tema":"neon","criadoEm":"2026-12-26T10:00:00.000Z"}'))).toEqual({ nome: 'Alex', tema: 'corporativo', criadoEm: '2026-12-26T10:00:00.000Z' });
+  it('tema desconhecido ou ausente vai para o Clássico (o padrão)', () => {
+    expect(lerPerfil(kv('{"nome":"Alex","tema":"neon","criadoEm":"2026-12-26T10:00:00.000Z"}'))).toEqual({ nome: 'Alex', tema: 'classico', criadoEm: '2026-12-26T10:00:00.000Z' });
+    expect(lerPerfil(kv('{"nome":"Alex"}'))?.tema).toBe('classico');
     expect(lerPerfil(kv('{"nome":"Alex","tema":"retro"}'))?.tema).toBe('retro');
+    expect(lerPerfil(kv('{"nome":"Alex","tema":"classico"}'))?.tema).toBe('classico');
+  });
+
+  it('Corporativo de fábrica (perfil antigo, sem escolha) vira Clássico; o escolhido no crachá fica', () => {
+    expect(lerPerfil(kv('{"nome":"Alex","tema":"corporativo","criadoEm":"x"}'))).toEqual({ nome: 'Alex', tema: 'classico', criadoEm: 'x' });
+    expect(lerPerfil(kv('{"nome":"Alex","tema":"corporativo","temaEscolhido":true,"criadoEm":"x"}')))
+      .toEqual({ nome: 'Alex', tema: 'corporativo', temaEscolhido: true, criadoEm: 'x' });
+    expect(lerPerfil(kv('{"nome":"Alex","tema":"retro","temaEscolhido":true}'))?.temaEscolhido).toBe(true);
+    expect(lerPerfil(kv('{"nome":"Alex","tema":"retro","temaEscolhido":"sim"}'))).not.toHaveProperty('temaEscolhido');
+  });
+
+  it('escolherTema marca a escolha (o Corporativo escolhido não volta ao padrão)', () => {
+    const p = novoPerfil('Alex', new Date('2026-12-26T10:00:00Z'));
+    const q = escolherTema(p, 'corporativo');
+    expect(q).toEqual({ ...p, tema: 'corporativo', temaEscolhido: true });
+    const mem = new Map<string, string>();
+    const loja = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); } };
+    salvarPerfil(loja, q);
+    expect(lerPerfil(loja)?.tema).toBe('corporativo');
   });
 
   it('validarNome', () => {
@@ -27,8 +47,8 @@ describe('perfil local do AuroraOS', () => {
     expect(validarNome(' Alex M. ')).toBeNull();
   });
 
-  it('novoPerfil apara o nome e começa no Corporativo', () => {
-    expect(novoPerfil('  Alex M. ', new Date('2026-12-26T10:00:00Z'))).toEqual({ nome: 'Alex M.', tema: 'corporativo', criadoEm: '2026-12-26T10:00:00.000Z' });
+  it('novoPerfil apara o nome e começa no Clássico', () => {
+    expect(novoPerfil('  Alex M. ', new Date('2026-12-26T10:00:00Z'))).toEqual({ nome: 'Alex M.', tema: 'classico', criadoEm: '2026-12-26T10:00:00.000Z' });
   });
 
   it('salvar e ler devolve o mesmo perfil', () => {

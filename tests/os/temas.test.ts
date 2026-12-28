@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { CORES_FIXAS, TEMAS, contraste, cssDasCoresFixas, variaveisDoTema, type Paleta, type Tema } from '../../src/os/temas';
+import { CORES_FIXAS, OPCOES_DE_TEMA, TEMAS, TEMA_PADRAO, contraste, cssDasCoresFixas, variaveisDoTema, type Paleta, type Tema } from '../../src/os/temas';
 
 const HEX = /^#[0-9a-f]{6}$/;
-const TEMAS_TODOS: Tema[] = ['corporativo', 'retro'];
+const TEMAS_TODOS: Tema[] = ['classico', 'corporativo', 'retro'];
 
 function cssDe(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -53,10 +53,12 @@ describe('temas do AuroraOS', () => {
     for (const t of TEMAS_TODOS) for (const [k, v] of Object.entries(TEMAS[t])) expect(v, `${t}.${k}`).toMatch(HEX);
   });
 
-  it('pares de texto com contraste ≥ 4,5 nos dois temas', () => {
+  it('pares de texto com contraste ≥ 4,5 nos três temas', () => {
     const pares: [keyof Paleta, keyof Paleta][] = [
-      ['text', 'panel'], ['text', 'panel2'], ['text', 'bg'], ['muted', 'panel'], ['link', 'panel'], ['textoDestaque', 'accent'],
-      ['ok', 'panel'], ['bad', 'panel'], ['textoBarra', 'barra'], ['textoTitulo', 'titulo'], ['textoSelo', 'selo'],
+      ['text', 'panel'], ['text', 'panel2'], ['text', 'bg'], ['muted', 'panel'], ['muted', 'panel2'], ['link', 'panel'], ['link', 'panel2'],
+      ['textoDestaque', 'accent'], ['ok', 'panel'], ['bad', 'panel'], ['textoBarra', 'barra'], ['textoTitulo', 'titulo'],
+      ['textoTitulo', 'tituloFim'], ['textoTituloInativo', 'tituloInativo'], ['textoTituloInativo', 'tituloInativoFim'], ['textoSelo', 'selo'],
+      ['textoMesa', 'mesa'],
     ];
     const baixos: string[] = [];
     for (const t of TEMAS_TODOS) for (const [a, b] of pares) {
@@ -76,6 +78,9 @@ describe('temas do AuroraOS', () => {
     expect(Object.keys(v).sort()).toEqual([
       '--accent', '--bad', '--bg', '--line', '--muted', '--ok', '--os-barra', '--os-link', '--os-mesa', '--os-selo', '--os-texto-barra',
       '--os-texto-destaque', '--os-texto-selo', '--os-texto-titulo', '--os-titulo', '--panel', '--panel2', '--text',
+      '--os-texto-mesa', '--os-titulo-fim', '--os-titulo-inativo', '--os-titulo-inativo-fim', '--os-texto-titulo-inativo',
+      '--os-relevo-claro', '--os-relevo-escuro', '--os-relevo-sombra',
+      '--os-px-contorno', '--os-px-claro', '--os-px-amarelo', '--os-px-azul', '--os-px-verde', '--os-px-vermelho',
     ].sort());
     expect(v['--panel']).toBe('#ffffff');
     expect(v['--os-texto-destaque']).toBe(TEMAS.corporativo.textoDestaque);
@@ -87,11 +92,33 @@ describe('temas do AuroraOS', () => {
     expect(doInventario).toEqual(inventario());
   });
 
-  it('cada cor fixa tem substituta #rrggbb nos dois temas', () => {
-    for (const c of CORES_FIXAS) {
-      expect(c.corporativo, `${c.seletor} ${c.propriedade}`).toMatch(HEX);
-      expect(c.retro, `${c.seletor} ${c.propriedade}`).toMatch(HEX);
-    }
+  it('cada cor fixa tem substituta #rrggbb nos três temas', () => {
+    for (const c of CORES_FIXAS) for (const t of TEMAS_TODOS) expect(c[t], `${t}: ${c.seletor} ${c.propriedade}`).toMatch(HEX);
+  });
+
+  it('o Clássico é o padrão e vem primeiro na escolha; Corporativo e Retrô continuam', () => {
+    expect(TEMA_PADRAO).toBe('classico');
+    expect(OPCOES_DE_TEMA.map((o) => o.tema)).toEqual(['classico', 'corporativo', 'retro']);
+    expect(OPCOES_DE_TEMA.map((o) => o.rotulo)).toEqual(['Clássico', 'Corporativo', 'Retrô']);
+    for (const o of OPCOES_DE_TEMA) expect(o.descricao.length).toBeGreaterThan(10);
+  });
+
+  it('Clássico: janela cinza em relevo (claro em cima e à esquerda, escuro embaixo e à direita) sobre mesa azul-petróleo', () => {
+    const c = TEMAS.classico;
+    const lum = (h: string) => contraste(h, '#000000');
+    // Relevo: o claro é mais claro que a face da janela; o escuro e a sombra, mais escuros, nessa ordem.
+    expect(lum(c.relevoClaro)).toBeGreaterThan(lum(c.panel));
+    expect(lum(c.relevoEscuro)).toBeLessThan(lum(c.panel));
+    expect(lum(c.relevoSombra)).toBeLessThan(lum(c.relevoEscuro));
+    // Face da janela cinza (sem saturação forte), mesa verde-azulada e barra de tarefas da cor da face.
+    const [r, g, b] = c.panel.slice(1).match(/../g)!.map((h) => parseInt(h, 16));
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(24);
+    const [mr, mg, mb] = c.mesa.slice(1).match(/../g)!.map((h) => parseInt(h, 16));
+    expect(mg).toBeGreaterThan(mr);
+    expect(mb).toBeGreaterThan(mr);
+    expect(c.barra).toBe(c.panel);
+    // Barra de título ativa escura e a inativa cinza, as duas com texto legível (o par de contraste já confere).
+    expect(lum(c.titulo)).toBeLessThan(lum(c.tituloInativo) + 1);
   });
 
   it('código escuro continua escuro com texto claro no Corporativo', () => {
@@ -102,6 +129,9 @@ describe('temas do AuroraOS', () => {
     // texto do botão principal sobre o destaque
     const prim = CORES_FIXAS.find((c) => c.seletor === 'button.primary, .button.primary' && c.propriedade === 'color');
     for (const t of TEMAS_TODOS) expect(contraste(prim![t], TEMAS[t].accent)).toBeGreaterThanOrEqual(4.5);
+    // No Clássico o código também fica escuro, com texto claro.
+    expect(code?.texto?.classico).toBeDefined();
+    expect(contraste(code!.texto!.classico!, code!.classico)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('cssDasCoresFixas gera uma regra por cor fixa, com o prefixo do tema', () => {
