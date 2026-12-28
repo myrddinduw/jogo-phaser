@@ -4,7 +4,7 @@ import { carregadorDoApp, montarRegistro, tipoDoCaminho } from '../../src/os/reg
 
 describe('registro das janelas do AuroraOS', () => {
   it('tipoDoCaminho reconhece os 15 tipos e recusa o resto', () => {
-    expect(TIPOS_JANELA).toHaveLength(16);
+    expect(TIPOS_JANELA).toHaveLength(17);
     for (const t of TIPOS_JANELA) expect(tipoDoCaminho(`./apps/${t}.tsx`)).toBe(t);
     for (const c of ['./apps/outro.tsx', './apps/correio.ts', './apps/Correio.tsx', './apps/correio.test.tsx', './apps/sub/correio.tsx', 'correio', './apps/.tsx', './apps/constructor.tsx', './apps/toString.tsx'])
       expect(tipoDoCaminho(c)).toBeNull();

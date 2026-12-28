@@ -3,7 +3,7 @@
 // app://detetive/, sem Node no renderer, preload, CSP, só o DuckDB "eh", nada de rede, links https fora do app) e o
 // fluxo do AuroraOS: login com o crachá, selo TREINAMENTO, d1-01 resolvido no Correio, "Copiar código" no Meu crachá
 // (a área de transferência recebe o código DD1.), "Exportar portfólio" no Relatório (o HTML baixado traz o nome, o
-// d1-01 e a consulta digitada) e, na segunda abertura com o mesmo perfil, o crachá com o mesmo nome
+// d1-01 e a consulta digitada), o Caderno (o guiado abre e Ctrl+Enter roda a 1ª consulta) e, na segunda abertura com o mesmo perfil, o crachá com o mesmo nome
 // e o d1-01 resolvido; com o progresso da fase 3 semeado (promoção vista), #/missao/m-01 abre o Pipeline e a etapa 1
 // (escolha, respondida pelo texto da opção lida do YAML) fica certa.
 //   EXE=release/linux-unpacked/detetive-de-dados xvfb-run -a node teste-fumaca.cjs
@@ -204,6 +204,18 @@ const janela = (page, tipo) => page.locator(`section[role="dialog"][data-janela=
     `"Exportar portfólio" no Relatório baixa o HTML no app empacotado (${JSON.stringify(baixado)}, ${portfolio.length} bytes)`,
   );
   await page.screenshot({ path: path.join(SHOTS, '4b-relatorio-portfolio.png') });
+
+  // Caderno: o guiado abre e a 1ª consulta roda no DuckDB do app (Ctrl+Enter no editor da célula).
+  await page.keyboard.press('Control+F4');
+  await page.click('.os-icone-mesa[data-app="caderno"]');
+  const C = 'section[data-janela="caderno"]';
+  await page.click(`${C} button:has-text("Abrir o guiado: Fechamento do D3")`);
+  await page.click(`${C} li[data-celula="c3"] .cm-content`);
+  await page.keyboard.press('Control+Enter');
+  await page.waitForSelector(`${C} li[data-celula="c3"] .caderno-resultado table`, { timeout: 30000 });
+  check(await page.locator(`${C} li[data-celula="c3"] tbody tr`).count() === 8, 'Caderno: Ctrl+Enter roda a 1ª consulta do guiado no app empacotado (8 categorias)');
+  await page.screenshot({ path: path.join(SHOTS, '4c-caderno.png') });
+  await page.keyboard.press('Control+F4');
 
   const wasm = pedidos.filter((n) => /\.wasm([?#]|$)/.test(n));
   check(wasm.length > 0 && wasm.every((n) => /\/duckdb-eh[^/]*\.wasm$/.test(n)), `só o DuckDB "eh" baixado (${JSON.stringify(wasm)})`);

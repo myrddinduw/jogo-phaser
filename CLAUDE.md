@@ -145,6 +145,17 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   `normal.ts`; contagens das campanhas guardadas em `dadosAB.ts` (o celular não gera o banco) e conferidas contra o
   gerador em `tests/observatorio.test.ts`. Gráficos SVG próprios com `<title>`, `<desc>` e legenda com os números.
   Nada vai para o progresso
+- Caderno (ideia 10, só SQL por enquanto; `#/caderno`, seção na Home, janela `caderno` na mesa desde o começo): lógica pura
+  em `src/caderno/` — `modelo.ts` (células `texto` e `codigo` com `linguagem`, hoje só `'sql'`; o Python entra em `LINGUAGENS`
+  com o Pyodide; criar, mover, duplicar, apagar, editar), `serializacao.ts` (`.json` com `formato: detetive-caderno`,
+  importação que descarta célula malformada e conta; `.md` com as consultas e os resultados em tabela), `markdown.ts`
+  (markdown simples lido para árvore; a tela desenha com elementos React, HTML cru vira texto), `grafico.ts` (2 colunas,
+  uma numérica, até 60 linhas: barras, ou linhas com rótulo de data/mês/número), `guardados.ts` (só no aparelho,
+  `detetive.cadernos.v1`, fora do progresso e da nuvem) e `guiados.ts` (`content/cadernos/*.yaml`, validação estrita;
+  `missao: m-NN` opcional deixa pronto o formato "a missão final de cada fase vira um caderno"). Tela em `src/ui/caderno/`
+  (`Caderno.tsx` com o `SqlEditor` e o mesmo `getBrowserRunner(1)` do Terminal; Ctrl+Enter executa a célula); no modo
+  leve `CadernoScreen` só mostra 📌 para o computador, sem editor nem `.wasm`. Números do guiado "Fechamento do D3" em
+  `tests/cadernoGuiado.test.ts` (semente 1); lógica em `tests/caderno.test.ts`
 - `content/missoes/*.yaml` — missões de dados (`allMissoes`, `missaoById`; fora de `allCases()`); telas em
   `src/ui/missoes/` (`#/missoes`, `#/missao/<id>`; decisões puras em `telaDeMissao.ts`, inclusive
   `estadoDaTelaDeMissao`, que o Pipeline também usa)

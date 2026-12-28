@@ -4,8 +4,9 @@
 // expressa de entrevista (seção da Home, #/expressa, x-01 resolvido, 📌 no celular sem .wasm), a revisão de código
 // (seção da Home, #/revisao-codigo, r-04 no computador com erros, r-06 inteiro no celular sem .wasm), a Central de
 // Modelos (seção da Home, as 5 etapas no computador, a etapa 1 por toque no celular sem .wasm) e o Observatório
-// (seção da Home, 4 experimentos, gráficos acessíveis, toque no celular sem .wasm) e o Simulado de entrevista técnica
-// (tests/e2e/simuladoTecnico.cjs: relógio do Playwright, pausa, tempo esgotado e relatório; escolhas no celular sem .wasm).
+// (seção da Home, 4 experimentos, gráficos acessíveis, toque no celular sem .wasm), o Simulado de entrevista técnica
+// (tests/e2e/simuladoTecnico.cjs: relógio do Playwright, pausa, tempo esgotado e relatório; escolhas no celular sem .wasm)
+// e o Caderno (seção da Home, #/caderno com a 1ª célula do guiado no computador; 📌 no celular sem .wasm).
 const fs = require('fs');
 const { chromium } = require('playwright');
 const { parse: parseYaml } = require('yaml');
@@ -882,6 +883,33 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   await obsCel.waitForSelector('#obs-limite-central figcaption:has-text("Médias de 5 compras")');
   check(pesadosObs.length === 0, `celular: o Observatório no modo leve não baixa .wasm, DuckDB nem editor (${pesadosObs.join(', ')})`);
   await obsCelCtx.close();
+
+  // Caderno (src/caderno): seção da Home e #/caderno no computador (a 1ª célula do guiado roda no DuckDB); no celular,
+  // o aviso de 📌 para o computador sem baixar .wasm, DuckDB nem editor.
+  const cadCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const cad = await cadCtx.newPage();
+  watch(cad);
+  await cad.goto(BASE + '#/');
+  await cad.click('#caderno >> text=Abrir o Caderno');
+  await cad.click('button:has-text("Abrir o guiado: Fechamento do D3")');
+  await cad.click('li[data-celula="c3"] button:has-text("Executar")');
+  await cad.waitForSelector('li[data-celula="c3"] .caderno-resultado table', { timeout: 30000 });
+  check(cad.url().endsWith('#/caderno') && (await cad.title()) === 'Caderno · Detetive de Dados'
+    && await cad.locator('li[data-celula="c3"] tbody tr').count() === 8 && await cad.locator('li[data-celula="c3"] .caderno-graf-svg title').count() === 1,
+    '#/caderno no computador: a 1ª consulta do guiado roda, com tabela e gráfico');
+  await cadCtx.close();
+  const cadCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const cadCel = await cadCelCtx.newPage();
+  watch(cadCel);
+  const pesadosCaderno = [];
+  cadCel.on('request', (r) => { const u = r.url(); if (/\.wasm(\?|$)/.test(u) || /CityMap|duckBrowser|duckdb|InvestigationChallenge|phaser|codemirror/i.test(u)) pesadosCaderno.push(u); });
+  await cadCel.goto(BASE + '#/caderno');
+  await cadCel.waitForSelector('.app.light .caderno-leve');
+  await cadCel.waitForLoadState('networkidle');
+  check((await cadCel.locator('.caderno-leve').innerText()).includes('📌 O Caderno é para o computador') && await cadCel.locator('.cm-content').count() === 0,
+    'celular: #/caderno mostra 📌 para o computador, sem editor');
+  check(pesadosCaderno.length === 0, `celular: o Caderno no modo leve não baixa .wasm, DuckDB nem editor (${pesadosCaderno.join(', ')})`);
+  await cadCelCtx.close();
 
   // Celular (modo leve) na fase 3: missão só de escolha joga inteira, sem baixar .wasm; errar duas vezes revela e segue.
   const missCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

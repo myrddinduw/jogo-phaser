@@ -1,0 +1,93 @@
+# Caderno guiado do Distrito 3: revisão dos JOINs nas compras no crédito. Formato em src/caderno/guiados.ts.
+# Cada número dos textos é conferido na semente 1 em tests/cadernoGuiado.test.ts.
+id: fechamento-d3
+titulo: Fechamento do D3
+resumo: Cinco consultas que revisam INNER JOIN, LEFT JOIN e self-join nas compras no crédito.
+celulas:
+  - tipo: texto
+    texto: |
+      # Fechamento do D3
+
+      Um caderno para revisar os JOINs com as compras no crédito (`cartoes_transacoes`). Execute cada célula com
+      **Ctrl+Enter** ou use **Executar todas**. Mude as consultas à vontade: este caderno é seu.
+
+  - tipo: texto
+    texto: |
+      ## INNER JOIN: total aprovado por categoria
+
+      O `JOIN` (INNER) só guarda a compra que acha o estabelecimento. Das 990 compras aprovadas, 983 entram na soma:
+      as outras 7 não têm estabelecimento. O resultado tem 8 linhas, uma por categoria, e o gráfico mostra o total de cada uma.
+  - tipo: codigo
+    linguagem: sql
+    grafico: true
+    codigo: |
+      SELECT e.categoria, SUM(t.valor) AS total_aprovado
+      FROM cartoes_transacoes t
+      JOIN estabelecimentos e ON e.id = t.estabelecimento_id
+      WHERE t.status = 'aprovada'
+      GROUP BY e.categoria
+      ORDER BY total_aprovado DESC, e.categoria
+
+  - tipo: texto
+    texto: |
+      ## LEFT JOIN: a compra que ficou sem par
+
+      Com `LEFT JOIN`, toda compra fica no resultado; quando não há estabelecimento, as colunas de `e` voltam NULL.
+      O filtro `e.id IS NULL` acha as 7 compras feitas no exterior, sem estabelecimento cadastrado.
+  - tipo: codigo
+    linguagem: sql
+    codigo: |
+      SELECT t.id, t.data_compra, t.valor
+      FROM cartoes_transacoes t
+      LEFT JOIN estabelecimentos e ON e.id = t.estabelecimento_id
+      WHERE e.id IS NULL
+      ORDER BY t.id
+
+  - tipo: texto
+    texto: |
+      ## LEFT JOIN com o cadastro: cartões órfãos
+
+      A mesma ideia com `cartoes`: 3 compras aprovadas apontam para um `cartao_id` que não existe no cadastro.
+      Numa conciliação, essas compras precisam de explicação antes do fechamento.
+  - tipo: codigo
+    linguagem: sql
+    codigo: |
+      SELECT t.id, t.cartao_id, t.status, t.valor
+      FROM cartoes_transacoes t
+      LEFT JOIN cartoes k ON k.id = t.cartao_id
+      WHERE k.id IS NULL
+      ORDER BY t.id
+
+  - tipo: texto
+    texto: |
+      ## A tabela da esquerda decide a pergunta
+
+      Com `estabelecimentos` à esquerda, a pergunta muda: qual estabelecimento não teve nenhuma compra? São 6.
+      Com `JOIN` no lugar do `LEFT JOIN`, eles sumiriam sem aviso.
+  - tipo: codigo
+    linguagem: sql
+    codigo: |
+      SELECT e.id, e.nome, e.categoria
+      FROM estabelecimentos e
+      LEFT JOIN cartoes_transacoes t ON t.estabelecimento_id = e.id
+      WHERE t.id IS NULL
+      ORDER BY e.id
+
+  - tipo: texto
+    texto: |
+      ## Self-join: cobrança em duplicidade
+
+      A tabela junta com ela mesma, com dois apelidos. A condição `a.id < b.id` evita comparar a compra com ela
+      mesma e mostrar o mesmo par duas vezes. Aparecem 5 pares com o mesmo cartão, estabelecimento, data e valor.
+  - tipo: codigo
+    linguagem: sql
+    codigo: |
+      SELECT a.id AS original, b.id AS copia, a.data_compra, a.valor
+      FROM cartoes_transacoes a
+      JOIN cartoes_transacoes b
+        ON b.cartao_id = a.cartao_id
+       AND b.estabelecimento_id = a.estabelecimento_id
+       AND b.data_compra = a.data_compra
+       AND b.valor = a.valor
+       AND a.id < b.id
+      ORDER BY a.id, b.id
