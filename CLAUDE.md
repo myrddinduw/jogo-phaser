@@ -138,7 +138,10 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    `AREAS`), `permite_duckdb: true` (sintaxe só do DuckDB; a `explicacao` precisa citar a diferença).
 3. Campos por tipo:
    - investigacao / dados-sujos: `consulta_oficial`; `correcao` (`ordem`, `tolerancia`, `nomes_colunas`,
-     `anti_decoreba`); `permite_vazio: true` se o resultado certo pode ser vazio; investigacao pode ter `etapas`
+     `anti_decoreba`); `permite_vazio: true` se o resultado certo pode ser vazio; `sem_diff: true` (no caso ou na
+     etapa) desliga a amostra de até 3 linhas que sobram/faltam mostrada no erro (`amostraNoErro` em
+     `src/engine/compare.ts`; só na semente 1 e com a oficial acima de 3 linhas) — obrigatório quando a oficial tem 4 a 6
+     linhas, senão duas entregas erradas mostrariam a resposta (`tests/semDiff.test.ts` confere); investigacao pode ter `etapas`
      (cada uma com `pergunta`, `consulta_oficial`, `correcao`): a tela mostra uma etapa por vez, corrige pela
      consulta dela e só libera a seguinte depois do acerto (`src/ui/etapas.ts`); o caso resolve na última, dicas e
      erros contam no caso todo e a tolerância de entregas erradas é um total de 2 por etapa, somado no caso (no
