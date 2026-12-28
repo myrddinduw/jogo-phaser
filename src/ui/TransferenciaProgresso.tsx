@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useProgress } from '../progress/useProgress';
-import { arquivoDeProgresso, codigoDeProgresso, juntarImportado, lerProgresso, nomeDoArquivo, resumoDaImportacao, textoDoResumo } from '../progress/transferencia';
+import { arquivoDeProgresso, codigoDeProgresso, juntarImportado, lerProgressoComAviso, nomeDoArquivo, resumoDaImportacao, textoDoResumo } from '../progress/transferencia';
 import { baixarTexto, copyCsv } from './exportCsv';
 
 /**
@@ -30,11 +30,11 @@ export function TransferenciaProgresso() {
       const texto = arquivo ? await arquivo.text() : colado;
       if (!texto.trim()) { setErro('Cole o código ou escolha o arquivo do progresso antes de importar.'); return; }
       setOcupado(true);
-      const importado = await lerProgresso(texto);
+      const { progresso: importado, aviso: descartados } = await lerProgressoComAviso(texto);
       // Junta sobre o progresso de agora, não sobre o capturado antes dos awaits.
       let resumo = '';
       update((atual) => { const depois = juntarImportado(atual, importado); resumo = textoDoResumo(resumoDaImportacao(atual, depois)); return depois; });
-      setStatus(resumo);
+      setStatus(descartados ? `${resumo} ${descartados}` : resumo);
       setColado(''); setArquivo(null);
     } catch (e) {
       setErro((e as Error).message || 'Não consegui importar.');

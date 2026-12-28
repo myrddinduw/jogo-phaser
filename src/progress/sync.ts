@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ehListaDeTextos, emptyProgress, eventId, UPDATED_AT_MIGRACAO, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, diaDoNivelamento, migrarRevisoes, type CaseRecord, type Nivelamento, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
+import { avisoDeDescartados, eventoValido, historiaValida, nivelamentoValido, registroValido, revisaoValida } from './validacao';
 
 export { eventId };
 
@@ -127,7 +128,15 @@ export interface EventRow { user_id: string; id: string; data: ProgressEvent; at
 export const eventsToRows = (events: ProgressEvent[], userId: string): EventRow[] =>
   events.map((e) => ({ user_id: userId, id: eventId(e), data: e, at: e.at }));
 
-export const eventsFromRows = (rows: Pick<EventRow, 'data'>[]): ProgressEvent[] => mergeEvents(rows.map((r) => r.data));
+/** Eventos das linhas da nuvem; os malformados (eventoValido) ficam de fora. */
+export const eventsFromRows = (rows: Pick<EventRow, 'data'>[]): ProgressEvent[] => mergeEvents(eventosValidosDaNuvem(rows.map((r) => r.data)));
+
+function eventosValidosDaNuvem(dados: unknown[]): ProgressEvent[] {
+  const ok = dados.filter(eventoValido);
+  const aviso = avisoDeDescartados(dados.length - ok.length);
+  if (aviso) console.warn(`Eventos da nuvem: ${aviso}`);
+  return ok;
+}
 
 /** Eventos locais que a nuvem ainda não tem. */
 export const eventsToPush = (local: ProgressEvent[], remoteIds: Set<string>): ProgressEvent[] =>
@@ -145,15 +154,20 @@ export function toRows(p: Progress, userId: string): ProgressRow[] {
   return rows;
 }
 
+/** Progresso das linhas da nuvem; linha malformada (validacao.ts) fica de fora, com aviso no console. */
 export function fromRows(rows: Pick<ProgressRow, 'item_id' | 'data'>[]): Progress {
   const p = emptyProgress();
+  let descartados = 0;
   for (const row of rows) {
-    if (row.item_id.startsWith('rec:')) p.records[row.item_id.slice(4)] = row.data as Progress['records'][string];
-    else if (row.item_id.startsWith('rev:')) p.reviews[row.item_id.slice(4)] = row.data as Progress['reviews'][string];
-    else if (row.item_id.startsWith('hist:')) p.historias[row.item_id.slice(5)] = row.data as Historia;
-    else if (row.item_id === 'placement') p.placement = row.data as Progress['placement'];
-    else if (row.item_id === 'promocoes' && ehListaDeTextos(row.data)) p.promocoesVistas = [...row.data];
+    const id = row.item_id;
+    if (id.startsWith('rec:')) { if (registroValido(id.slice(4), row.data)) p.records[id.slice(4)] = row.data; else descartados++; }
+    else if (id.startsWith('rev:')) { if (revisaoValida(id.slice(4), row.data)) p.reviews[id.slice(4)] = row.data; else descartados++; }
+    else if (id.startsWith('hist:')) { if (historiaValida(id.slice(5), row.data)) p.historias[id.slice(5)] = row.data; else descartados++; }
+    else if (id === 'placement') { if (nivelamentoValido(row.data)) p.placement = row.data; else descartados++; }
+    else if (id === 'promocoes' && ehListaDeTextos(row.data)) p.promocoesVistas = [...row.data];
   }
+  const aviso = avisoDeDescartados(descartados);
+  if (aviso) console.warn(`Progresso da nuvem: ${aviso}`);
   return p;
 }
 
@@ -201,7 +215,7 @@ export async function pullEvents(sb: SupabaseClient): Promise<ProgressEvent[]> {
       const filtrada = ehTrilha ? q.in('data->>modo', [...MODOS_TRILHA]) : q.not('data->>modo', 'in', trilha);
       const { data, error } = await filtrada.order('at', { ascending: false }).range(de, ate);
       if (error) throw error;
-      out.push(...(data ?? []).map((r) => r.data as ProgressEvent));
+      out.push(...eventosValidosDaNuvem((data ?? []).map((r) => r.data)));
       if ((data ?? []).length < ate - de + 1) break;
     }
   }

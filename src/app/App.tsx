@@ -14,6 +14,7 @@ import { useLightMode } from './useMobile';
 import { TituloDaTela } from './TituloDaTela';
 import { TelasSelecao } from './TelasSelecao';
 import { escolherCasca, rodandoNoDesktop, type Casca } from './casca';
+import { ErroDoApp } from './ErroDoApp';
 
 /** AuroraOS (computador do banco): pacote próprio, baixado só quando a casca escolhida é o AuroraOS. */
 const AuroraOS = lazy(() => import('../os/AuroraOS'));
@@ -68,12 +69,15 @@ function cascaAoAbrir(): Casca {
 
 export function App() {
   const [casca] = useState(cascaAoAbrir);
+  // ErroDoApp por fora de tudo: uma tela que quebra mostra "Exportar progresso" e "Recomeçar", não a página em branco.
   if (casca === 'os') {
     return (
-      <ProgressProvider>
-        <Suspense fallback={<p className="muted">AuroraOS · iniciando…</p>}><AuroraOS /></Suspense>
-      </ProgressProvider>
+      <ErroDoApp>
+        <ProgressProvider>
+          <Suspense fallback={<p className="muted">AuroraOS · iniciando…</p>}><AuroraOS /></Suspense>
+        </ProgressProvider>
+      </ErroDoApp>
     );
   }
-  return <ProgressProvider><Shell /></ProgressProvider>;
+  return <ErroDoApp><ProgressProvider><Shell /></ProgressProvider></ErroDoApp>;
 }

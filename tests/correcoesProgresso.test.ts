@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allCases } from '../src/content/index';
 import {
-  emptyProgress, isDistrictUnlocked, masteredConcepts, recordResult, recordReview, stars, type CaseRecord, type Progress,
+  emptyProgress, isDistrictUnlocked, masteredConcepts, recordResult, recordReview, stars, type CaseRecord, type Progress, type ProgressEvent,
 } from '../src/progress/model';
 import { comoAbrirDistrito, textoComoAbrir } from '../src/progress/desbloqueio';
 import { mergeProgress, mergeRecord } from '../src/progress/sync';
@@ -80,5 +80,85 @@ describe('2. sincronizar não tira estrelas', () => {
     expect(stars(m)).toBe(3);
     expect(mergeRecord(pc, celResolvido)).toEqual(m);
     expect(mergeRecord(m, pc)).toEqual(m);
+  });
+});
+
+import { calibration, consolidatedConcepts, historiasAtivas } from '../src/progress/model';
+import { juntarImportado, lerProgresso, lerProgressoComAviso } from '../src/progress/transferencia';
+import { loadLocal, STORAGE_KEY } from '../src/progress/store';
+import { eventsFromRows, fromRows } from '../src/progress/sync';
+
+describe('3. progresso malformado não quebra o app', () => {
+  const evOk: ProgressEvent = { at: '2026-12-01T00:00:00.000Z', caseId: 'd1-02', tipo: 'investigacao', conceitos: ['select-colunas'], modo: 'caso', correto: true, dicas: 0, segundos: 1 };
+  const lixo = {
+    records: { 'd1-01': { caseId: 'd1-01', solved: true, hintsUsed: 0, wrongAttempts: 0, updatedAt: '2026-12-01T00:00:00.000Z' } },
+    reviews: {},
+    placement: { concepts: 'abc', updatedAt: 3 },
+    historias: { h1: { id: 'h1', titulo: 'x' }, h2: 5 },
+    events: [{ foo: 1 }, { at: 5, caseId: 'x' }, { at: '2026-12-01T00:00:00.000Z', caseId: 'd1-01', modo: 'revisao', correto: true }, evOk, null],
+  };
+  const envelope = (p: unknown) => JSON.stringify({ formato: 'detetive-progresso', versao: 1, exportadoEm: 'x', progresso: p });
+  const usar = (p: Progress) => {
+    consolidatedConcepts(p, cases); historiasAtivas(p); calibration(p);
+    juntarImportado({ ...emptyProgress(), placement: { concepts: ['x'], updatedAt: '2026-01-01T00:00:00.000Z' }, events: [evOk] }, p);
+  };
+
+  it('importação: descarta eventos, histórias e nivelamento inválidos e avisa em português', async () => {
+    const { progresso, aviso } = await lerProgressoComAviso(envelope(lixo));
+    expect(progresso.events).toEqual([evOk]);
+    expect(progresso.historias).toEqual({});
+    expect(progresso.placement).toBeNull();
+    expect(Object.keys(progresso.records)).toEqual(['d1-01']);
+    expect(aviso).toMatch(/^\d+ itens corrompidos ficaram de fora/);
+    expect(() => usar(progresso)).not.toThrow();
+    expect((await lerProgresso(envelope(lixo))).events).toEqual([evOk]);
+  });
+
+  it('armazenamento local corrompido carrega só o que é válido', () => {
+    const m = new Map([[STORAGE_KEY, JSON.stringify(lixo)]]);
+    const p = loadLocal({ getItem: (k) => m.get(k) ?? null, setItem: () => undefined });
+    expect(p.events).toEqual([evOk]);
+    expect(p.placement).toBeNull();
+    expect(p.historias).toEqual({});
+    expect(() => usar(p)).not.toThrow();
+  });
+
+  it('linhas da nuvem inválidas são ignoradas', () => {
+    const p = fromRows([
+      { item_id: 'rec:d1-01', data: lixo.records['d1-01'] },
+      { item_id: 'rec:d1-02', data: { caseId: 'd1-02' } },
+      { item_id: 'rev:d1-01', data: 'x' },
+      { item_id: 'hist:h1', data: { id: 'h1' } },
+      { item_id: 'placement', data: { concepts: 'abc' } },
+    ]);
+    expect(Object.keys(p.records)).toEqual(['d1-01']);
+    expect(p.reviews).toEqual({});
+    expect(p.historias).toEqual({});
+    expect(p.placement).toBeNull();
+    expect(eventsFromRows(lixo.events.map((data) => ({ data })) as never)).toEqual([evOk]);
+  });
+});
+
+import { arquivoDeEmergencia, recomecar } from '../src/app/erroRaiz';
+
+describe('3. tela de erro da raiz: exportar e recomeçar', () => {
+  const kv = (v: string | null) => {
+    const m = new Map<string, string>(v === null ? [] : [[STORAGE_KEY, v]]);
+    return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, x: string) => void m.set(k, x) };
+  };
+  it('exporta o progresso salvo como arquivo de importação (mesmo com itens corrompidos)', async () => {
+    const s = kv(JSON.stringify({ records: { 'd1-01': { caseId: 'd1-01', solved: true, hintsUsed: 0, wrongAttempts: 0, updatedAt: '2026-12-01T00:00:00.000Z' } }, events: [{ foo: 1 }] }));
+    const txt = arquivoDeEmergencia(s);
+    expect(Object.keys((await lerProgresso(txt)).records)).toEqual(['d1-01']);
+  });
+  it('JSON ilegível: exporta o texto salvo como está, para não perder nada', () => {
+    expect(arquivoDeEmergencia(kv('{quebrado'))).toBe('{quebrado');
+  });
+  it('recomeçar só apaga com a confirmação', () => {
+    const s = kv('{"records":{}}');
+    expect(recomecar(s, () => false)).toBe(false);
+    expect(s.m.get(STORAGE_KEY)).toBe('{"records":{}}');
+    expect(recomecar(s, () => true)).toBe(true);
+    expect(JSON.parse(s.m.get(STORAGE_KEY)!)).toEqual(emptyProgress());
   });
 });

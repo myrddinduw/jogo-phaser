@@ -7,8 +7,8 @@
  * Importar nunca sobrescreve: junta com mergeProgress (a mesma mescla da sincronização) e não deixa um progresso
  * importado tirar estrela de um caso que este aparelho já resolveu.
  */
-import { emptyProgress, eventId, stars, type CaseRecord, type Progress } from './model';
-import { loadLocal } from './store';
+import { emptyProgress, eventId, migrarRevisoes, stars, type CaseRecord, type Progress } from './model';
+import { avisoDeDescartados, sanearProgresso } from './validacao';
 import { mergeProgress } from './sync';
 
 export const FORMATO = 'detetive-progresso';
@@ -88,6 +88,14 @@ export async function codigoDeProgresso(p: Progress, now = new Date(), opcoes: {
  * o progresso normalizado como o do localStorage, ou um erro em português.
  */
 export async function lerProgresso(texto: string, now = new Date()): Promise<Progress> {
+  return (await lerProgressoComAviso(texto, now)).progresso;
+}
+
+/**
+ * Como lerProgresso, mais o aviso (em português) de quantos itens corrompidos ficaram de fora (sanearProgresso:
+ * registros, revisões, eventos, histórias e nivelamento malformados saem antes da mescla). null: nada descartado.
+ */
+export async function lerProgressoComAviso(texto: string, now = new Date()): Promise<{ progresso: Progress; aviso: string | null }> {
   if (texto.length > LIMITE_TEXTO) throw new Error(MSG_GRANDE);
   const t = texto.replace(/\uFEFF/g, '').trim();
   const inicio = t.indexOf(PREFIXO);
@@ -105,45 +113,13 @@ export async function lerProgresso(texto: string, now = new Date()): Promise<Pro
   if ((env.versao as number) > VERSAO) throw new Error('Este progresso veio de uma versão mais nova do jogo. Atualize o app e tente de novo.');
   const p = env.progresso as Partial<Progress> | undefined;
   if (!p || typeof p !== 'object' || typeof p.records !== 'object' || p.records === null) throw new Error('O arquivo não tem os registros de progresso.');
-  // Registros e revisões malformados saem antes da mescla (a sincronização grava updated_at, que não pode ser vazio).
-  const records = soOsValidos(p.records, registroValido);
-  const reviews = soOsValidos(p.reviews ?? {}, revisaoValida);
-  const limpo = { ...p, records: records.validos, reviews: reviews.validos };
-  // Mesma normalização do carregamento local (campos que faltam, migração das revisões).
-  const memoria = new Map([['detetive.progress.v1', JSON.stringify(limpo)]]);
-  const out = loadLocal({ getItem: (k) => memoria.get(k) ?? null, setItem: () => undefined }, now);
+  // Itens malformados saem antes da mescla (a sincronização grava updated_at, que não pode ser vazio; as telas
+  // contam com os tipos). Depois, a migração das revisões, como no carregamento local.
+  const { progress, descartados } = sanearProgresso(p);
+  const out = migrarRevisoes(progress, now);
   const vazio = !Object.keys(out.records).length && !Object.keys(out.reviews).length && !out.events.length && !Object.keys(out.historias).length && !out.placement;
-  if (vazio && (records.descartados || reviews.descartados)) throw new Error('Os registros deste progresso estão corrompidos: nada pôde ser aproveitado. Gere o código ou o arquivo de novo no outro aparelho.');
-  return out;
-}
-
-const texto = (x: unknown): x is string => typeof x === 'string' && x.length > 0;
-const numero = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0;
-const opcional = (x: unknown, ok: (y: unknown) => boolean): boolean => x === undefined || ok(x);
-const booleano = (x: unknown): boolean => typeof x === 'boolean';
-
-function registroValido(id: string, r: unknown): boolean {
-  if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
-  const c = r as Record<string, unknown>;
-  return c.caseId === id && booleano(c.solved) && numero(c.hintsUsed) && numero(c.wrongAttempts) && texto(c.updatedAt)
-    && opcional(c.solvedAt, texto) && opcional(c.errosTolerados, numero) && opcional(c.versaoRegra, numero)
-    && opcional(c.revelado, booleano) && opcional(c.chute, booleano);
-}
-
-function revisaoValida(id: string, r: unknown): boolean {
-  if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
-  const c = r as Record<string, unknown>;
-  return c.caseId === id && numero(c.step) && texto(c.due) && texto(c.updatedAt);
-}
-
-/** Separa as entradas válidas; uma lista (em vez de objeto por id) conta como lixo inteiro. */
-function soOsValidos<T>(mapa: unknown, ok: (id: string, v: unknown) => boolean): { validos: Record<string, T>; descartados: number } {
-  if (!mapa || typeof mapa !== 'object') return { validos: {}, descartados: mapa === undefined || mapa === null ? 0 : 1 };
-  if (Array.isArray(mapa)) return { validos: {}, descartados: Math.max(1, mapa.length) };
-  const validos: Record<string, T> = {};
-  let descartados = 0;
-  for (const [id, v] of Object.entries(mapa)) if (ok(id, v)) validos[id] = v as T; else descartados++;
-  return { validos, descartados };
+  if (vazio && descartados) throw new Error('Os registros deste progresso estão corrompidos: nada pôde ser aproveitado. Gere o código ou o arquivo de novo no outro aparelho.');
+  return { progresso: out, aviso: avisoDeDescartados(descartados) };
 }
 
 /** Campos do registro que decidem as estrelas. */
