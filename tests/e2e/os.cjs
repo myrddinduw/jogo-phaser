@@ -6,6 +6,7 @@
 // promoção (que abre o Portal de Dados) e uma missão de ponta a ponta (Sessão de hoje → Pipeline, Portal → Ver pedido
 // de acesso pendente → m-01, Correio → m-02 no Pipeline com fechar e reabrir, Servidor); cada janela maximizada e em meia tela passa
 // por uma auditoria de texto cortado e de contraste (WCAG AA). Antes da promoção, a mesa não tem as janelas das missões.
+// Revisão de código: #/revisao-codigo e #/caso/r-01 pela ponte, no Correio.
 // Roda depois do smoke e da Trilha (scripts/e2e.sh). Cada verificação imprime ✓ ou ✗; sai com código 1 se alguma
 // falhar. SHOTS=<pasta>: salva as telas. COMBOS=classico-1280x720,…: só essas combinações do expediente completo.
 // E2E_PARALELO=<n>: quantas combinações rodam ao mesmo tempo (padrão 2; 1 = uma de cada vez).
@@ -84,6 +85,9 @@ const PROGRESSO_MISSOES = JSON.stringify({ ...JSON.parse(PROGRESSO_PROMOCAO), pr
 const MISSOES = Object.fromEntries(fs.readdirSync('content/missoes').filter((f) => f.endsWith('.yaml'))
   .map((f) => parseYaml(fs.readFileSync(path.join('content/missoes', f), 'utf8'))).map((m) => [m.id, m]));
 const APPS_DAS_MISSOES = ['portal', 'pipeline', 'servidor'];
+/** Revisão de código de colega (content/revisao): linhas e comentários vêm dos YAML. */
+const REVISOES = fs.readdirSync('content/revisao').filter((f) => f.endsWith('.yaml')).sort()
+  .map((f) => parseYaml(fs.readFileSync(path.join('content/revisao', f), 'utf8')));
 
 async function digitarSql(page, raiz, sql) {
   const ed = page.locator(`${raiz} .cm-content`);
@@ -375,6 +379,35 @@ async function auditar(page) {
       check(await page.evaluate(() => location.hash) === '#/os' && await page.locator('.os-sessao').count() === 0, `item da Sessão de hoje, ${vez}ª vez: Correio aberto, widget fechado, hash em #/os`);
       await janela(page, 'correio').locator('button[aria-label="Fechar (Ctrl+F4)"]').click();
       await janela(page, 'correio').waitFor({ state: 'detached' });
+    }
+  });
+
+  await etapa('Revisão de código: #/revisao-codigo abre o Correio na pasta; #/caso/r-01 resolvido tocando na linha', async () => {
+    await limparMesa(page);
+    const J = 'section[data-janela="correio"]';
+    const r01 = REVISOES[0];
+    try {
+      await pedir(page, '#/revisao-codigo', 'correio');
+      await page.waitForSelector(`${J} .os-correio-pasta.on:has-text("Revisão de código")`);
+      const itens = await page.locator(`${J} .os-correio-lista li`).count();
+      check(itens === REVISOES.length && await page.evaluate(() => location.hash) === '#/os',
+        `#/revisao-codigo abre o Correio na pasta "Revisão de código" com os ${REVISOES.length} pedidos e o hash volta para #/os (${itens})`);
+      await pedir(page, `#/caso/${r01.id}`, 'correio');
+      await page.waitForSelector(`${J} .revisar`);
+      check((await page.locator(`${J} .os-correio-cabecalho`).innerText()).includes('Colega do Cadastro'), `#/caso/${r01.id} abre o pedido no Correio, de colega do Cadastro`);
+      for (const l of r01.linhas_com_problema) await page.click(`${J} .revisar-linhas li:nth-child(${l.linha}) button`);
+      await page.click(`${J} button:has-text("Conferir marcação")`);
+      for (const l of r01.linhas_com_problema) await page.click(`${J} .revisar-comentario button.option:text-is(${JSON.stringify(l.opcoes[l.resposta])})`);
+      await page.waitForSelector(`${J} >> text=Caso resolvido`);
+      const achados = await auditar(page);
+      check(achados.length === 0, `${r01.id} resolvido no Correio; tela sem texto cortado, contraste ruim nem link fora da ponte${achados.length ? ' — ' + achados.slice(0, 6).join(' | ') : ''}`);
+      const rec = await page.evaluate(([k, id]) => { const p = JSON.parse(localStorage.getItem(k)); return { r: p.records[id], rev: p.reviews[id] }; }, [STORAGE_KEY, r01.id]);
+      check(rec.r?.solved === true && !rec.rev, `${r01.id} gravado como resolvido, fora da revisão espaçada`);
+      await pedir(page, '#/revisao', 'agenda');
+      check(await janela(page, 'agenda').count() === 1, '#/revisao continua abrindo a Agenda (revisão espaçada), sem colidir com #/revisao-codigo');
+    } finally {
+      if (await page.locator('.os-sessao').count()) await page.click('.os-sessao-fechar');
+      await limparMesa(page);
     }
   });
 

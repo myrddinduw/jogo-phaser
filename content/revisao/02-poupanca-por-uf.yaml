@@ -1,0 +1,57 @@
+id: r-02
+distrito: 0
+ordem: 2
+titulo: Quem tem poupança em cada UF
+tipo: revisar
+conceitos: [left-join]
+area: produtos
+colega: colega de Produtos
+dificuldade: 2
+minutos: 6
+historia: |
+  Colega de Produtos quer mostrar, em cada UF, quantos clientes o banco tem e quantos deles têm conta poupança, para
+  escolher onde lançar uma campanha. A consulta já roda, mas as duas colunas saíram iguais em todas as UFs, e isso
+  pareceu estranho. Pediram sua revisão.
+pergunta: |
+  Em cada UF: o total de clientes (clientes) e quantos deles têm pelo menos uma conta poupança (com_poupanca).
+consulta_colega: |
+  SELECT c.uf,
+         COUNT(DISTINCT c.id) AS clientes,
+         COUNT(DISTINCT ct.cliente_id) AS com_poupanca
+  FROM clientes c
+  LEFT JOIN contas ct
+    ON ct.cliente_id = c.id
+  WHERE ct.tipo = 'poupanca'
+  GROUP BY c.uf
+  ORDER BY c.uf
+consulta_corrigida: |
+  SELECT c.uf,
+         COUNT(DISTINCT c.id) AS clientes,
+         COUNT(DISTINCT ct.cliente_id) AS com_poupanca
+  FROM clientes c
+  LEFT JOIN contas ct
+    ON ct.cliente_id = c.id
+    AND ct.tipo = 'poupanca'
+  GROUP BY c.uf
+  ORDER BY c.uf
+linhas_com_problema:
+  - linha: 7
+    troca: "  AND ct.tipo = 'poupanca'"
+    opcoes:
+      - "COUNT(DISTINCT ct.cliente_id) conta o NULL como se fosse um cliente."
+      - "Troque o LEFT JOIN por INNER JOIN."
+      - "O filtro na tabela da direita, no WHERE, descarta as linhas com NULL e o LEFT JOIN vira INNER. Leve a condição para o ON."
+    resposta: 2
+    por_que:
+      0: "COUNT ignora NULL, com ou sem DISTINCT. O problema é que as linhas com NULL nem chegam ao COUNT."
+      1: "Com INNER JOIN o resultado fica exatamente igual ao de agora: só sobram os clientes com poupança."
+dicas:
+  - Quando as duas colunas saem iguais, pergunte quais clientes chegaram até o GROUP BY.
+  - Num LEFT JOIN, o cliente sem poupança vem com NULL em ct.tipo. O que o WHERE faz com uma linha em que ct.tipo é NULL?
+  - A linha do WHERE. A condição sobre a tabela da direita vai para o ON, como mais um AND.
+explicacao: |
+  O LEFT JOIN guarda o cliente sem poupança com NULL nas colunas de contas, mas o WHERE roda depois e NULL = 'poupanca'
+  não é verdadeiro: a linha cai. Sobram só os clientes com poupança, e por isso as duas colunas ficaram iguais. Em SP,
+  a consulta revisada mostra 14 e 14; com a condição no ON, são 42 clientes, 14 com poupança. Regra prática: filtro na
+  tabela da direita de um LEFT JOIN vai no ON; no WHERE, só o teste de ausência (ct.id IS NULL).
+reflexao: Em que situação faz sentido escrever WHERE ct.id IS NULL depois de um LEFT JOIN?

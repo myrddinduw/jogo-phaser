@@ -1,7 +1,8 @@
 // Teste de ponta a ponta no Chromium headless (o e2e o roda sobre scripts/servidor-netlify.cjs, com a CSP do netlify.toml): D1, D2 (d2-14 em etapas) e D3
 // (Câmara trancada e aberta, mapa, d3-03, trava de linhas, d3-15 em etapas, d3-02 com duas mini-tabelas no celular) e as
 // missões de dados (Portal fechado, "Missão não encontrada", seção da Home, missão só de escolha no celular) e a trilha
-// expressa de entrevista (seção da Home, #/expressa, x-01 resolvido, 📌 no celular sem .wasm).
+// expressa de entrevista (seção da Home, #/expressa, x-01 resolvido, 📌 no celular sem .wasm) e a revisão de código
+// (seção da Home, #/revisao-codigo, r-04 no computador com erros, r-06 inteiro no celular sem .wasm).
 const fs = require('fs');
 const { chromium } = require('playwright');
 const { parse: parseYaml } = require('yaml');
@@ -676,6 +677,81 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   check((await expCel.locator('.desktop-only').innerText()).includes('Este caso é para o computador'), `celular: ${EXPRESSA[0].id} mostra o aviso de computador`);
   check(pesadosExpressa.length === 0, `celular: a trilha expressa no modo leve não baixa .wasm, DuckDB nem editor (${pesadosExpressa.join(', ')})`);
   await expCelCtx.close();
+
+  // Revisão de código de colega (content/revisao): seção da Home, lista em #/revisao-codigo (sem colidir com #/revisao),
+  // r-04 no computador com uma linha certa marcada e um comentário errado (2 erros = 2 ★, fora da revisão espaçada) e,
+  // no celular, r-06 inteiro tocando nas linhas, sem baixar .wasm. Linhas e comentários vêm dos YAML.
+  const REVISOES = fs.readdirSync('content/revisao').filter((f) => f.endsWith('.yaml')).sort()
+    .map((f) => parseYaml(fs.readFileSync(`content/revisao/${f}`, 'utf8')));
+  const revisao = (id) => REVISOES.find((r) => r.id === id);
+  const linhaRev = (page, n) => page.locator(`.revisar-linhas li:nth-child(${n}) button`);
+  const comentarioRev = (page, texto) => page.locator(`.revisar-comentario button.option:text-is(${JSON.stringify(texto)})`);
+  const revCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const rev = await revCtx.newPage();
+  watch(rev);
+  await rev.goto(BASE + '#/');
+  await rev.waitForSelector('#revisao-codigo');
+  check((await rev.locator('#revisao-codigo').innerText()).includes(`0 de ${REVISOES.length} revisões feitas`), 'Home: seção da revisão de código aberta sem progresso');
+  await rev.click('#revisao-codigo >> text=Abrir os pedidos de revisão');
+  await rev.waitForSelector('.revisao-codigo-lista');
+  check(rev.url().endsWith('#/revisao-codigo') && await rev.locator('.revisao-codigo-lista li').count() === REVISOES.length,
+    `#/revisao-codigo lista os ${REVISOES.length} pedidos`);
+  await rev.goto(BASE + '#/revisao');
+  await rev.waitForFunction(() => document.title.startsWith('Revisão ·'));
+  check(await rev.locator('.revisao-codigo-lista').count() === 0, `#/revisao continua sendo a revisão espaçada (${await rev.title()})`);
+  const r04 = revisao('r-04');
+  await rev.goto(BASE + '#/caso/r-04');
+  await rev.waitForSelector('.revisar');
+  check((await rev.locator('.case-head').innerText()).includes('Revisão de código · colega de Cartões · Caso 4 de 6') && await rev.locator('.concept').count() === 0,
+    'r-04: cabeçalho da revisão de código, sem cartão de conceito antes');
+  const [l1, l2] = r04.linhas_com_problema;
+  const certaQualquer = [1, 2, 3, 4, 5, 6, 7].find((n) => !r04.linhas_com_problema.some((l) => l.linha === n));
+  await linhaRev(rev, certaQualquer).click();
+  await linhaRev(rev, l1.linha).click();
+  await rev.click('button:has-text("Conferir marcação")');
+  const aviso1 = await rev.locator('.revisar [role="alert"]').innerText();
+  check(aviso1.includes(`A linha ${l1.linha} tem problema`) && aviso1.includes(`A linha ${certaQualquer} está certa`) && aviso1.includes('Ainda falta 1 linha'),
+    `r-04: a linha com problema vale, a certa conta como erro e falta 1 (${aviso1})`);
+  check(await linhaRev(rev, certaQualquer).isDisabled() && (await linhaRev(rev, certaQualquer).getAttribute('class')).includes('crossed'), 'r-04: a linha certa marcada fica riscada');
+  await linhaRev(rev, l2.linha).click();
+  await rev.click('button:has-text("Conferir marcação")');
+  await rev.waitForSelector('.revisar-comentario');
+  const errada = l1.opcoes.findIndex((_, k) => k !== l1.resposta);
+  await comentarioRev(rev, l1.opcoes[errada]).click();
+  const porQue = await rev.locator('.revisar-comentario [role="alert"]').innerText();
+  check(porQue.includes(l1.por_que[errada].trim().slice(0, 40)), 'r-04: comentário errado mostra o "por que" do YAML');
+  await comentarioRev(rev, l1.opcoes[l1.resposta]).click();
+  await comentarioRev(rev, l2.opcoes[l2.resposta]).click();
+  await rev.waitForSelector('text=Caso resolvido');
+  const solR04 = await rev.locator('.verdict.right').innerText();
+  check(solR04.includes('Consulta corrigida') && solR04.includes('COUNT(*) AS compras'), 'r-04: a explicação mostra a consulta corrigida do YAML');
+  const recR04 = await rev.evaluate(([k]) => { const p = JSON.parse(localStorage.getItem(k)); return { r: p.records['r-04'], rev: p.reviews['r-04'] }; }, [STORAGE_KEY]);
+  check(recR04.r?.solved === true && recR04.r.wrongAttempts === 2 && recR04.r.errosTolerados === 0 && !recR04.rev,
+    `r-04 resolvido com 2 erros (linha certa marcada e comentário errado), sem entrar na revisão (${JSON.stringify(recR04.r)})`);
+  check(await rev.locator('.verdict.right h3 .stars').getAttribute('aria-label') === '2 de 3 estrelas', 'r-04: 2 de 3 estrelas na tela');
+  check(await rev.locator('a:has-text("Próximo caso")').getAttribute('href') === '#/caso/r-05', 'r-04: "Próximo caso →" segue nos pedidos de revisão');
+  await revCtx.close();
+
+  const revCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const revCel = await revCelCtx.newPage();
+  watch(revCel);
+  const pesadosRevisao = [];
+  revCel.on('request', (r) => { const u = r.url(); if (/\.wasm(\?|$)/.test(u) || /CityMap|duckBrowser|duckdb|InvestigationChallenge|phaser|codemirror/i.test(u)) pesadosRevisao.push(u); });
+  await revCel.goto(BASE + '#/revisao-codigo');
+  await revCel.waitForSelector('.app.light .revisao-codigo-lista');
+  const linhasR = await revCel.locator('.revisao-codigo-lista li').allInnerTexts();
+  check(linhasR.length === REVISOES.length && linhasR.every((t) => !t.includes('📌')), 'celular: os pedidos de revisão jogam no celular (sem 📌)');
+  const r06 = revisao('r-06');
+  await revCel.goto(BASE + '#/caso/r-06');
+  await revCel.waitForSelector('.revisar .mini');
+  for (const l of r06.linhas_com_problema) await linhaRev(revCel, l.linha).tap();
+  await revCel.locator('button:has-text("Conferir marcação")').tap();
+  for (const l of r06.linhas_com_problema) await comentarioRev(revCel, l.opcoes[l.resposta]).tap();
+  await revCel.waitForSelector('text=Caso resolvido');
+  const recR06 = await revCel.evaluate((k) => JSON.parse(localStorage.getItem(k)).records['r-06'], STORAGE_KEY);
+  check(recR06?.solved === true && recR06.wrongAttempts === 0, 'celular: r-06 resolvido tocando nas linhas e nos comentários, sem erro');
+  check(pesadosRevisao.length === 0, `celular: a revisão de código não baixa .wasm, DuckDB nem editor (${pesadosRevisao.join(', ')})`);
+  await revCelCtx.close();
 
   // Celular (modo leve) na fase 3: missão só de escolha joga inteira, sem baixar .wasm; errar duas vezes revela e segue.
   const missCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

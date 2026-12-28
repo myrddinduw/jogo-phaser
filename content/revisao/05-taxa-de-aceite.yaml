@@ -1,0 +1,50 @@
+id: r-05
+distrito: 0
+ordem: 5
+titulo: Taxa de aceite por canal
+tipo: revisar
+conceitos: [case-when, agregacao]
+area: marketing
+colega: colega do Marketing
+dificuldade: 2
+minutos: 6
+historia: |
+  Colega do Marketing calcula a taxa de aceite das ofertas em cada canal para decidir onde investir. Quem escreveu a
+  consulta vem do Python e trouxe o hábito do operador //. O painel mostra taxas redondas demais. Revise.
+pergunta: |
+  Para cada canal: o número de ofertas (ofertas) e o percentual aceito (taxa_aceite), com uma casa decimal.
+consulta_colega: |
+  SELECT o.canal,
+         COUNT(*) AS ofertas,
+         100 * SUM(CASE WHEN o.aceita THEN 1 ELSE 0 END) // COUNT(*) AS taxa_aceite
+  FROM ofertas o
+  GROUP BY o.canal
+  ORDER BY o.canal
+consulta_corrigida: |
+  SELECT o.canal,
+         COUNT(*) AS ofertas,
+         ROUND(100.0 * SUM(CASE WHEN o.aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa_aceite
+  FROM ofertas o
+  GROUP BY o.canal
+  ORDER BY o.canal
+linhas_com_problema:
+  - linha: 3
+    troca: "       ROUND(100.0 * SUM(CASE WHEN o.aceita THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa_aceite"
+    opcoes:
+      - "O CASE WHEN precisa de ELSE NULL para não contar as recusadas."
+      - "Divida por COUNT(o.aceita) em vez de COUNT(*)."
+      - "// é divisão inteira: corta a parte decimal (11,9% vira 11). Use 100.0 para a conta ser decimal e ROUND(…, 1) no fim."
+    resposta: 2
+    por_que:
+      0: "Com ELSE 0 as recusadas somam zero; com ELSE NULL, também não somariam nada. O total não muda."
+      1: "aceita não tem NULL aqui: COUNT(o.aceita) e COUNT(*) dão o mesmo número, e a parte decimal continuaria cortada."
+dicas:
+  - Taxas que saem sempre inteiras são um sinal. Qual operador poderia cortar as casas?
+  - No DuckDB, // divide e joga fora a parte decimal; no PostgreSQL e no SQL Server, a barra simples entre inteiros já faz isso.
+  - A linha 3. Multiplique por 100.0 antes de dividir e arredonde com ROUND(…, 1).
+explicacao: |
+  O // é divisão inteira: no SMS, 21 aceites em 177 ofertas dão 11,9%, e a consulta mostra 11; no e-mail, 7 no lugar
+  de 7,4. Aqui no DuckDB a barra simples (/) entre inteiros já dá decimal, mas no PostgreSQL e no SQL Server ela
+  também corta as casas. Por isso o jeito que funciona em todo banco é forçar a conta decimal desde o começo
+  (100.0 * …) e só arredondar no fim, com ROUND(…, 1).
+reflexao: Se a consulta fosse rodar no SQL Server, 100 * SUM(…) / COUNT(*) daria o mesmo resultado que no DuckDB? Por quê?

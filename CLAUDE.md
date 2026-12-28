@@ -12,10 +12,11 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   mapa, d3-02 com duas mini-tabelas no celular, trava do produto acidental; missões de dados: Portal fechado e "Missão
   não encontrada" sem progresso, seção da Home, m-02 inteira no computador e "Próxima missão →", última decisão do
   m-04 revelada, m-01 só de escolha no celular sem `.wasm`; trilha expressa: seção da Home, `#/expressa`, x-01 resolvido
-  fora da revisão e a trilha com 📌 no celular sem `.wasm`; modo Seleção: ligar, Dia 1 de 14 com 4 itens, pausar e
+  fora da revisão e a trilha com 📌 no celular sem `.wasm`; revisão de código: seção da Home, `#/revisao-codigo` sem
+  colidir com `#/revisao`, r-04 com linha certa marcada e comentário errado (2 ★) e r-06 inteiro no celular sem `.wasm`; modo Seleção: ligar, Dia 1 de 14 com 4 itens, pausar e
   retomar, a questão da Sala de Testes feita, o widget do AuroraOS e o celular) e
   `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve) e
-  `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas, menu Iniciar, alvos de toque do Clássico e o expediente completo em 1280×720 e 1920×1080 nos três
+  `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas (com `#/revisao-codigo` e r-01 resolvido no Correio), menu Iniciar, alvos de toque do Clássico e o expediente completo em 1280×720 e 1920×1080 nos três
   temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Relatório, crachá
   exportando e importando, promoção que abre o Portal, e a missão de ponta a ponta: "Chamado aberto" da Sessão de hoje →
   Pipeline, Portal → "Ver pedido de acesso pendente" → m-01 resolvida → leitura, Correio (Chamados do Portal) → m-02 no Pipeline,
@@ -114,6 +115,13 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   revisão espaçada (`recordResult`/`migrarRevisoes`) e não tem janela no AuroraOS (nem link no Centro de Seleção, que
   também abre na Intranet RH). Cartões em `content/conceitos/expressa.yaml`, cada um no andar em que o conceito vai
   morar (`distrito` por cartão): para os casos x-NN contarem no domínio do D4–D6, some `allExpressa()` aos casos
+- `content/revisao/*.yaml` — Revisão de código de colega (tipo `revisar`, ids `r-NN`, fora de `allCases()`:
+  `allRevisaoCodigo`, `revisaoCodigoById`, `parseRevisaoCodigo` e `aplicarTrocas` em `src/content/revisaoCodigo.ts`;
+  formato em `src/content/schema.ts`, `RevisaoCodigo`/`LinhaComProblema`). Seção na Home e lista em `#/revisao-codigo`
+  (`src/ui/revisaoCodigo/`; não confundir com `#/revisao`, a revisão espaçada), cada caso na `CaseScreen` em
+  `#/caso/r-NN` com o `RevisarChallenge` (regras em `correcao.ts`); joga no celular (tocar na linha), não roda SQL na
+  tela, não abre andar, não entra na revisão espaçada nem no domínio. No AuroraOS, `#/revisao-codigo` abre o Correio na
+  pasta "Revisão de código" (`src/os/correio/revisaoDeCodigo.ts`) e `#/caso/r-NN` abre o pedido nela
 - `content/missoes/*.yaml` — missões de dados (`allMissoes`, `missaoById`; fora de `allCases()`); telas em
   `src/ui/missoes/` (`#/missoes`, `#/missao/<id>`; decisões puras em `telaDeMissao.ts`, inclusive
   `estadoDaTelaDeMissao`, que o Pipeline também usa)
@@ -149,7 +157,7 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   proíbe `src/os` de importar o mapa (`CityMap`, `CityScene`) ou o Phaser: o Prédio substitui o mapa. As telas do site
   entram sem mudança (`light={false}`); o corpo da janela já dá a margem (Correio e Terminal ocupam o corpo todo)
 - Ponte de rotas (`ponteDeRotas.ts`, `usePonteDeRotas.ts`): os links `#/…` das telas do site viram janelas
-  (`#/caso/<id>` → Correio, `#/revisao` → Agenda, `#/selecao/…` → Intranet RH, `#/nivelamento/<n>`, `#/perfil` →
+  (`#/caso/<id>` → Correio, `#/revisao` → Agenda, `#/revisao-codigo` → Correio na pasta "Revisão de código", `#/selecao/…` → Intranet RH, `#/nivelamento/<n>`, `#/perfil` →
   Meu crachá, `#/missao/<id>` → Pipeline, `#/missoes` → Portal) e o hash volta para `#/os` com `replaceState`, para o
   mesmo link funcionar de novo (a linha "📨 Chamado aberto" da Sessão de hoje abre o Pipeline assim). `#/` (início do
   site: "Voltar ao início", "← Sessão de hoje") clicado dentro de uma janela fecha a janela e mostra a Sessão de hoje;
@@ -178,7 +186,7 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 
 ## Como criar um caso
 1. Copie um YAML parecido em `content/d<N>/` (nome `NN-titulo-curto.yaml`; tipos: investigacao, prever-saida,
-   achar-erro, dados-sujos, logica, montar-pecas). O formato completo e as mensagens de erro estão em
+   achar-erro, dados-sujos, logica, montar-pecas; `revisar` só em `content/revisao`, ver abaixo). O formato completo e as mensagens de erro estão em
    `src/content/schema.ts` (`parseCase`).
 2. Campos de todo caso: `id` (`d<N>-NN`), `distrito`, `ordem`, `titulo`, `tipo`, `conceitos` (ids de cartões de
    conceito), `historia`, `pergunta`, `dicas` (sempre 3: direção → conceito → esqueleto), `explicacao`.
@@ -278,6 +286,26 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    rota e telas; fixa a lista dos casos com dialeto) e os números de cada texto em `tests/expressa-lote1.test.ts`
    (x-01 a x-04) ou `tests/expressa-lote2.test.ts` (x-05 a x-08, que também fixa a lista), com o padrão nas sementes 1 e 2.
 
+## Como criar um caso de revisão de código
+1. Um YAML em `content/revisao/` (nome `NN-titulo-curto.yaml`), com `id` `r-NN`, `distrito: 0`, `ordem` = NN, `tipo: revisar`,
+   `area` escrita, `titulo`, `conceitos` (cartões que existem), `historia`, `pergunta` (o que a consulta de colega
+   queria responder), 3 `dicas`, `explicacao` que ensina e `reflexao`. `tabela` (`_mini`) opcional, mostrada na tela e
+   criada como TEMP TABLE nos testes (o r-06 usa uma com data e hora: o Banco Aurora só tem DATE).
+2. Campos do tipo: `colega` ("colega do/da/de <área>", nunca nome de pessoa), `consulta_colega` (sem linha em branco:
+   cada linha é tocável), `consulta_corrigida` (aparece depois do acerto) e `linhas_com_problema` (1 a 3, em ordem), cada
+   uma com `linha` (1 = primeira), `troca` (a linha corrigida; `""` apaga), `opcoes` (3 ou 4 comentários de revisão),
+   `resposta` e `por_que` de **cada** opção errada. `parseRevisaoCodigo` recusa o resto com a mensagem do campo.
+3. Correção (`src/ui/revisaoCodigo/correcao.ts`): linha com problema marcada vale e não volta a contar; linha certa
+   marcada conta como um erro e fica riscada; a mensagem diz quantas faltam. Depois, o comentário de cada linha: errado
+   conta como erro e mostra o `por_que`; na 2ª escolha errada da mesma linha o certo aparece e a revisão segue.
+   Tolerância 0, como nas escolhas (`errosToleradosDoDesafio`): as estrelas seguem `stars` (1–2 erros: −1 ★; 3+: −2 ★).
+4. SQL: CTE e subconsulta valem (como na trilha expressa); a consulta de colega pode ter o erro que ensina (até `//`).
+5. Testes: `tests/revisaoCodigo.test.ts` (formato e mensagens, os 6 casos e os 7 erros, texto sem norma e sem flexão,
+   correção, progresso, rota, ponte e Correio) e `tests/revisaoCodigo-sql.test.ts` (as duas consultas rodam nas sementes
+   1 e 2 e dão resultados diferentes; trocar **só** uma linha marcada muda o resultado; trocar todas dá o da corrigida;
+   cada número do texto em `NUMEROS`, conferido na semente 1, ou com motivo em `SEM_DADO`); os comentários entram em
+   `tests/embaralhamento.test.ts` (semente `r-NN:L<linha>`, `idDoComentario`). Nos e2e, linhas e comentários vêm dos YAML.
+
 ## Como criar um cartão de conceito
 1. Os cartões ficam em `content/conceitos/d<N>.yaml` (`distrito` + lista `cartoes`; um cartão pode trazer o próprio
    `distrito`, como em `expressa.yaml`); formato comentado em
@@ -367,7 +395,7 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    `tests/matrizes.test.ts`.
 
 ## Ordem das opções
-- As opções de escolha (casos prever-saida e logica com as variantes, lacunas dos cartões, nivelamento, pedido,
+- As opções de escolha (casos prever-saida e logica com as variantes, comentários da revisão de código, lacunas dos cartões, nivelamento, pedido,
   estrutura, gráfico e indicadores dos cases) são embaralhadas na tela com semente fixa por item
   (`ordemDasOpcoes` em `src/ui/logic.ts`); `resposta` continua sendo o índice no YAML. `tests/embaralhamento.test.ts`
   exige no máximo 50% das respostas certas na mesma posição exibida em cada conjunto: se um item novo desequilibrar,

@@ -1,0 +1,72 @@
+id: r-06
+distrito: 0
+ordem: 6
+titulo: Acessos ao app em novembro
+tipo: revisar
+conceitos: [where-filtros, null-logica]
+area: atendimento
+colega: colega do Atendimento
+dificuldade: 2
+minutos: 6
+historia: |
+  Colega do Atendimento conta os acessos ao aplicativo em novembro de 2024 para o relatório mensal, inclusive os
+  acessos sem login (cliente_id NULL). A tabela de acessos guarda data e hora no campo momento. Abaixo está uma amostra
+  com 10 acessos; revise a consulta pensando nela.
+pergunta: |
+  Quantos acessos ao app houve em novembro de 2024, com ou sem login?
+tabela:
+  nome: acessos_app_mini
+  colunas: [id INTEGER, cliente_id INTEGER, momento TIMESTAMP]
+  linhas:
+    - [1, 101, "2024-10-31 23:50:00"]
+    - [2, 102, "2024-11-01 00:05:00"]
+    - [3, null, "2024-11-03 14:20:00"]
+    - [4, 101, "2024-11-12 09:00:00"]
+    - [5, 103, "2024-11-20 18:45:00"]
+    - [6, null, "2024-11-28 21:10:00"]
+    - [7, 102, "2024-11-30 00:00:00"]
+    - [8, 104, "2024-11-30 08:15:00"]
+    - [9, null, "2024-11-30 19:40:00"]
+    - [10, 103, "2024-12-01 00:00:00"]
+consulta_colega: |
+  SELECT COUNT(a.cliente_id) AS acessos
+  FROM acessos_app_mini a
+  WHERE a.momento BETWEEN '2024-11-01' AND '2024-11-30'
+consulta_corrigida: |
+  SELECT COUNT(*) AS acessos
+  FROM acessos_app_mini a
+  WHERE a.momento >= '2024-11-01' AND a.momento < '2024-12-01'
+linhas_com_problema:
+  - linha: 1
+    troca: "SELECT COUNT(*) AS acessos"
+    opcoes:
+      - "COUNT(a.cliente_id) pula os acessos sem login, em que cliente_id é NULL. Para contar acessos, use COUNT(*)."
+      - "Troque por COUNT(DISTINCT a.cliente_id)."
+      - "Troque por SUM(a.cliente_id)."
+    resposta: 0
+    por_que:
+      1: "Com DISTINCT a consulta contaria pessoas diferentes, não acessos, e os acessos sem login continuariam de fora."
+      2: "Somar ids não conta nada: o resultado seria a soma dos números dos clientes."
+  - linha: 3
+    troca: "WHERE a.momento >= '2024-11-01' AND a.momento < '2024-12-01'"
+    opcoes:
+      - "BETWEEN não inclui as pontas; troque por >= e <=."
+      - "Com data e hora, '2024-11-30' vale 30/11 à meia-noite: o BETWEEN corta o resto do último dia. Use >= '2024-11-01' AND < '2024-12-01'."
+      - "Falta converter momento com CAST(a.momento AS DATE) no SELECT."
+      - "O mês está errado: novembro vai até '2024-11-31'."
+    resposta: 1
+    por_que:
+      0: "BETWEEN inclui as duas pontas. O problema é que a ponta '2024-11-30' é meia-noite, o primeiro instante do dia."
+      2: "Converter no SELECT não muda quais linhas o WHERE deixa passar."
+      3: "Novembro tem 30 dias; '2024-11-31' nem é uma data válida."
+dicas:
+  - Olhe os acessos do dia 30/11 na amostra e os que têm cliente_id NULL.
+  - Uma data sem hora, comparada com data e hora, vale meia-noite. E COUNT(coluna) pula NULL.
+  - As linhas 1 e 3. Conte linhas e use um intervalo meio aberto, até o primeiro instante de dezembro.
+explicacao: |
+  Na amostra, novembro tem 8 acessos (ids 2 a 9), mas a consulta revisada conta 4. O BETWEEN termina em '2024-11-30',
+  que, comparado com data e hora, vale 30/11 às 00:00: o acesso das 00:00 entra e os das 08:15 e das 19:40 ficam de
+  fora. E COUNT(a.cliente_id) pula os acessos sem login. O padrão seguro para períodos com data e hora é o intervalo
+  meio aberto: >= o primeiro instante do período e < o primeiro instante do período seguinte. Ele funciona igual para
+  colunas só de data.
+reflexao: Por que o intervalo meio aberto (>= início e < início do mês seguinte) também é mais fácil de reaproveitar para outros meses?

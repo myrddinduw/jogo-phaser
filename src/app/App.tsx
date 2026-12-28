@@ -10,6 +10,7 @@ import { ReviewScreen } from '../ui/ReviewScreen';
 import MissoesScreen from '../ui/missoes/MissoesScreen';
 import MissaoScreen from '../ui/missoes/MissaoScreen';
 import ExpressaScreen from '../ui/expressa/ExpressaScreen';
+import RevisaoCodigoScreen from '../ui/revisaoCodigo/RevisaoCodigoScreen';
 import { parseRoute, type Route } from './router';
 import { useLightMode } from './useMobile';
 import { TituloDaTela } from './TituloDaTela';
@@ -53,6 +54,7 @@ function Shell() {
         {route.name === 'missoes' && <MissoesScreen light={light} />}
         {route.name === 'missao' && <MissaoScreen key={route.id} id={route.id} light={light} />}
         {route.name === 'expressa' && <ExpressaScreen light={light} />}
+        {route.name === 'revisao-codigo' && <RevisaoCodigoScreen />}
         {route.name === 'revisao' && <ReviewScreen key={route.item ?? ''} light={light} item={route.item} />}
         {route.name === 'nivelamento' && <PlacementScreen key={route.distrito ?? 1} distrito={route.distrito ?? 1} />}
         {route.name === 'perfil' && <ProfileScreen />}

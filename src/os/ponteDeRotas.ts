@@ -15,6 +15,8 @@ export function pedidoDaRota(r: Route): { janela: TipoJanela; params: ParamsJane
   switch (r.name) {
     case 'caso': return ehIdDeMissao(r.id) ? { janela: 'pipeline', params: { missao: r.id } } : { janela: 'correio', params: { caso: r.id } };
     case 'revisao': return { janela: 'agenda', params: r.item ? { item: r.item } : {} };
+    // Revisão de código de colega: a pasta própria do Correio (#/caso/r-NN também cai no Correio, como os casos).
+    case 'revisao-codigo': return { janela: 'correio', params: { pasta: 'revisao-codigo' } };
     case 'nivelamento': return { janela: 'nivelamento', params: { distrito: r.distrito ?? 1 } };
     case 'perfil': return { janela: 'perfil', params: {} };
     case 'missao': return { janela: 'pipeline', params: { missao: r.id } };

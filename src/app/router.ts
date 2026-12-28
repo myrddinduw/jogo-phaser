@@ -9,6 +9,8 @@ export type Route =
   | { name: 'missao'; id: string }
   /** Trilha expressa de entrevista (content/expressa); cada caso abre em #/caso/x-NN. */
   | { name: 'expressa' }
+  /** Revisão de código de colega (content/revisao); cada caso abre em #/caso/r-NN. Não confundir com #/revisao. */
+  | { name: 'revisao-codigo' }
   /** `item`: abre a fila nesse item (link do item da Trilha na Sessão de hoje), em #/revisao/<item>. */
   | { name: 'revisao'; item?: string }
   | { name: 'nivelamento'; distrito?: number }
@@ -24,7 +26,7 @@ export type Route =
   /** `umaQuestao`: aberto pelo modo Seleção (#/selecao/treino/<categoria>/selecao), termina na 1ª questão. */
   | { name: 'selecao-treino'; categoria: CategoriaAptidao; sessao?: true; umaQuestao?: true };
 
-const SIMPLE = ['revisao', 'nivelamento', 'perfil', 'missoes', 'expressa'] as const;
+const SIMPLE = ['revisao', 'nivelamento', 'perfil', 'missoes', 'expressa', 'revisao-codigo'] as const;
 
 /** Rotas da Trilha de Seleção (`#/selecao…`), todas carregadas sob demanda em `TelasSelecao`. */
 export const ehRotaDeSelecao = (r: Route): boolean => r.name.startsWith('selecao');

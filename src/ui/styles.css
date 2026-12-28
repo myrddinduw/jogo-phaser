@@ -89,6 +89,10 @@ td.null { color: var(--muted); font-style: italic; }
 .piece.placed { background: #2b2a1d; border-color: var(--accent); }
 ol.lines { padding-left: 34px; }
 .line { width: 100%; text-align: left; margin: 2px 0; font-family: inherit; white-space: pre-wrap; }
+/* Revisão de código (tipo revisar): linha achada com problema e o bloco de comentário de cada uma. */
+.line.achada { border-color: var(--bad); box-shadow: inset 3px 0 0 var(--bad); font-weight: 600; }
+.revisar-comentario { margin: 14px 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.revisar-resolvida ul { padding-left: 18px; }
 .radio { display: block; margin: 6px 0; }
 input[type=email] { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); margin: 0 8px; min-height: 44px; }
 
