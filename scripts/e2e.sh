@@ -34,5 +34,13 @@ parar_netlify
 trap - EXIT
 
 subir_preview
-node tests/e2e/trilha.cjs
-node tests/e2e/os.cjs
+# A Trilha roda junto com o AuroraOS (navegadores separados, o mesmo preview) e imprime no fim; o smoke vai antes,
+# sozinho, porque mede tempos (modo leve em até 3 s, trava do produto acidental).
+TRILHA_LOG=$(mktemp)
+node tests/e2e/trilha.cjs > "$TRILHA_LOG" 2>&1 &
+TRILHA_PID=$!
+os_rc=0; node tests/e2e/os.cjs || os_rc=$?
+trilha_rc=0; wait "$TRILHA_PID" || trilha_rc=$?
+echo "--- Trilha de Seleção (rodou junto com o AuroraOS) ---"
+cat "$TRILHA_LOG"; rm -f "$TRILHA_LOG"
+[ "$os_rc" -eq 0 ] && [ "$trilha_rc" -eq 0 ]

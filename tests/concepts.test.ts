@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fillGap, parseConcepts } from '../src/content/concepts';
 import { conceptCard, conceptCards } from '../src/content/index';
-import { createNodeRunner } from './node/duckNode';
+import { bancoDaSemente } from './node/duckNode';
 import { rodarNasMinis } from './node/miniTabelas';
 
 const card = `
@@ -92,7 +92,7 @@ describe('cartão com duas mini-tabelas (tabela_mini_2)', () => {
 
   it('cartão com tabela_mini_2 roda o exemplo resolvido e a lacuna', async () => {
     const [c] = parseConcepts(cardJoin, 'k.yaml');
-    const db = await createNodeRunner(1);
+    const db = await bancoDaSemente(1);
     const tabelas = [c.exemploResolvido.tabelaMini, c.exemploResolvido.tabelaMini2];
     expect(await rodarNasMinis(db, tabelas, c.exemploResolvido.consulta)).toBe('10, Ana | 11, Ana');
     expect(await rodarNasMinis(db, tabelas, fillGap(c, 0))).toBe(c.exemploResolvido.resultado);
@@ -143,7 +143,7 @@ describe('cartões do Distrito 3', () => {
   });
 
   it('distrito 3: exemplo resolvido e lacuna rodam com as duas mini-tabelas', async () => {
-    const db = await createNodeRunner(1);
+    const db = await bancoDaSemente(1);
     for (const c of cards) {
       const tabelas = [c.exemploResolvido.tabelaMini, c.exemploResolvido.tabelaMini2];
       expect(await rodarNasMinis(db, tabelas, c.exemploResolvido.consulta), c.id).toBe(c.exemploResolvido.resultado);

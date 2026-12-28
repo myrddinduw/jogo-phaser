@@ -8,6 +8,7 @@
 // por uma auditoria de texto cortado e de contraste (WCAG AA). Antes da promoção, a mesa não tem as janelas das missões.
 // Roda depois do smoke e da Trilha (scripts/e2e.sh). Cada verificação imprime ✓ ou ✗; sai com código 1 se alguma
 // falhar. SHOTS=<pasta>: salva as telas. COMBOS=classico-1280x720,…: só essas combinações do expediente completo.
+// E2E_PARALELO=<n>: quantas combinações rodam ao mesmo tempo (padrão 2; 1 = uma de cada vez).
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -28,6 +29,11 @@ let falhas = 0;
 const ok = (msg) => console.log('✓', msg);
 const falha = (msg) => { falhas++; console.log('✗', msg); };
 const check = (cond, msg) => (cond ? ok(msg) : falha(msg));
+/** Roda `f` para cada item, no máximo `n` de cada vez (a ordem de início segue a lista). */
+async function emParalelo(itens, n, f) {
+  const fila = [...itens];
+  await Promise.all(Array.from({ length: Math.min(n, fila.length) }, async () => { while (fila.length) await f(fila.shift()); }));
+}
 async function etapa(nome, f) {
   try { await f(); } catch (e) { falha(`${nome}: ${String(e.message).split('\n')[0]}`); }
 }
@@ -480,8 +486,11 @@ async function auditar(page) {
 
   // ---------- Expediente completo, em 1280×720 e 1920×1080 nos três temas ----------
   const COMBOS = (process.env.COMBOS || 'classico-1280x720,corporativo-1280x720,retro-1280x720,classico-1920x1080,corporativo-1920x1080,retro-1920x1080').split(',');
+  // Cada combinação usa só contextos próprios (aparelho, tema e progresso isolados), então duas rodam ao mesmo tempo no
+  // mesmo Chromium; as linhas de cada uma levam a etiqueta [tema L×A]. E2E_PARALELO=1 volta a rodar uma de cada vez.
+  const PARALELO = Math.max(1, Number(process.env.E2E_PARALELO) || 2);
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  for (const combo of COMBOS) {
+  await emParalelo(COMBOS, PARALELO, async (combo) => {
     const [tema, tam] = combo.split('-');
     const [w, h] = tam.split('x').map(Number);
     const tag = `[${tema} ${w}×${h}]`;
@@ -861,7 +870,7 @@ async function auditar(page) {
       await conferirJanela(q, 'terminal', '30-terminal-missoes');
       await c.close();
     });
-  }
+  });
 
   await etapa('antes da promoção: a mesa não tem Portal, Pipeline nem Servidor; #/missao/m-01 mostra o que falta', async () => {
     const c = await novoContexto(browser, { w: 1280, h: 720, prog: PROGRESSO_ANDAR3 });

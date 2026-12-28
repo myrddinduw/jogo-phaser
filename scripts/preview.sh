@@ -2,7 +2,9 @@
 # `subir_preview`. O vite roda direto pelo node (sem npx nem sh no meio), então o PID guardado é o do próprio
 # servidor e o kill derruba o servidor, não só um processo intermediário. Só esse PID é derrubado: um servidor de
 # outra pessoa na 4173 nunca é tocado (o script para com aviso).
-PREVIEW_PORTA=4173
+# PREVIEW_PORTA=<porta> no ambiente troca a porta (agentes em paralelo); os testes seguem pelo E2E_BASE exportado.
+PREVIEW_PORTA=${PREVIEW_PORTA:-4173}
+export E2E_BASE="http://localhost:$PREVIEW_PORTA/"
 PREVIEW_PID=
 
 parar_preview() {

@@ -3,10 +3,27 @@ import { createHash } from 'node:crypto';
 import { CAMPANHA_PEQUENA, CAMPANHA_SIMPSON, DATA_CARGA_PIX, ESTAB_HOMONIMOS, generateAurora, type Cell, type Table } from '../src/data/aurora';
 import { auroraToSql } from '../src/data/toSql';
 import { mulberry32 } from '../src/data/rng';
-import { createNodeRunner } from './node/duckNode';
+import { bancoDaSemente } from './node/duckNode';
+
+/**
+ * Banco gerado uma vez por semente neste arquivo (gerar custa dezenas de ms e os testes de leitura pediam o mesmo banco
+ * dezenas de vezes). Congelado: um teste que tentasse mexer nas linhas falha em vez de contaminar os outros. Os testes de
+ * determinismo continuam chamando generateAurora de novo.
+ */
+const GERADAS = new Map<number, Table[]>();
+const gerada = (seed: number): Table[] => {
+  let db = GERADAS.get(seed);
+  if (!db) {
+    db = generateAurora(seed);
+    for (const tb of db) { tb.rows.forEach((r) => Object.freeze(r)); Object.freeze(tb.rows); Object.freeze(tb.columns); Object.freeze(tb); }
+    Object.freeze(db);
+    GERADAS.set(seed, db);
+  }
+  return db;
+};
 
 const t = (name: string, seed = 1): Table => {
-  const db = generateAurora(seed);
+  const db = gerada(seed);
   const found = db.find((x) => x.name === name);
   if (!found) throw new Error(`tabela ${name} ausente`);
   return found;
@@ -170,7 +187,7 @@ describe('ampliação do Distrito 2', () => {
   const taxa = (xs: { aceita: boolean }[]) => xs.filter((x) => x.aceita).length / xs.length;
 
   it.each(SEEDS)('as 5 tabelas antigas não mudam (semente %i)', (seed) => {
-    const db = generateAurora(seed);
+    const db = gerada(seed);
     expect(db.slice(0, 5).map((x) => x.name)).toEqual(['agencias', 'clientes', 'contas', 'cartoes', 'transacoes']);
     const [n, hash] = ANTES[seed];
     const antigas = db.slice(0, 5).map((x) => (x.name === 'transacoes' ? { ...x, rows: x.rows.slice(0, n) } : x));
@@ -182,7 +199,7 @@ describe('ampliação do Distrito 2', () => {
   });
 
   it('campanhas e ofertas têm o esquema do spec', () => {
-    const db = generateAurora(1);
+    const db = gerada(1);
     expect(db.slice(0, 10).map((x) => x.name)).toEqual(['agencias', 'clientes', 'contas', 'cartoes', 'transacoes', 'campanhas', 'ofertas',
       'estabelecimentos', 'cartoes_transacoes', 'liquidacoes']);
     expect(t('campanhas').columns).toEqual([{ name: 'id', type: 'INTEGER' }, { name: 'nome', type: 'VARCHAR' },
@@ -316,13 +333,13 @@ describe('ampliação do Distrito 3', () => {
   const addDias = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 
   it.each(SEEDS)('as 7 tabelas de antes do D3 não mudam (semente %i)', (seed) => {
-    const db = generateAurora(seed);
+    const db = gerada(seed);
     expect(db.slice(0, 7).map((x) => x.name)).toEqual(['agencias', 'clientes', 'contas', 'cartoes', 'transacoes', 'campanhas', 'ofertas']);
     expect(createHash('sha256').update(auroraToSql(db.slice(0, 7))).digest('hex')).toBe(ANTES_D3[seed]);
   });
 
   it('estabelecimentos, cartoes_transacoes e liquidacoes têm o esquema do spec', () => {
-    expect(generateAurora(1).slice(7, 10).map((x) => x.name)).toEqual(['estabelecimentos', 'cartoes_transacoes', 'liquidacoes']);
+    expect(gerada(1).slice(7, 10).map((x) => x.name)).toEqual(['estabelecimentos', 'cartoes_transacoes', 'liquidacoes']);
     expect(t('estabelecimentos').columns).toEqual([{ name: 'id', type: 'INTEGER' }, { name: 'nome', type: 'VARCHAR' },
       { name: 'categoria', type: 'VARCHAR' }, { name: 'cidade', type: 'VARCHAR' }]);
     expect(t('cartoes_transacoes').columns).toEqual([{ name: 'id', type: 'INTEGER' }, { name: 'cartao_id', type: 'INTEGER' },
@@ -481,7 +498,7 @@ describe('ampliação do Distrito 3', () => {
       2: ['230, 120.53, 0.00', '339, 1311.16, 0.00', '347, 760.76, 380.38', '526, 788.31, 0.00', '1013, 845.91, 704.90'],
     };
     it.each(SEEDS)('chefe: resultado com 4 a 8 compras e armadilhas com resultado diferente (semente %i)', async (seed) => {
-      const R = await createNodeRunner(seed);
+      const R = await bancoDaSemente(seed);
       const oficial = (await R.run(CHEFE)).rows;
       expect(oficial.length).toBeGreaterThanOrEqual(4);
       expect(oficial.length).toBeLessThanOrEqual(8);
@@ -505,8 +522,7 @@ describe('missões de dados', () => {
     2: 'e691750589d3d9be7fd4abac9e449f0cac9fd371e0591a105e1f83d8b5e95073',
   };
   const SEEDS = [1, 2, 3, 4, 5];
-  const cache = new Map<number, Table[]>();
-  const db = (seed: number) => { if (!cache.has(seed)) cache.set(seed, generateAurora(seed)); return cache.get(seed)!; };
+  const db = gerada;
   const tb = (name: string, seed: number) => db(seed).find((x) => x.name === name)!;
   /** Linhas como objetos pelo nome da coluna. */
   const objs = (name: string, seed: number): Record<string, Cell>[] => {
@@ -718,7 +734,7 @@ describe('missões de dados', () => {
     2: [['418', '412', '5', '3', '3'], ['9971.6', '6054', '39.29'], ['79, 4', '80, 5'], ['99', '1', '33'], ['294', '756005.75', '9620.66'], ['294', '167', '29']],
   };
   it.each([1, 2])('números plantados para as missões, no DuckDB (semente %i)', async (seed) => {
-    const R = await createNodeRunner(seed);
+    const R = await bancoDaSemente(seed);
     const um = async (sql: string) => (await R.run(sql)).rows.map((r) => r.map(String));
     const [pix] = await um(`SELECT count(*), count(DISTINCT p.codigo_pix),
         (SELECT count(*) FROM (SELECT codigo_pix FROM bruta_pix_carga GROUP BY codigo_pix HAVING count(*) > 1)),

@@ -3,7 +3,7 @@ import { casesOfDistrict, conceptCards, placementItems, placementOf } from '../s
 import { parsePlacement, serializeRows, type MiniTabela, type PlacementItem } from '../src/content/schema';
 import { auroraSchema } from '../src/data/schema';
 import { emptyProgress, masteredConcepts, placementMastery, recordPlacementAnswer, withPlacement } from '../src/progress/model';
-import { createNodeRunner, type NodeRunner } from './node/duckNode';
+import { bancoDaSemente, type NodeRunner } from './node/duckNode';
 import { rodarNasMinis } from './node/miniTabelas';
 
 /** Roda a consulta de um item prever-saida com as mini-tabelas dele (tabela e, se houver, tabela_2). */
@@ -120,14 +120,14 @@ itens:
     resposta: 1
     explicacao: O LEFT guarda o cartão 12 sem par.
 `, 't.yaml');
-    const A = await createNodeRunner(1);
+    const A = await bancoDaSemente(1);
     expect(await rodarItem(A, p.itens[0])).toBe('10, Ana | 12, NULL');
   }, 60_000);
 });
 
 describe('nivelamento do Distrito 1 conferido no DuckDB', () => {
   let A: NodeRunner;
-  beforeAll(async () => { A = await createNodeRunner(1); });
+  beforeAll(async () => { A = await bancoDaSemente(1); });
 
   const rodarNaMini = (t: MiniTabela, sql: string, linhas?: MiniTabela['linhas']) => rodarNasMinis(A, [t], sql, linhas);
   const itens = placementItems(1);
@@ -225,7 +225,7 @@ describe('nivelamento do Distrito 2', () => {
 
 describe('nivelamento do Distrito 2 conferido no DuckDB', () => {
   let A: NodeRunner;
-  beforeAll(async () => { A = await createNodeRunner(1); });
+  beforeAll(async () => { A = await bancoDaSemente(1); });
   const itens = placementItems(2);
   const byId = (id: string): PlacementItem => itens.find((i) => i.id === id)!;
   const certa = (id: string) => byId(id).opcoes[byId(id).resposta];
@@ -366,7 +366,7 @@ describe('nivelamento do Distrito 3', () => {
 
 describe('nivelamento do Distrito 3 conferido no DuckDB', () => {
   let A: NodeRunner, B: NodeRunner;
-  beforeAll(async () => { [A, B] = [await createNodeRunner(1), await createNodeRunner(2)]; });
+  beforeAll(async () => { [A, B] = [await bancoDaSemente(1), await bancoDaSemente(2)]; });
   const itens = placementItems(3);
   const byId = (id: string): PlacementItem => itens.find((i) => i.id === id)!;
   const certa = (id: string) => byId(id).opcoes[byId(id).resposta];
