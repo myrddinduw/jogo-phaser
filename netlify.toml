@@ -11,3 +11,20 @@
   for = "/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# Cabeçalhos de segurança em todas as páginas (somam-se ao bloco de cima nos assets). A CSP é a do app desktop
+# (desktop/seguranca.cjs) mais o Supabase no connect-src:
+# - script-src 'wasm-unsafe-eval': o DuckDB-WASM compila o .wasm (sem 'unsafe-eval'; nada de script inline no build);
+# - worker-src 'self' blob:: o worker do DuckDB vem de /assets; connect-src blob: data: para o .wasm e as cargas;
+# - style-src 'unsafe-inline': CodeMirror e Phaser injetam estilos; fontes e imagens só do site (data: dos assets
+#   pequenos que o Vite embute);
+# - connect-src https://*.supabase.co: login e sincronização (opcional; sem Supabase, nada sai do site);
+# - frame-ancestors 'none' + X-Frame-Options DENY: o site não abre dentro de outra página.
+# Testado em tests/netlify.test.ts e no e2e (smoke.cjs sobre scripts/servidor-netlify.cjs, sem violação de CSP).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

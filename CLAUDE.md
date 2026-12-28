@@ -31,8 +31,13 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   do AuroraOS (login, d1-01 no Correio, "Copiar código" chega à área de transferência com `DD1.`, segunda abertura com o
   mesmo crachá e, com a fase 3 semeada, `#/missao/m-01` no Pipeline com a etapa 1 certa; lê `content/missoes` com o
   pacote `yaml` da raiz). Num contêiner que roda como root: `DETETIVE_SEM_SANDBOX=1 npm run desktop:fumaca` (acrescenta
-  `--no-sandbox`). Telas em `desktop/shots/`
-- O e2e e os screenshots sobem o `vite preview` na 4173 por `scripts/preview.sh` (PID do próprio vite, derrubado no
+  `--no-sandbox`). Telas em `desktop/shots/`. O pacote publicado sai com o fuse `enableNodeCliInspectArguments`
+  desligado (`--inspect` não abre o processo principal); como o Playwright precisa do inspect, a fumaça confere o fuse
+  desligado no binário de `EXE`, copia a pasta para `desktop/release/fumaca-inspect/` e liga o fuse só na cópia
+  (`desktop/fuses.cjs`, com o `@electron/fuses` que vem com o electron-builder), apagada no fim
+- O smoke do e2e roda sobre `scripts/servidor-netlify.cjs` (serve `dist/` com os cabeçalhos dos `[[headers]]` do
+  `netlify.toml`, CSP inclusa, numa porta livre; o `smoke.cjs` trata mensagem "Content Security Policy" no console como
+  erro). A Trilha, o AuroraOS e os screenshots sobem o `vite preview` na 4173 por `scripts/preview.sh` (PID do próprio vite, derrubado no
   fim, também em falha ou Ctrl+C). Se a 4173 já estiver ocupada, param com aviso e não derrubam o outro processo
 - CI: `.github/workflows/desktop.yml` (push na `main` e em `computador-banco`, e manual) testa, empacota no Ubuntu (AppImage, .deb) e no
   Windows (NSIS, .zip), roda a fumaça nos dois e guarda pacotes e telas como artifacts; sem segredos, sem assinar, sem
@@ -326,5 +331,13 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - Antes de dizer que algo está pronto: `npm test && npm run build && npm run e2e` (mexeu em `desktop/` ou no AuroraOS:
   também `npm run desktop && npm run desktop:fumaca`).
 - Sessão na nuvem é efêmera: commit e push ao fim de cada etapa.
-- Sem segredos no repositório. `VITE_SUPABASE_*` são públicas; a proteção é a RLS (`supabase/migrations/`).
+- Sem segredos no repositório. `VITE_SUPABASE_*` são públicas; a proteção é a RLS (`supabase/migrations/`) e os
+  limites de `003_limites.sql` (`data` até 64 KiB no progresso e 16 KiB nos eventos, medidos em
+  `octet_length(data::text)`; até 5000 linhas de progresso por pessoa, por gatilho). Os números ficam também em
+  `src/progress/limites.ts`: o app corta histórias STAR e reflexão e deixa fora do envio, com aviso, item que não caiba
+  (`tamanhoNoBanco` calcula o mesmo tamanho do Postgres; `tests/limitesNuvem.test.ts`). Mudou um limite: mude os dois
+- Site no Netlify com cabeçalhos de segurança (`netlify.toml`): CSP = a do app desktop (`desktop/seguranca.cjs`) mais
+  `https://*.supabase.co` no `connect-src` (`'wasm-unsafe-eval'` para o DuckDB, worker só do site, fontes locais),
+  `frame-ancestors 'none'`/`X-Frame-Options: DENY`, `nosniff` e `Referrer-Policy`. Recurso novo de outra origem
+  (fonte, imagem, API) precisa entrar na CSP; `tests/netlify.test.ts` e o smoke do e2e conferem
 - Dados 100% sintéticos. Assets só originais ou com licença livre (`public/assets/CREDITS.md`).

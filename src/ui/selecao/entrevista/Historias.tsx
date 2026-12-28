@@ -1,3 +1,4 @@
+import { LIMITES_HISTORIA } from '../../../progress/limites';
 import { useState } from 'react';
 import { apagarHistoria, historiasAtivas, type Historia } from '../../../progress/model';
 import { useProgress } from '../../../progress/useProgress';
@@ -134,7 +135,7 @@ function Editor({ rascunho: r, onChange, onSalvar, onCancelar }: EditorProps) {
       <p className="muted">Modelo: {modelo?.tema ?? r.tema}. O rascunho fica guardado enquanto esta página estiver aberta.</p>
       <label className="ent-campo">
         <span>Título (para você reconhecer a história)</span>
-        <input type="text" value={r.titulo} onChange={(e) => set('titulo', e.target.value)} maxLength={120}
+        <input type="text" value={r.titulo} onChange={(e) => set('titulo', e.target.value)} maxLength={LIMITES_HISTORIA.titulo}
           placeholder="Ex.: Painel de vendas no hackathon" />
       </label>
       {LETRAS.map((l) => (
@@ -143,7 +144,7 @@ function Editor({ rascunho: r, onChange, onSalvar, onCancelar }: EditorProps) {
           {modelo && (
             <ul className="ent-guia">{modelo.perguntas[l].map((q) => <li key={q}>{q}</li>)}</ul>
           )}
-          <textarea id={`star-${l}`} rows={3} value={r[l]} onChange={(e) => set(l, e.target.value)} />
+          <textarea id={`star-${l}`} rows={3} value={r[l]} onChange={(e) => set(l, e.target.value)} maxLength={LIMITES_HISTORIA.parte} />
           {l === 'resultado' && r.resultado.trim() && !temNumero(r.resultado) && (
             <p className="hint">Dica: coloque um número no resultado (tempo economizado, %, quantidade).</p>
           )}

@@ -7,17 +7,23 @@
 // (escolha, respondida pelo texto da opção lida do YAML) fica certa.
 //   EXE=release/linux-unpacked/detetive-de-dados xvfb-run -a node teste-fumaca.cjs
 // DETETIVE_SEM_SANDBOX=1 acrescenta --no-sandbox (só para contêiner que roda como root).
+// O pacote publicado sai com o fuse do inspect desligado (a fumaça confere no binário de EXE); o Playwright precisa do
+// inspect, então o app é aberto a partir de uma cópia da pasta com só esse fuse ligado (fuses.cjs, copiaComInspect),
+// em release/fumaca-inspect/, apagada no fim. O conteúdo do pacote é conferido na pasta original.
 const { _electron } = require('playwright');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { parse: parseYaml } = require('yaml');
+const { lerFuses, copiaComInspect, INSPECT } = require('./fuses.cjs');
 
 const EXE = process.env.EXE;
 if (!EXE) {
   console.error('Defina EXE com o executável empacotado (ex.: release/linux-unpacked/detetive-de-dados).');
   process.exit(2);
 }
+const COPIA = path.join(__dirname, 'release', 'fumaca-inspect');
+let exeDaFumaca = null; // executável da cópia com o inspect ligado (preenchido no começo da fumaça)
 const PERFIL = fs.mkdtempSync(path.join(os.tmpdir(), 'detetive-perfil-'));
 const SHOTS = path.join(__dirname, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -30,7 +36,7 @@ async function abrir() {
   const t = Date.now();
   const args = [`--user-data-dir=${PERFIL}`, '--force-device-scale-factor=1'];
   if (process.env.DETETIVE_SEM_SANDBOX === '1') args.push('--no-sandbox');
-  const app = await _electron.launch({ executablePath: path.resolve(__dirname, EXE), args, timeout: 60000 });
+  const app = await _electron.launch({ executablePath: exeDaFumaca, args, timeout: 60000 });
   // Pedidos de rede da página e dos workers (o .wasm do DuckDB é baixado dentro do worker, fora do performance da página).
   const pedidos = [];
   app.context().on('request', (r) => pedidos.push(r.url()));
@@ -68,6 +74,15 @@ function progressoFase3(atual) {
 const janela = (page, tipo) => page.locator(`section[role="dialog"][data-janela="${tipo}"]`);
 
 (async () => {
+  // ---------- Fuses ----------
+  const exe = path.resolve(__dirname, EXE);
+  const { fio } = lerFuses(exe);
+  check(fio[INSPECT] === '0', `pacote publicado com o fuse do inspect desligado (fio ${fio})`);
+  exeDaFumaca = await copiaComInspect(exe, COPIA);
+  const fioCopia = lerFuses(exeDaFumaca).fio;
+  check(fioCopia[INSPECT] === '1' && fioCopia.slice(0, INSPECT) + fioCopia.slice(INSPECT + 1) === fio.slice(0, INSPECT) + fio.slice(INSPECT + 1),
+    `cópia da fumaça só com o inspect ligado (fio ${fioCopia})`);
+
   // ---------- Conteúdo do pacote ----------
   // app.asar ao lado do executável (linux-unpacked/ e win-unpacked/): só o necessário, sem mapas nem o DuckDB "mvp".
   const pastaExe = path.dirname(path.resolve(__dirname, EXE));
@@ -220,5 +235,8 @@ const janela = (page, tipo) => page.locator(`section[role="dialog"][data-janela=
   fs.rmSync(PERFIL, { recursive: true, force: true });
 })().catch((e) => {
   console.error(e);
-  process.exit(1);
+  process.exitCode = 1;
+}).finally(() => {
+  fs.rmSync(COPIA, { recursive: true, force: true });
+  process.exit(process.exitCode ?? 0);
 });
