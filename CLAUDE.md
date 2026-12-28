@@ -41,6 +41,11 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   `netlify.toml`, CSP inclusa, numa porta livre; o `smoke.cjs` trata mensagem "Content Security Policy" no console como
   erro). A Trilha, o AuroraOS e os screenshots sobem o `vite preview` na 4173 por `scripts/preview.sh` (PID do próprio vite, derrubado no
   fim, também em falha ou Ctrl+C). Se a 4173 já estiver ocupada, param com aviso e não derrubam o outro processo
+- No `npm run e2e` o smoke roda sozinho (mede tempos); a Trilha roda junto com o `os.cjs`, e as 6 combinações do
+  AuroraOS rodam 2 de cada vez (`E2E_PARALELO=1` volta ao sequencial). `PREVIEW_PORTA=<n>` troca a porta do preview e
+  exporta `E2E_BASE`. Vitest em dois projetos (`vite.config.ts`): "banco" (arquivos que importam `tests/node/duckNode`,
+  cada um isolado; `bancoDaSemente` cria o banco uma vez por arquivo e o `run` guarda resultados até o próximo `exec`)
+  e "logica" (o resto, `isolate: false`)
 - CI: `.github/workflows/desktop.yml` (push na `main` e em `computador-banco`, e manual) testa, empacota no Ubuntu (AppImage, .deb) e no
   Windows (NSIS, .zip), roda a fumaça nos dois e guarda pacotes e telas como artifacts; sem segredos, sem assinar, sem
   publicar release (`--publish never`). No Ubuntu 24.04 a fumaça desliga `kernel.apparmor_restrict_unprivileged_userns`
