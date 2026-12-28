@@ -1,7 +1,7 @@
 import type { Route } from '../../app/router';
 
 /** Tipos de janela do AuroraOS. Cada um vira `src/os/apps/<tipo>.tsx` (Onda B). */
-export const TIPOS_JANELA = ['correio', 'terminal', 'arquivos', 'manual', 'agenda', 'rh', 'predio', 'relatorio', 'perfil', 'nivelamento', 'promocao', 'portal', 'pipeline', 'servidor', 'modelos', 'observatorio'] as const;
+export const TIPOS_JANELA = ['correio', 'terminal', 'arquivos', 'manual', 'agenda', 'rh', 'predio', 'relatorio', 'perfil', 'nivelamento', 'promocao', 'portal', 'pipeline', 'servidor', 'modelos', 'observatorio', 'paineis'] as const;
 export type TipoJanela = (typeof TIPOS_JANELA)[number];
 /** Encaixe em frações da mesa (nunca px guardados): tela cheia ou meia tela. */
 export type Encaixe = 'max' | 'esquerda' | 'direita';

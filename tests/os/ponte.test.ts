@@ -25,6 +25,11 @@ describe('ponte de rotas', () => {
     expect(acaoDaPonte('#/modelos', false)).toEqual({ tipo: 'janela', janela: 'modelos', params: {} });
   });
 
+  it('#/paineis abre os Painéis', () => {
+    expect(de('#/paineis')).toEqual({ janela: 'paineis', params: {} });
+    expect(acaoDaPonte('#/paineis', false)).toEqual({ tipo: 'janela', janela: 'paineis', params: {} });
+  });
+
   it('#/missao/m-02 abre o Pipeline na missão; #/missoes abre o Portal', () => {
     expect(de('#/missao/m-02')).toEqual({ janela: 'pipeline', params: { missao: 'm-02' } });
     expect(de('#/missoes')).toEqual({ janela: 'portal', params: {} });
@@ -79,7 +84,7 @@ describe('ponte de rotas', () => {
     expect(TIPOS_JANELA.map((t) => APPS[t].titulo)).toEqual([
       'Correio interno', 'Terminal SQL', 'Arquivos', 'Manual do Analista', 'Agenda', 'Intranet RH', 'Prédio Aurora',
       'Relatório do expediente', 'Meu crachá', 'Nivelamento', 'Conversa com a gerência', 'Portal de Dados', 'Pipeline',
-      'Servidor de dados', 'Central de Modelos', 'Observatório',
+      'Servidor de dados', 'Central de Modelos', 'Observatório', 'Painéis',
     ]);
     expect(['portal', 'pipeline', 'servidor'].map((t) => APPS[t as keyof typeof APPS].icone)).toEqual(['🗄️', '🔀', '🖧']);
     expect(TIPOS_JANELA.filter((t) => !APPS[t].naMesa)).toEqual(['nivelamento', 'promocao']);

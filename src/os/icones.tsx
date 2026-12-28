@@ -21,6 +21,7 @@ const TRACOS = {
   servidor: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M5.5 8h3M15.5 8h3M5.5 11h3M15.5 11h3"/><circle cx="7" cy="16.5" r="0.8"/><circle cx="17" cy="16.5" r="0.8"/>',
   modelos: '<path d="M4 4v16h16"/><path d="M4 20C9 9 13 6 20 4"/><path d="M4 20 20 4" stroke-dasharray="2 2"/>',
   observatorio: '<path d="m3 13 12-6 2.5 4.5-12 6z"/><path d="m15 7 3-1.5 2.5 4.5-3 1.5"/><path d="M10.5 15.5 7.5 21M10.5 15.5l3 5.5"/>',
+  paineis: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 17v-4M10 17v-7M13 17v-2"/><circle cx="17" cy="10" r="2.5"/><path d="M17 7.5V10h2.5"/>',
   sessao: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h9M7.5 17.5h6"/>',
   pessoa: '<circle cx="12" cy="9" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>',
   mesa: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4M6.5 7.5h2M6.5 10.5h2"/>',
@@ -107,6 +108,10 @@ export const PIXELS: Record<NomeIcone, readonly string[]> = {
   observatorio: [
     '.y..........kk..', '...........kbbk.', '.........kkbbbbk', '.......kkbbbbbk.', '.....kkbbbbbbk..', '...kkbbbbbbkk...', '..kwbbbbbkk.....', '..kwwbbkk.......',
     '...kkkk.........', '......kk........', '.....kcck.......', '....kc..ck......', '...kc....ck.....', '..kc......ck....', '.kk........kk...', '................',
+  ],
+  paineis: [
+    '................', 'kkkkkkkkkkkkkkkk', 'kbbbbbbbbbbbbbbk', 'kkkkkkkkkkkkkkkk', 'kwwwwwwwwwwwwwwk', 'kwwwwwyywwwwwwwk', 'kwwwwwyywwwwbbwk', 'kwwwwwyywwwwbbwk',
+    'kwwggwyywwwwbbwk', 'kwwggwyywrrwbbwk', 'kwwggwyywrrwbbwk', 'kwwggwyywrrwbbwk', 'kwwggwyywrrwbbwk', 'kwkkkkkkkkkkkkwk', 'kkkkkkkkkkkkkkkk', '................',
   ],
   sessao: [
     '......kkkk......', '..kkkkkcckkkkk..', '..kyyyykkyyyyk..', '..kywwwwwwwwyk..', '..kywgwkkkkwyk..', '..kyggwwwwwwyk..', '..kywwwwwwwwyk..', '..kywgwkkkkwyk..',

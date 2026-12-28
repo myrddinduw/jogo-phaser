@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CHAVE_PAINEIS_FEITOS, GRAFICOS, ORDENACOES, PEDIDOS, REGRAS, controlesQueCabem, corteDoEixo, criticar, descricaoDoPainel,
+  CHAVE_PAINEIS_FEITOS, GRAFICOS, IDS_DOS_PEDIDOS, ORDENACOES, PEDIDOS, REGRAS, controlesQueCabem, corteDoEixo, criticar, descricaoDoPainel,
   escolhaInicial, fmtValor, lerPedidosFeitos, marcarPedidoFeito, pedidoPorId, serieDe, serieOrdenada, textosDosPaineis,
   type Escolha, type IdRegra, type Pedido, type Serie,
 } from '../src/paineis/paineis';
@@ -322,8 +322,9 @@ describe('Painéis: pedidos feitos (contador só no aparelho)', () => {
     expect(lerPedidosFeitos(undefined)).toEqual([]);
     expect(marcarPedidoFeito(undefined, 'mensal')).toEqual(['mensal']);
   });
-  it('a chave é detetive.paineis.feitos', () => {
+  it('a chave é detetive.paineis.feitos e a lista leve de ids é a dos pedidos', () => {
     expect(CHAVE_PAINEIS_FEITOS).toBe('detetive.paineis.feitos');
+    expect([...IDS_DOS_PEDIDOS]).toEqual(PEDIDOS.map((p) => p.id));
   });
 });
 

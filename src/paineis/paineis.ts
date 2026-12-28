@@ -5,4 +5,4 @@ export {
   controlesQueCabem, corteDoEixo, criticar, descricaoDoPainel, dimensaoDe, fmtValor, MAX_FATIAS, MAX_ITENS, medidaDe, MIN_GRUPO,
   ORDENACOES, REGRAS, serieDe, serieOrdenada, TEXTO_DO_VEREDITO, textosDosPaineis, type Contexto,
 } from './critica';
-export { armazenamento, CHAVE_PAINEIS_FEITOS, lerPedidosFeitos, marcarPedidoFeito } from './feitos';
+export { armazenamento, CHAVE_PAINEIS_FEITOS, IDS_DOS_PEDIDOS, lerPedidosFeitos, marcarPedidoFeito } from './feitos';
