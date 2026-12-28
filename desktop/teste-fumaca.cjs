@@ -1,4 +1,5 @@
-// Fumaça do app empacotado, com Playwright _electron: abre o executável (EXE), confere o endurecimento (origem
+// Fumaça do app empacotado, com Playwright _electron: confere o conteúdo do pacote (app.asar sem .map, sem o DuckDB
+// "mvp" e sem node_modules, nada desempacotado, idiomas só pt-BR e en-US), abre o executável (EXE), confere o endurecimento (origem
 // app://detetive/, sem Node no renderer, preload, CSP, só o DuckDB "eh", nada de rede, links https fora do app) e o
 // fluxo do AuroraOS: login com o crachá, selo TREINAMENTO, d1-01 resolvido no Correio, "Copiar código" no Meu crachá
 // (a área de transferência recebe o código DD1.) e, na segunda abertura com o mesmo perfil, o crachá com o mesmo nome
@@ -67,6 +68,20 @@ function progressoFase3(atual) {
 const janela = (page, tipo) => page.locator(`section[role="dialog"][data-janela="${tipo}"]`);
 
 (async () => {
+  // ---------- Conteúdo do pacote ----------
+  // app.asar ao lado do executável (linux-unpacked/ e win-unpacked/): só o necessário, sem mapas nem o DuckDB "mvp".
+  const pastaExe = path.dirname(path.resolve(__dirname, EXE));
+  const asar = path.join(pastaExe, 'resources', 'app.asar');
+  if (fs.existsSync(asar)) {
+    const itens = require('@electron/asar').listPackage(asar).map((f) => f.split(path.sep).join('/'));
+    check(!itens.some((f) => f.endsWith('.map')), 'app.asar sem mapas .map');
+    check(!itens.some((f) => /duckdb.*mvp/.test(f)) && itens.some((f) => /\/duckdb-eh[^/]*\.wasm$/.test(f)), 'app.asar com o DuckDB "eh" e sem o "mvp"');
+    check(!itens.some((f) => f.startsWith('/node_modules')), 'app.asar sem node_modules');
+    check(!fs.existsSync(path.join(pastaExe, 'resources', 'app.asar.unpacked')), 'nada desempacotado ao lado do asar');
+    const idiomas = fs.readdirSync(path.join(pastaExe, 'locales')).sort();
+    check(JSON.stringify(idiomas) === JSON.stringify(['en-US.pak', 'pt-BR.pak']), `idiomas do Chromium só pt-BR e en-US (${idiomas.join(', ')})`);
+  }
+
   // ---------- Primeira abertura ----------
   let { app, page, erros, pedidos, t } = await abrir();
   await page.waitForSelector('.os-login', { timeout: 60000 });
