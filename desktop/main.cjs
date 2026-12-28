@@ -1,7 +1,7 @@
 // Processo principal do app desktop do Detetive de Dados: serve o build do Vite (pasta web/) por app://detetive/,
 // com contextIsolation, sandbox, sem Node no renderer, CSP por cabeçalho e nenhuma origem de rede.
 // Regras testáveis (CSP, caminho seguro, links e permissões) ficam em seguranca.cjs (tests/desktop.test.ts).
-const { app, BrowserWindow, protocol, net, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, protocol, net, session, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -16,6 +16,8 @@ const ORIGEM = `app://${HOST}/`;
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } },
 ]);
+// Sem menu de aplicativo: dito antes do ready, o Electron nem monta o menu padrão (guia de desempenho do Electron).
+Menu.setApplicationMenu(null);
 
 function naoEncontrado() {
   return new Response('not found', { status: 404, headers: { 'content-security-policy': CSP } });

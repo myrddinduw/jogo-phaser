@@ -24,6 +24,10 @@
       "package.json"
     ],
     "asar": true,
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
     "electronFuses": {
       "runAsNode": false,
       "enableNodeOptionsEnvironmentVariable": false,

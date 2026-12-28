@@ -85,6 +85,32 @@ describe('app desktop', () => {
     });
   });
 
+  it('pacote enxuto: só os idiomas pt-BR e en-US do Chromium e asar sem unpack', () => {
+    const pkg = JSON.parse(readFileSync(path.join(raiz, 'desktop/package.json'), 'utf8'));
+    expect(pkg.build.electronLanguages).toEqual(['pt-BR', 'en-US']);
+    expect(pkg.build.asar).toBe(true);
+    expect(pkg.build.asarUnpack).toBeUndefined();
+  });
+
+  it('scripts/desktop.sh tira do pacote o DuckDB "mvp" (wasm e worker) e os mapas .map', () => {
+    const script = readFileSync(path.join(raiz, 'scripts/desktop.sh'), 'utf8');
+    const linhas = script.split('\n').filter((l) => !/^\s*#/.test(l));
+    expect(linhas.some((l) => /rm -f .*desktop\/web\/assets\/duckdb-mvp-\*\.wasm/.test(l))).toBe(true);
+    expect(linhas.some((l) => /rm -f .*desktop\/web\/assets\/duckdb-browser-mvp\.worker-\*\.js/.test(l))).toBe(true);
+    expect(linhas.some((l) => /find desktop\/web -name '\*\.map' -delete/.test(l))).toBe(true);
+  });
+
+  it('main.cjs: janela escondida até ready-to-show, com cor de fundo, sem menu e com o endurecimento', () => {
+    const main = readFileSync(path.join(raiz, 'desktop/main.cjs'), 'utf8');
+    expect(main).toContain('show: false');
+    expect(main).toMatch(/backgroundColor: '#[0-9a-f]{6}'/);
+    expect(main).toContain("win.once('ready-to-show'");
+    expect(main).toContain('Menu.setApplicationMenu(null)');
+    for (const t of ['contextIsolation: true', 'nodeIntegration: false', 'sandbox: true', 'webSecurity: true', 'codeCache: true']) {
+      expect(main).toContain(t);
+    }
+  });
+
   it('workflow do desktop: push na main e em computador-banco e manual, sem publicar e sem segredos', () => {
     const texto = readFileSync(path.join(raiz, '.github/workflows/desktop.yml'), 'utf8');
     const wf = parse(texto);
