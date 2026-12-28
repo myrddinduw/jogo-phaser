@@ -13,10 +13,11 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   não encontrada" sem progresso, seção da Home, m-02 inteira no computador e "Próxima missão →", última decisão do
   m-04 revelada, m-01 só de escolha no celular sem `.wasm`; trilha expressa: seção da Home, `#/expressa`, x-01 resolvido
   fora da revisão e a trilha com 📌 no celular sem `.wasm`; modo Seleção: ligar, Dia 1 de 14 com 4 itens, pausar e
-  retomar, a questão da Sala de Testes feita, o widget do AuroraOS e o celular) e
+  retomar, a questão da Sala de Testes feita, o widget do AuroraOS e o celular; Central de Modelos: seção da Home, as 5
+  etapas no computador e a etapa 1 por toque no celular sem `.wasm`) e
   `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve) e
   `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas, menu Iniciar, alvos de toque do Clássico e o expediente completo em 1280×720 e 1920×1080 nos três
-  temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Relatório, crachá
+  temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Central de Modelos, Relatório, crachá
   exportando e importando, promoção que abre o Portal, e a missão de ponta a ponta: "Chamado aberto" da Sessão de hoje →
   Pipeline, Portal → "Ver pedido de acesso pendente" → m-01 resolvida → leitura, Correio (Chamados do Portal) → m-02 no Pipeline,
   fechar e reabrir por `#/missao/m-02` na mesma etapa, Servidor com consulta em `controle_cargas`, Terminal com as
@@ -112,6 +113,13 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `content/missoes/*.yaml` — missões de dados (`allMissoes`, `missaoById`; fora de `allCases()`); telas em
   `src/ui/missoes/` (`#/missoes`, `#/missao/<id>`; decisões puras em `telaDeMissao.ts`, inclusive
   `estadoDaTelaDeMissao`, que o Pipeline também usa)
+- Central de Modelos de crédito (ideia 14; `#/modelos`, seção na Home, janela `modelos` na mesa do AuroraOS): lógica
+  pura em `src/modelos/` — `metricas.ts` (matriz de confusão com positivo = mau e recusa abaixo do limiar, precisão,
+  recall, perda com custo, limiar ótimo, ROC, AUC por Mann-Whitney, KS, PSI; fontes no cabeçalho), `score.ts` (carteira
+  SINTÉTICA com semente: 2.000 clientes, ~8% de maus, 4 variáveis candidatas, uma que vaza, e a safra nova) e
+  `central.ts` (as 5 etapas previsão → ação → explicação, leituras em regra de bolso, etapas feitas só no aparelho em
+  `detetive.modelos.etapas`); telas em `src/ui/modelos/` (gráficos em SVG próprio, role="img" com os números),
+  carregadas sob demanda, sem DuckDB. Testes: `tests/modelos.test.ts` (casos feitos à mão) e `tests/centralModelos.test.ts`
 - `content/cases/*.yaml` — cases da Sala de Cases; `content/entrevista/*.yaml` — modelos STAR, perguntas comportamentais
   e cartões técnicos
 - `tests/node/duckNode.ts` — DuckDB em Node para testes

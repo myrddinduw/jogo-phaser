@@ -8,6 +8,7 @@ import { routeToHash } from '../app/router';
 import { CENTRO_SELECAO, DISTRICTS } from '../map/districts';
 import { SessaoDeHoje } from './SessaoDeHoje';
 import { SecaoDaExpressa } from './expressa/ExpressaScreen';
+import { SecaoDaCentral } from './modelos/SecaoDaCentral';
 import { ListaDeMissoes, PortalFechado, TEXTO_MISSOES } from './missoes/MissoesScreen';
 import { secaoDeMissoes } from './missoes/telaDeMissao';
 import { Stars } from './Stars';
@@ -59,6 +60,8 @@ export function Home({ light }: { light: boolean }) {
       </section>
 
       <SecaoDaExpressa progress={progress} light={light} />
+
+      <SecaoDaCentral />
 
       {missoes.tipo !== 'nada' && (
         <section className={missoes.tipo === 'aberta' ? 'district missoes' : 'district missoes trancado'} id="missoes">

@@ -160,6 +160,15 @@ describe('rotas da Trilha de Seleção', () => {
   });
 });
 
+describe('rota da Central de Modelos', () => {
+  it('#/modelos ida e volta; fora da Trilha de Seleção', () => {
+    expect(parseRoute('#/modelos')).toEqual({ name: 'modelos' });
+    expect(routeToHash({ name: 'modelos' })).toBe('#/modelos');
+    expect(parseRoute('#/modelos/x')).toEqual({ name: 'inicio' });
+    expect(ehRotaDeSelecao({ name: 'modelos' })).toBe(false);
+  });
+});
+
 describe('rotas das missões', () => {
   it('#/missoes e #/missao/m-02 ida e volta', () => {
     expect(parseRoute('#/missoes')).toEqual({ name: 'missoes' });

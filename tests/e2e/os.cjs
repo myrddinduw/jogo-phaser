@@ -2,7 +2,7 @@
 // login com crachá, mesa, barra de tarefas, molduras, atalhos, ponte de rotas e o site sem o pacote do AuroraOS.
 // Menu Iniciar (teclado, abrir app, encerrar o expediente), alvos de toque do Clássico e o perfil antigo que vira Clássico.
 // Depois, o expediente completo em 1280×720 e 1920×1080 nos três temas: Correio (d1-01 resolvido e "Próximo caso →"),
-// Terminal, Arquivos, Manual, Agenda, Intranet RH, Prédio, Relatório, Meu crachá (exportar e importar) e a conversa de
+// Terminal, Arquivos, Manual, Agenda, Intranet RH, Prédio, Central de Modelos (matriz e ROC), Relatório, Meu crachá (exportar e importar) e a conversa de
 // promoção (que abre o Portal de Dados) e uma missão de ponta a ponta (Sessão de hoje → Pipeline, Portal → Ver pedido
 // de acesso pendente → m-01, Correio → m-02 no Pipeline com fechar e reabrir, Servidor); cada janela maximizada e em meia tela passa
 // por uma auditoria de texto cortado e de contraste (WCAG AA). Antes da promoção, a mesa não tem as janelas das missões.
@@ -21,6 +21,7 @@ const ALTURA_BARRA = 44;
 const TITULOS_DA_MESA = {
   correio: 'Correio interno', terminal: 'Terminal SQL', arquivos: 'Arquivos', manual: 'Manual do Analista', agenda: 'Agenda',
   rh: 'Intranet RH', predio: 'Prédio Aurora', relatorio: 'Relatório do expediente', perfil: 'Meu crachá',
+  modelos: 'Central de Modelos',
 };
 const PACOTE_DO_OS = /AuroraOS|\/inter-|jetbrains-mono|pixelify/i;
 
@@ -639,6 +640,29 @@ async function auditar(page) {
       await p.waitForSelector(`${J} h2:has-text("Sala de Testes")`);
       check(await janela(p, 'rh').count() === 1 && await p.locator('.topbar').count() === 0, `${tag} Sala de Testes abre na mesma janela do RH`);
       await conferirJanela(p, 'rh', '10-rh-testes');
+      await p.keyboard.press('Control+F4');
+    });
+
+    await etapa(`${tag} Central de Modelos: ícone da mesa, matriz, curvas e ponte de #/modelos`, async () => {
+      await limparMesa(p);
+      await p.click('.os-icone-mesa[data-app="modelos"]');
+      const J = 'section[data-janela="modelos"]';
+      await p.waitForSelector(`${J} .modelos-etapa`);
+      await p.locator(J).getByRole('radio', { name: 'Sobe ou fica igual', exact: true }).click();
+      await p.click(`${J} >> text=Confirmar previsão`);
+      await p.locator(`${J} #modelos-limiar`).fill('500');
+      await acaoVisivel(p, `${J} #modelos-limiar`, 'Central de Modelos: controle do limiar');
+      await conferirJanela(p, 'modelos', '10b-modelos-matriz');
+      await p.click(`${J} button:has-text("3. KS e AUC")`);
+      await p.locator(J).getByRole('radio', { name: 'Uns 80' }).click();
+      await p.click(`${J} >> text=Confirmar previsão`);
+      check(await p.locator(`${J} svg[role="img"]`).count() === 1, `${tag} Central de Modelos: curva ROC em SVG dentro da janela`);
+      await conferirJanela(p, 'modelos', '10c-modelos-roc');
+      await p.click(`${J} a:has-text("Voltar ao início")`);
+      await janela(p, 'modelos').waitFor({ state: 'detached' });
+      await p.click('.os-sessao-fechar');
+      await pedir(p, '#/modelos', 'modelos');
+      check(await p.locator('.topbar').count() === 0 && await p.evaluate(() => location.hash) === '#/os', `${tag} #/modelos pela ponte abre a janela da Central, sem o site`);
       await p.keyboard.press('Control+F4');
     });
 

@@ -1,7 +1,8 @@
 // Teste de ponta a ponta no Chromium headless (o e2e o roda sobre scripts/servidor-netlify.cjs, com a CSP do netlify.toml): D1, D2 (d2-14 em etapas) e D3
 // (Câmara trancada e aberta, mapa, d3-03, trava de linhas, d3-15 em etapas, d3-02 com duas mini-tabelas no celular) e as
 // missões de dados (Portal fechado, "Missão não encontrada", seção da Home, missão só de escolha no celular) e a trilha
-// expressa de entrevista (seção da Home, #/expressa, x-01 resolvido, 📌 no celular sem .wasm).
+// expressa de entrevista (seção da Home, #/expressa, x-01 resolvido, 📌 no celular sem .wasm) e a Central de Modelos
+// (seção da Home, as 5 etapas no computador, a etapa 1 por toque no celular sem .wasm).
 const fs = require('fs');
 const { chromium } = require('playwright');
 const { parse: parseYaml } = require('yaml');
@@ -676,6 +677,81 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   check((await expCel.locator('.desktop-only').innerText()).includes('Este caso é para o computador'), `celular: ${EXPRESSA[0].id} mostra o aviso de computador`);
   check(pesadosExpressa.length === 0, `celular: a trilha expressa no modo leve não baixa .wasm, DuckDB nem editor (${pesadosExpressa.join(', ')})`);
   await expCelCtx.close();
+
+  // Central de Modelos (src/modelos): seção da Home, #/modelos com as 5 etapas (previsão → ação → explicação) no
+  // computador e, no celular, a etapa 1 por toque sem baixar .wasm, DuckDB nem editor e sem rolagem lateral.
+  const modCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const mod = await modCtx.newPage();
+  watch(mod);
+  await mod.goto(BASE + '#/');
+  await mod.waitForSelector('#modelos');
+  check((await mod.locator('#modelos').innerText()).includes('0 de 5 etapas feitas'), 'Home: seção da Central de Modelos com 0 de 5 etapas');
+  await mod.click('#modelos >> text=Abrir a Central de Modelos');
+  await mod.waitForSelector('.modelos-etapa');
+  check(mod.url().endsWith('#/modelos') && (await mod.title()) === 'Central de Modelos · Detetive de Dados', '#/modelos abre a Central com o título da aba');
+  check((await mod.locator('.modelos-aviso').innerText()).includes('Dados sintéticos'), 'Central: aviso de dados sintéticos');
+  const prever = async (texto) => { await mod.getByRole('radio', { name: texto, exact: true }).click(); await mod.click('text=Confirmar previsão'); };
+  const escolherMod = async (texto) => { await mod.getByRole('radio', { name: texto }).click(); await mod.click('.modelos-etapa button:has-text("Confirmar")'); };
+  // 1. Matriz de confusão
+  await prever('Sobe ou fica igual');
+  check(await mod.locator('.modelos-etapa button:has-text("Ver a explicação")').isDisabled(), 'Central 1: a explicação espera você mexer no limiar');
+  const vpAntes = await mod.locator('.modelos-matriz td').first().innerText();
+  await mod.locator('#modelos-limiar').fill('600');
+  const vpDepois = await mod.locator('.modelos-matriz td').first().innerText();
+  check(vpAntes !== vpDepois && /^VP \d/.test(vpDepois), `Central 1: o limiar muda a matriz (${vpAntes} → ${vpDepois})`);
+  await mod.click('text=Ver a explicação');
+  await mod.waitForSelector('.modelos-explicacao >> text=Sua previsão bateu.');
+  check(true, 'Central 1: previsão certa e explicação da matriz');
+  await mod.click('text=Próxima etapa →');
+  // 2. Custo
+  await prever('mais alto (recusa mais)');
+  await mod.locator('#modelos-limiar').fill('300');
+  await mod.click('text=Fixar este limiar');
+  await mod.waitForSelector('.modelos-explicacao >> text=A menor perda possível é');
+  check(await mod.locator('.modelos-explicacao svg[role="img"]').count() === 1, 'Central 2: limiar fixado comparado com o ótimo e o gráfico da perda');
+  await mod.click('text=Próxima etapa →');
+  // 3. KS e AUC
+  await prever('Uns 80');
+  check(await mod.locator('.modelos-etapa svg[role="img"] title:text-is("Curva ROC")').count() === 1, 'Central 3: curva ROC em SVG com título');
+  await mod.click('button:has-text("Curvas do KS")');
+  check(await mod.locator('.modelos-etapa svg[role="img"] title:text-is("Curvas do KS")').count() === 1, 'Central 3: curvas do KS em SVG com título');
+  await escolherMod('separação boa para um score de crédito');
+  await mod.waitForSelector('.modelos-explicacao >> text=Escolha certa.');
+  check((await mod.locator('.modelos-explicacao').innerText()).includes('Mann-Whitney'), 'Central 3: AUC explicada pela estatística de Mann-Whitney');
+  await mod.click('text=Próxima etapa →');
+  // 4. Vazamento
+  await prever('motivo para desconfiar');
+  await escolherMod('Dias em atraso no mês seguinte');
+  await mod.waitForSelector('.modelos-explicacao >> text=Escolha certa.');
+  await mod.click('text=Próxima etapa →');
+  // 5. PSI
+  await prever('a mudança na distribuição do score');
+  await escolherMod('Atenção (de 0,1 a 0,25)');
+  await mod.waitForSelector('.modelos-explicacao >> text=Escolha certa.');
+  const feitasMod = await mod.evaluate(() => JSON.parse(localStorage.getItem('detetive.modelos.etapas') || '[]'));
+  check(feitasMod.length === 5, `Central: as 5 etapas feitas ficam no aparelho (${feitasMod.join(', ')})`);
+  await mod.click('.modelos-explicacao a:has-text("Voltar ao início")');
+  await mod.waitForSelector('#modelos');
+  check((await mod.locator('#modelos').innerText()).includes('5 de 5 etapas feitas'), 'Home: a seção da Central mostra 5 de 5 etapas');
+  await modCtx.close();
+
+  const modCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const modCel = await modCelCtx.newPage();
+  watch(modCel);
+  const pesadosModelos = [];
+  modCel.on('request', (r) => { const u = r.url(); if (/\.wasm(\?|$)/.test(u) || /CityMap|duckBrowser|duckdb|InvestigationChallenge|phaser|codemirror/i.test(u)) pesadosModelos.push(u); });
+  await modCel.goto(BASE + '#/modelos');
+  await modCel.waitForSelector('.app.light .modelos-etapa');
+  await modCel.getByRole('radio', { name: 'Sobe ou fica igual', exact: true }).tap();
+  await modCel.locator('text=Confirmar previsão').tap();
+  await modCel.locator('button[aria-label="Subir o limiar em 10"]').tap();
+  check((await modCel.locator('.modelos-limiar label').innerText()).includes('310'), 'celular: o limiar sobe por toque (+10)');
+  await modCel.locator('text=Ver a explicação').tap();
+  await modCel.waitForSelector('.modelos-explicacao >> text=Sua previsão bateu.');
+  const larguraMod = await modCel.evaluate(() => document.documentElement.scrollWidth);
+  check(larguraMod <= 390, `celular: a Central de Modelos cabe na largura, sem rolagem lateral (${larguraMod}px)`);
+  check(pesadosModelos.length === 0, `celular: a Central de Modelos não baixa .wasm, DuckDB nem editor (${pesadosModelos.join(', ')})`);
+  await modCelCtx.close();
 
   // Celular (modo leve) na fase 3: missão só de escolha joga inteira, sem baixar .wasm; errar duas vezes revela e segue.
   const missCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
