@@ -15,10 +15,11 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   fora da revisão e a trilha com 📌 no celular sem `.wasm`; revisão de código: seção da Home, `#/revisao-codigo` sem
   colidir com `#/revisao`, r-04 com linha certa marcada e comentário errado (2 ★) e r-06 inteiro no celular sem `.wasm`; modo Seleção: ligar, Dia 1 de 14 com 4 itens, pausar e
   retomar, a questão da Sala de Testes feita, o widget do AuroraOS e o celular; Central de Modelos: seção da Home, as 5
-  etapas no computador e a etapa 1 por toque no celular sem `.wasm`) e
+  etapas no computador e a etapa 1 por toque no celular sem `.wasm`; Observatório: seção da Home, os 4 experimentos e o
+  toque no celular sem `.wasm`) e
   `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve) e
   `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas (com `#/revisao-codigo` e r-01 resolvido no Correio), menu Iniciar, alvos de toque do Clássico e o expediente completo em 1280×720 e 1920×1080 nos três
-  temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Central de Modelos, Relatório, crachá
+  temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Central de Modelos, Observatório, Relatório, crachá
   exportando e importando, promoção que abre o Portal, e a missão de ponta a ponta: "Chamado aberto" da Sessão de hoje →
   Pipeline, Portal → "Ver pedido de acesso pendente" → m-01 resolvida → leitura, Correio (Chamados do Portal) → m-02 no Pipeline,
   fechar e reabrir por `#/missao/m-02` na mesma etapa, Servidor com consulta em `controle_cargas`, Terminal com as
@@ -123,6 +124,14 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   `#/caso/r-NN` com o `RevisarChallenge` (regras em `correcao.ts`); joga no celular (tocar na linha), não roda SQL na
   tela, não abre andar, não entra na revisão espaçada nem no domínio. No AuroraOS, `#/revisao-codigo` abre o Correio na
   pasta "Revisão de código" (`src/os/correio/revisaoDeCodigo.ts`) e `#/caso/r-NN` abre o pedido nela
+- `src/observatorio/` — Observatório (`#/observatorio`, seção da Home, janela `observatorio` do AuroraOS na mesa desde o
+  começo; tela em `src/ui/observatorio/`, carregada sob demanda): estatística por simulação em JS puro, sem DuckDB.
+  4 experimentos prever → simular → explicar (`experimentos.ts`): falsos positivos com p < 0,05 (controle de tamanho
+  da amostra), lei dos grandes números (n = 20, 200, 2.000), teorema central do limite e teste A/B nas `ofertas`
+  (permutação × teste z de duas proporções). Simulações com semente (`criarRng`) em `simulacao.ts`, normal em
+  `normal.ts`; contagens das campanhas guardadas em `dadosAB.ts` (o celular não gera o banco) e conferidas contra o
+  gerador em `tests/observatorio.test.ts`. Gráficos SVG próprios com `<title>`, `<desc>` e legenda com os números.
+  Nada vai para o progresso
 - `content/missoes/*.yaml` — missões de dados (`allMissoes`, `missaoById`; fora de `allCases()`); telas em
   `src/ui/missoes/` (`#/missoes`, `#/missao/<id>`; decisões puras em `telaDeMissao.ts`, inclusive
   `estadoDaTelaDeMissao`, que o Pipeline também usa)

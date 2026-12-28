@@ -24,6 +24,7 @@ const TITULOS_DA_MESA = {
   correio: 'Correio interno', terminal: 'Terminal SQL', arquivos: 'Arquivos', manual: 'Manual do Analista', agenda: 'Agenda',
   rh: 'Intranet RH', predio: 'Prédio Aurora', relatorio: 'Relatório do expediente', perfil: 'Meu crachá',
   modelos: 'Central de Modelos',
+  observatorio: 'Observatório',
 };
 const PACOTE_DO_OS = /AuroraOS|\/inter-|jetbrains-mono|pixelify/i;
 
@@ -705,6 +706,20 @@ async function auditar(page) {
       await p.click('.os-sessao-fechar');
       await pedir(p, '#/modelos', 'modelos');
       check(await p.locator('.topbar').count() === 0 && await p.evaluate(() => location.hash) === '#/os', `${tag} #/modelos pela ponte abre a janela da Central, sem o site`);
+      await p.keyboard.press('Control+F4');
+    });
+
+    await etapa(`${tag} Observatório: prever, simular e ler o gráfico`, async () => {
+      await limparMesa(p);
+      await p.click('.os-icone-mesa[data-app="observatorio"]');
+      const J = 'section[data-janela="observatorio"]';
+      await p.waitForSelector(`${J} #obs-falsos-positivos`);
+      await p.click(`${J} #obs-falsos-positivos >> text=Perto de 50 (5%)`);
+      await p.click(`${J} #obs-falsos-positivos button:has-text("Simular")`);
+      await p.waitForSelector(`${J} #obs-falsos-positivos .obs-explicacao`);
+      check(await p.locator(`${J} #obs-falsos-positivos svg[role="img"] desc`).count() === 1 && await p.locator('.topbar').count() === 0,
+        `${tag} Observatório: experimento 1 simulado dentro da janela, com gráfico acessível`);
+      await conferirJanela(p, 'observatorio', '10b-observatorio');
       await p.keyboard.press('Control+F4');
     });
 

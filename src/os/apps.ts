@@ -20,6 +20,7 @@ export const APPS: Record<TipoJanela, DefApp> = {
   pipeline: { titulo: 'Pipeline', icone: '🔀', naMesa: true, encaixe: 'max', soComMissoes: true },
   servidor: { titulo: 'Servidor de dados', icone: '🖧', naMesa: true, encaixe: 'max', soComMissoes: true },
   modelos: { titulo: 'Central de Modelos', icone: '📈', naMesa: true, encaixe: 'max' },
+  observatorio: { titulo: 'Observatório', icone: '🔭', naMesa: true, encaixe: 'max' },
 };
 
 /** Ícones da mesa, na ordem de TIPOS_JANELA: os `naMesa`, sem os `soComMissoes` enquanto o Portal está fechado. */

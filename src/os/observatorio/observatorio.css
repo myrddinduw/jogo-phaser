@@ -1,0 +1,3 @@
+/* Janela do Observatório: a tela do site cabe no corpo da janela; só variáveis do tema. */
+.os-observatorio-corpo { max-width: 960px; }
+.os-observatorio-corpo .obs-svg { background: var(--panel2); }

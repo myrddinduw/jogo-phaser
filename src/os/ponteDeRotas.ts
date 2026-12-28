@@ -22,6 +22,7 @@ export function pedidoDaRota(r: Route): { janela: TipoJanela; params: ParamsJane
     case 'missao': return { janela: 'pipeline', params: { missao: r.id } };
     case 'missoes': return { janela: 'portal', params: {} };
     case 'modelos': return { janela: 'modelos', params: {} };
+    case 'observatorio': return { janela: 'observatorio', params: {} };
     case 'inicio': return null;
     default: return r.name.startsWith('selecao') ? { janela: 'rh', params: { rota: r } } : null;
   }

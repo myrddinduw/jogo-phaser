@@ -1,0 +1,26 @@
+/* Observatório: só variáveis do tema (o mesmo CSS serve ao site e à janela do AuroraOS). */
+.obs-exp h3 { margin-top: 0; }
+.obs-previsao { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; padding: 6px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+.obs-previsao legend { padding: 0 4px; color: var(--muted); }
+.obs-previsao .option, .obs-controle .option { font-family: inherit; min-height: 44px; }
+.obs-previsao:disabled .option:not(.selected) { opacity: 0.6; }
+.obs-controle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.obs-controle label { flex-basis: 100%; }
+.obs-controle input[type='range'] { flex: 1 1 240px; min-height: 44px; accent-color: var(--accent); }
+.obs-controle .option { min-width: 44px; text-align: center; }
+.obs-rodada { margin-left: 8px; }
+.obs-destaque { font-size: 1.05em; }
+.obs-campanhas { margin: 6px 0; padding-left: 20px; }
+.obs-figura { margin: 8px 0; max-width: 640px; }
+.obs-figura figcaption { margin-top: 4px; }
+.obs-svg { width: 100%; height: auto; display: block; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; }
+.obs-barra { fill: var(--muted); }
+.obs-barra-destaque { fill: var(--accent); }
+.obs-eixo { stroke: var(--line); stroke-width: 1; }
+.obs-marca { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.obs-texto { fill: var(--text); font-size: 10px; }
+.obs-faixa { fill: var(--accent); fill-opacity: 0.25; stroke: var(--accent); stroke-width: 1; }
+.obs-ponto { fill: var(--text); fill-opacity: 0.45; }
+.obs-par-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.obs-explicacao p { white-space: normal; margin: 6px 0; }
+.obs-fontes { font-size: 0.85em; }
