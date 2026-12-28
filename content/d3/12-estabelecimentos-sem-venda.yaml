@@ -32,6 +32,7 @@ consulta_oficial: |
   LEFT JOIN cartoes_transacoes t ON t.estabelecimento_id = e.id
   WHERE t.id IS NULL
   ORDER BY e.id
+sem_diff: true
 correcao:
   ordem: true
 reflexao: Que coluna você confere antes de confiar num NOT IN com subconsulta?

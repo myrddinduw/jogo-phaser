@@ -198,3 +198,6 @@ h1.sr-only:focus { outline: none; }
 .chamado-aberto { margin: 8px 0 0; }
 .missao-cabecalho { overflow-wrap: anywhere; }
 .missoes-trancadas { margin-top: 8px; }
+/* Amostra da diferença no erro (DiffDoErro): discreta, sob a mensagem. */
+.diff-erro { font-size: 0.9em; margin-top: 6px; }
+.diff-erro .diff-erro-titulo { margin: 8px 0 2px; }

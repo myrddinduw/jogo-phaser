@@ -38,6 +38,7 @@ consulta_oficial: |
   GROUP BY conta_id, data_transacao
   HAVING COUNT(DISTINCT cidade) > 1
   ORDER BY conta_id, data_transacao
+sem_diff: true
 correcao:
   ordem: true
   anti_decoreba: true

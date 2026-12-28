@@ -27,6 +27,7 @@ consulta_oficial: |
   LEFT JOIN cartoes k ON k.cliente_id = c.id
   WHERE c.segmento = 'alta_renda' AND k.id IS NULL
   ORDER BY c.id
+sem_diff: true
 correcao:
   ordem: true
   anti_decoreba: true

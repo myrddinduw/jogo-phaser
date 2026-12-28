@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { Case } from '../content/schema';
-import { compareResults } from '../engine/compare';
+import { amostraNoErro, compareResults, type AmostraDiferenca } from '../engine/compare';
+import { DiffDoErro } from './DiffDoErro';
 import { PORTABILITY_NOTES, portabilityNotes, type PortabilityId } from '../engine/portability';
 import { MSG_CANCELADA } from '../engine/serialRunner';
 import type { QueryResult, RunQuery, Verdict } from '../engine/types';
@@ -44,6 +45,7 @@ export default function InvestigationChallenge({ c, onResult, semente = 1, previ
   const [result, setResult] = useState<QueryResult | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [veredito, setVeredito] = useState<Verdict | null>(null);
+  const [diff, setDiff] = useState<AmostraDiferenca | null>(null);
   const [notas, setNotas] = useState<string[]>([]);
   // A nota de LIMIT aparece só na primeira vez neste caso.
   const ignorar = useRef<PortabilityId[]>([]);
@@ -94,7 +96,7 @@ export default function InvestigationChallenge({ c, onResult, semente = 1, previ
   const comecar = (b: 'executando' | 'conferindo'): boolean => {
     if (busyRef.current) return false;
     busyRef.current = true;
-    setBusy(b); setErro(null); setVeredito(null);
+    setBusy(b); setErro(null); setVeredito(null); setDiff(null);
     return true;
   };
   const terminar = () => { busyRef.current = false; setBusy(null); };
@@ -129,7 +131,10 @@ export default function InvestigationChallenge({ c, onResult, semente = 1, previ
       setResult(mine);
       setAvisoVazio(emptyResultHint(sql, mine.rows.length));
       resolverPrevisao(mine.rows.length);
-      let v = compareResults(mine, await run(c.consultaOficial!), c.correcao);
+      const oficial = await run(c.consultaOficial!);
+      let v = compareResults(mine, oficial, c.correcao);
+      // Amostra da diferença: só na base de treino, fora do sem_diff e com a oficial de mais de 3 linhas.
+      const amostraErro = amostraNoErro(v, oficial, mine, c.correcao, { semente, semDiff: c.semDiff === true });
       // Na base de treino, a conferência anti-decoreba roda também na base B. Na revisão já estamos nela.
       if (v.ok && c.correcao.antiDecoreba && semente === 1) {
         const runB = await runner(2);
@@ -137,6 +142,7 @@ export default function InvestigationChallenge({ c, onResult, semente = 1, previ
         if (!vb.ok) v = { ok: false, problemas: [DECOREBA] };
       }
       setVeredito(v);
+      setDiff(amostraErro);
       const n = avaliarPortabilidade(sql);
       const previsao = previsaoDoEvento();
       onResult(v.ok, { notas: n, resultado: mine, sql, ...(previsao ? { previsao } : {}) });
@@ -212,7 +218,8 @@ export default function InvestigationChallenge({ c, onResult, semente = 1, previ
         <div className="verdict wrong" role="alert">
           <strong>Ainda não.</strong>
           <ul>{veredito.problemas.map((p) => <li key={p}>{p}</li>)}</ul>
-          {veredito.extras && veredito.extras.total > 0 && result && (
+          {diff && result && <DiffDoErro amostra={diff} colunas={result.columns} destaque={veredito.colunaSuspeita} />}
+          {!diff && veredito.extras && veredito.extras.total > 0 && result && (
             <>
               <p className="muted">{veredito.extras.total === 1 ? 'A linha do seu resultado que sobra:' : 'Algumas das linhas do seu resultado que sobram:'}</p>
               <ResultTable result={{ columns: result.columns, rows: veredito.extras.amostra }} total={veredito.extras.total}

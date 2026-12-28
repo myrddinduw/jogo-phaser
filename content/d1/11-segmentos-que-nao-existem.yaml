@@ -27,6 +27,7 @@ consulta_oficial: |
   FROM clientes
   WHERE segmento NOT IN ('varejo', 'alta_renda', 'private')
   ORDER BY id
+sem_diff: true
 correcao:
   ordem: true
 reflexao: Um cliente com segmento NULL apareceria nesse resultado? Por quê?

@@ -37,6 +37,7 @@ etapas:
       LEFT JOIN cartoes_transacoes t ON t.id = l.transacao_id
       WHERE t.id IS NULL
       ORDER BY l.id
+    sem_diff: true
     correcao:
       ordem: true
 explicacao: |

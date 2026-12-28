@@ -32,6 +32,7 @@ consulta_oficial: |
   GROUP BY campanha_id, cliente_id
   HAVING COUNT(*) > 1
   ORDER BY campanha_id, cliente_id
+sem_diff: true
 correcao:
   ordem: true
 reflexao: Por que uma coluna a mais no GROUP BY pode esconder as repetições?

@@ -79,5 +79,6 @@ explicacao: |
   que não existem (440, 448 e 449; a maior conta é a 415). Das cópias fica uma; as datas impossíveis e as contas
   inexistentes vão para a quarentena, e a área dona do arquivo é avisada. Com as regras aplicadas, entram 444 linhas.
 reflexao: Por que a linha com conta inexistente vai para a quarentena em vez de ser apagada do arquivo?
+sem_diff: true
 correcao:
   anti_decoreba: true

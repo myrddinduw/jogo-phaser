@@ -45,7 +45,11 @@ export interface Variante {
  * - escolha (só em missão, content/missoes): pergunta com opções, resposta, por_que e explicação.
  * `titulo` (opcional, até 24 caracteres) é o rótulo curto da etapa.
  */
-export interface EtapaSql { tipo: 'sql'; titulo?: string; pergunta: string; consultaOficial: string; correcao: CompareRules }
+export interface EtapaSql {
+  tipo: 'sql'; titulo?: string; pergunta: string; consultaOficial: string; correcao: CompareRules;
+  /** `sem_diff: true`: sem amostra da diferença no erro só nesta etapa (o do caso vale em todas). */
+  semDiff?: boolean;
+}
 export interface EtapaEscolha { tipo: 'escolha'; titulo?: string; pergunta: string; opcoes: string[]; resposta: number; porQue: PorQue; explicacao: string }
 export type Etapa = EtapaSql | EtapaEscolha;
 
@@ -82,6 +86,11 @@ export interface Case {
   missao?: Missao;
   /** A consulta oficial pode usar sintaxe própria do DuckDB (a explicação deve citar a diferença). */
   permiteDuckdb: boolean;
+  /**
+   * `sem_diff: true`: no erro, nada de amostra "Linhas que sobram na sua resposta" / "Linhas que faltam"
+   * (diffLigado em src/engine/compare.ts), onde ela entregaria a resposta. Vale em todas as etapas do caso.
+   */
+  semDiff?: boolean;
 }
 
 export const TIPOS_NIVELAMENTO = ['prever-saida', 'achar-erro', 'logica'] as const;
@@ -266,6 +275,7 @@ function lerCaso(text: string, file: string): { c: Case; raw: Raw } {
   if (min !== undefined) { if (!(min > 0)) fail('"minutos" deve ser maior que zero'); c.minutos = min; }
   c.pedirConfianca = bool('pedir_confianca') ?? c.pedirConfianca;
   c.permiteDuckdb = bool('permite_duckdb') ?? false;
+  if (bool('sem_diff')) c.semDiff = true;
   const escolha = tipo === 'prever-saida' || tipo === 'logica';
   const tl = num('tempo_limite', false);
   if (tl !== undefined) {
@@ -347,7 +357,11 @@ function lerCaso(text: string, file: string): { c: Case; raw: Raw } {
       }
       if (re.consulta_oficial === undefined || re.consulta_oficial === null) efail('campo obrigatório "consulta_oficial"');
       const { ordem, tolerancia, nomesColunas } = parseCorrecao(re.correcao);
-      return { tipo: 'sql', ...comTitulo, pergunta: prose(String(re.pergunta)), consultaOficial: String(re.consulta_oficial).trimEnd(), correcao: { ordem, tolerancia, nomesColunas } };
+      if (re.sem_diff !== undefined && re.sem_diff !== null && typeof re.sem_diff !== 'boolean') efail('"sem_diff" deve ser true ou false');
+      return {
+        tipo: 'sql', ...comTitulo, pergunta: prose(String(re.pergunta)), consultaOficial: String(re.consulta_oficial).trimEnd(), correcao: { ordem, tolerancia, nomesColunas },
+        ...(re.sem_diff === true ? { semDiff: true } : {}),
+      };
     });
   }
   if (tipo === 'montar-pecas') {

@@ -29,6 +29,7 @@ consulta_oficial: |
   FROM cartoes_transacoes t1
   JOIN cartoes_transacoes t2 ON t2.cartao_id = t1.cartao_id AND t2.estabelecimento_id = t1.estabelecimento_id AND t2.data_compra = t1.data_compra AND t2.valor = t1.valor AND t2.id > t1.id
   ORDER BY t1.id
+sem_diff: true
 correcao:
   ordem: true
 reflexao: Se uma compra fosse cobrada três vezes, quantas linhas ela daria com t2.id > t1.id? Por quê?

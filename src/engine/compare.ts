@@ -72,21 +72,86 @@ export function compareResults(user: QueryResult, expected: QueryResult, rules: 
  * (parearComTolerancia), para não recusar um resultado certo só porque a primeira linha que servia era a errada.
  */
 function diagnose(user: Cell[][], expected: Cell[][], tol: number) {
-  const restantes = new Map<string, Cell[][]>();
-  for (const r of expected) {
+  const { userSemPar, esperadasSemPar } = diferenca(user, expected, tol);
+  const extras = userSemPar.map((i) => user[i]);
+  return { extras: { total: extras.length, amostra: extras.slice(0, 5) }, faltando: esperadasSemPar.length };
+}
+
+/** Índices (em ordem crescente) das linhas de quem joga e das esperadas que ficaram sem par, com tolerância. */
+function diferenca(user: Cell[][], expected: Cell[][], tol: number): { userSemPar: number[]; esperadasSemPar: number[] } {
+  const restantes = new Map<string, number[]>();
+  expected.forEach((r, i) => {
     const k = rowKey(r);
     const l = restantes.get(k);
-    if (l) l.push(r); else restantes.set(k, [r]);
-  }
-  const semPar: Cell[][] = [];
-  for (const r of user) {
+    if (l) l.push(i); else restantes.set(k, [i]);
+  });
+  const semPar: number[] = [];
+  user.forEach((r, i) => {
     const l = restantes.get(rowKey(r));
-    if (l && l.length > 0) l.pop(); else semPar.push(r);
+    if (l && l.length > 0) l.pop(); else semPar.push(i);
+  });
+  const sobras = [...restantes.values()].flat().sort((a, b) => a - b);
+  const { userPareado, esperadaPareada } = parearComTolerancia(semPar.map((i) => user[i]), sobras.map((i) => expected[i]), tol);
+  return { userSemPar: semPar.filter((_, k) => !userPareado[k]), esperadasSemPar: sobras.filter((_, k) => !esperadaPareada[k]) };
+}
+
+/** Quantas linhas de cada lado entram na amostra da diferença mostrada no erro. */
+export const MAX_AMOSTRA_DIFF = 3;
+/** Com a oficial até este tamanho, a amostra entregaria a resposta: fica desligada. */
+export const LINHAS_SEM_DIFF = 3;
+
+export interface AmostraDiferenca {
+  /** Linhas da resposta de quem joga sem par na oficial (na ordem dela, até MAX_AMOSTRA_DIFF). */
+  sobrando: Cell[][];
+  /** Linhas da oficial sem par na resposta (na ordem da oficial, até MAX_AMOSTRA_DIFF). */
+  faltando: Cell[][];
+  totalSobrando: number;
+  totalFaltando: number;
+  /** Só quando a ordem importa e as linhas são as mesmas: a primeira posição (1 = primeira) que diverge. */
+  foraDeOrdem?: { linha: number; sua: Cell[]; oficial: Cell[] };
+}
+
+/**
+ * Amostra da diferença entre a resposta de quem joga e a oficial, pelas regras da correção: linhas comparadas por
+ * posição de coluna (os nomes não entram; nomes_colunas tem mensagem própria), números com a tolerância, multiconjunto
+ * (a repetida conta). Na ordem importante, se as linhas são as mesmas, aponta a primeira posição fora do lugar.
+ * null quando o número de colunas difere (as linhas não se comparam). Quem chama decide se mostra (diffLigado).
+ */
+export function amostraDaDiferenca(oficial: QueryResult, sua: QueryResult, correcao: CompareRules): AmostraDiferenca | null {
+  if (oficial.columns.length !== sua.columns.length) return null;
+  const tol = correcao.tolerancia;
+  const { userSemPar, esperadasSemPar } = diferenca(sua.rows, oficial.rows, tol);
+  const amostra: AmostraDiferenca = {
+    sobrando: userSemPar.slice(0, MAX_AMOSTRA_DIFF).map((i) => sua.rows[i]),
+    faltando: esperadasSemPar.slice(0, MAX_AMOSTRA_DIFF).map((i) => oficial.rows[i]),
+    totalSobrando: userSemPar.length,
+    totalFaltando: esperadasSemPar.length,
+  };
+  if (correcao.ordem && userSemPar.length === 0 && esperadasSemPar.length === 0) {
+    const i = sua.rows.findIndex((r, k) => !rowEq(r, oficial.rows[k], tol));
+    if (i >= 0) amostra.foraDeOrdem = { linha: i + 1, sua: sua.rows[i], oficial: oficial.rows[i] };
   }
-  const sobras = [...restantes.values()].flat();
-  const { userPareado, pareadas } = parearComTolerancia(semPar, sobras, tol);
-  const extras = semPar.filter((_, i) => !userPareado[i]);
-  return { extras: { total: extras.length, amostra: extras.slice(0, 5) }, faltando: sobras.length - pareadas };
+  return amostra;
+}
+
+/**
+ * Mostrar a amostra da diferença? Só na base de treino (na base B, a anti-decoreba, nunca), sem `sem_diff` no
+ * caso ou na etapa e com a oficial de mais de LINHAS_SEM_DIFF linhas (com poucas, a amostra seria a resposta).
+ */
+export function diffLigado({ semente, semDiff, linhasOficiais }: { semente: 1 | 2; semDiff: boolean; linhasOficiais: number }): boolean {
+  return semente === 1 && !semDiff && linhasOficiais > LINHAS_SEM_DIFF;
+}
+
+/**
+ * O que a tela de erro mostra como amostra: nada no acerto, com o diff desligado (diffLigado) ou sem nenhuma linha
+ * de diferença (só o nome de coluna errado, número de colunas diferente); senão, amostraDaDiferenca.
+ */
+export function amostraNoErro(v: Verdict, oficial: QueryResult, sua: QueryResult, correcao: CompareRules,
+  { semente, semDiff }: { semente: 1 | 2; semDiff: boolean }): AmostraDiferenca | null {
+  if (v.ok || !diffLigado({ semente, semDiff, linhasOficiais: oficial.rows.length })) return null;
+  const a = amostraDaDiferenca(oficial, sua, correcao);
+  if (!a || (a.totalSobrando === 0 && a.totalFaltando === 0 && !a.foraDeOrdem)) return null;
+  return a;
 }
 
 /** Forma da linha: texto e NULL exatos, número vira '#'. Só linhas da mesma forma podem casar com tolerância. */
@@ -100,14 +165,14 @@ const LIMITE_ARESTAS = 2_000_000;
  * coluna numérica, ordena os dois lados e pareia em ordem (ótimo em uma dimensão); com mais, caminhos aumentantes
  * (Kuhn) sobre os candidatos vizinhos na primeira coluna numérica.
  */
-function parearComTolerancia(user: Cell[][], expected: Cell[][], tol: number): { userPareado: boolean[]; pareadas: number } {
+function parearComTolerancia(user: Cell[][], expected: Cell[][], tol: number): { userPareado: boolean[]; esperadaPareada: boolean[] } {
   const userPareado = new Array<boolean>(user.length).fill(false);
-  if (user.length === 0 || expected.length === 0) return { userPareado, pareadas: 0 };
+  const esperadaPareada = new Array<boolean>(expected.length).fill(false);
+  if (user.length === 0 || expected.length === 0) return { userPareado, esperadaPareada };
   const grupos = new Map<string, { u: number[]; e: number[] }>();
   const grupo = (k: string) => { let g = grupos.get(k); if (!g) { g = { u: [], e: [] }; grupos.set(k, g); } return g; };
   user.forEach((r, i) => grupo(forma(r)).u.push(i));
   expected.forEach((r, i) => grupo(forma(r)).e.push(i));
-  let pareadas = 0;
   for (const g of grupos.values()) {
     if (!g.u.length || !g.e.length) continue;
     const cols = user[g.u[0]].map((c, k) => (asNumber(c) !== null ? k : -1)).filter((k) => k >= 0);
@@ -120,7 +185,7 @@ function parearComTolerancia(user: Cell[][], expected: Cell[][], tol: number): {
       let i = 0, j = 0;
       while (i < us.length && j < es.length) {
         const x = val(user[us[i]]), y = val(expected[es[j]]);
-        if (rowEq(user[us[i]], expected[es[j]], tol)) { userPareado[us[i]] = true; pareadas++; i++; j++; }
+        if (rowEq(user[us[i]], expected[es[j]], tol)) { userPareado[us[i]] = true; esperadaPareada[es[j]] = true; i++; j++; }
         else if (x < y) i++; else j++;
       }
       continue;
@@ -140,7 +205,7 @@ function parearComTolerancia(user: Cell[][], expected: Cell[][], tol: number): {
     }
     const donoDe = new Array<number>(es.length).fill(-1); // esperada (posição em es) → posição em us
     if (arestas > LIMITE_ARESTAS) {
-      adj.forEach((lista, a) => { const k = lista.find((b) => donoDe[b] < 0); if (k !== undefined) { donoDe[k] = a; userPareado[us[a]] = true; pareadas++; } });
+      adj.forEach((lista, a) => { const k = lista.find((b) => donoDe[b] < 0); if (k !== undefined) { donoDe[k] = a; userPareado[us[a]] = true; esperadaPareada[es[k]] = true; } });
       continue;
     }
     const visto = new Array<number>(es.length).fill(-1);
@@ -153,10 +218,11 @@ function parearComTolerancia(user: Cell[][], expected: Cell[][], tol: number): {
       return false;
     };
     for (let a = 0; a < us.length; a++) {
-      if (adj[a].length && aumenta(a, a)) { userPareado[us[a]] = true; pareadas++; }
+      if (adj[a].length && aumenta(a, a)) userPareado[us[a]] = true;
     }
+    donoDe.forEach((a, b) => { if (a >= 0) esperadaPareada[es[b]] = true; });
   }
-  return { userPareado, pareadas };
+  return { userPareado, esperadaPareada };
 }
 
 function pushDiag(problemas: string[], d: ReturnType<typeof diagnose>): void {

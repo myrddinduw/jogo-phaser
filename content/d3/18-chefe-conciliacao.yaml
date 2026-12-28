@@ -44,6 +44,7 @@ consulta_oficial: |
   GROUP BY t.id, t.valor
   HAVING COALESCE(SUM(l.valor), 0) <> t.valor
   ORDER BY t.id
+sem_diff: true
 correcao:
   ordem: true
   anti_decoreba: true
