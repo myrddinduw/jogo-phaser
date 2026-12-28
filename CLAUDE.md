@@ -70,9 +70,12 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   id `m-NN`) grava registro e estrelas, mas nunca entra na revisão espaçada (`recordResult`, `migrarRevisoes`), no
   domínio nem na Sessão de hoje como item
 - `src/ui/` — telas React; `src/map/` — mapa da cidade (Phaser, carregado sob demanda). Um distrito abre quando
-  todos os conceitos dos casos do anterior estão dominados e o chefe dele foi resolvido (`isDistrictUnlocked`); o
-  prédio trancado que já tem casos mostra, ao toque, o que falta (`avisosDoMapa`/`textoComoAbrir` em
-  `src/progress/desbloqueio.ts`). O Phaser escuta toques na janela inteira: a entrada fica desligada com o mapa
+  todos os conceitos dos casos do anterior estão dominados e o chefe dele foi resolvido (`isDistrictUnlocked`).
+  Dominar = 3 casos do conceito com acerto limpo ou o nivelamento; caso resolvido com dica, erro além do tolerado,
+  chute ou resposta revelada não muda de registro, mas passa a contar quando você acerta a revisão dele sem "Chute"
+  (`revisaoLimpaEm` no registro, só para o domínio: as estrelas não mudam). O prédio trancado que já tem casos mostra,
+  ao toque, o que falta (`avisosDoMapa`/`textoComoAbrir` em `src/progress/desbloqueio.ts`: os conceitos que faltam
+  pelo título do cartão e o Nivelamento do distrito anterior). O Phaser escuta toques na janela inteira: a entrada fica desligada com o mapa
   desmontado (`mapaJogo.ts`)
 - `src/aptidao/` — Sala de Testes (Trilha de Seleção): geradores de questões de raciocínio, simulado, treino e revisão `apt:`
 - `src/selecao/` — Sala de Cases (`cases.ts`, `casesUi.ts`), Sala de Entrevista (`entrevista.ts`, `entrevistaUi.ts`) e

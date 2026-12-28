@@ -15,7 +15,9 @@ function newest<T extends { updatedAt: string }>(a: T | undefined, b: T | undefi
 /**
  * Registro de caso: resolvido nunca volta a não resolvido (um aparelho desatualizado que erra depois não desfaz
  * o acerto do outro). solved = a || b; solvedAt = o mais antigo; dicas e erros = o maior; updatedAt = o mais
- * recente. Regra nova (ver CaseRecord): revelado e chute vêm de qualquer lado resolvido; errosTolerados = o menor;
+ * recente. Regra nova (ver CaseRecord): revelado e chute vêm de qualquer lado resolvido; errosTolerados = a maior
+ * entre os lados resolvidos (sem nenhum resolvido, a menor), para a mescla nunca tirar estrela; revisaoLimpaEm = a
+ * mais antiga;
  * versaoRegra = a maior. Um registro resolvido antes da regra nova (sem versaoRegra nem errosTolerados) continua
  * congelado na regra antiga, a não ser que o outro lado também esteja resolvido e seja da regra nova: assim um
  * aparelho com a versão antiga, que devolve o registro só com os campos antigos, não desfaz a regra nova.
@@ -36,12 +38,17 @@ export function mergeRecord(a: CaseRecord | undefined, b: CaseRecord | undefined
   const resolvidoNovo = [a, b].some((r) => r.solved && daRegraNova(r));
   const congelado = !resolvidoNovo && [a, b].some((r) => r.solved && !daRegraNova(r));
   if (!congelado && [a, b].some(daRegraNova)) {
+    // Com um lado resolvido, vale a tolerância dos resolvidos (a maior, para nada regredir: o celular tolera 0 no
+    // achar-erro e o computador 2); sem nenhum resolvido, a menor, como antes.
+    const resolvidos = [a, b].filter((r) => r.solved && r.errosTolerados !== undefined).map((r) => r.errosTolerados!);
     const tolerancias = [a.errosTolerados, b.errosTolerados].filter((x): x is number => x !== undefined);
-    out.errosTolerados = tolerancias.length ? Math.min(...tolerancias) : 0;
+    out.errosTolerados = resolvidos.length ? Math.max(...resolvidos) : tolerancias.length ? Math.min(...tolerancias) : 0;
     out.versaoRegra = Math.max(REGRA_ATUAL, ...[a.versaoRegra, b.versaoRegra].filter((x): x is number => x !== undefined));
   }
   if ([a, b].some((r) => r.solved && r.revelado)) out.revelado = true;
   if ([a, b].some((r) => r.solved && r.chute)) out.chute = true;
+  const revisoes = [a.revisaoLimpaEm, b.revisaoLimpaEm].filter((x): x is string => !!x).sort();
+  if (out.solved && revisoes.length) out.revisaoLimpaEm = revisoes[0];
   return out;
 }
 

@@ -21,6 +21,7 @@ const ev = (caseId: string, at: string, correto: boolean, modo: ProgressEvent['m
 const TODAY = '2026-12-20'; // domingo
 const limpo = (p: Progress, id: string, dia = TODAY) => recordResult(p, id, { correct: true, hintsUsed: 0, errosTolerados: 0 }, d(dia));
 
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 describe('Sessão de hoje: status de cada item', () => {
   const cases = [mk('n1', 'investigacao', ['x']), mk('l1', 'logica', ['z']), mk('r1', 'prever-saida', ['y'])];
   it('caso resolvido depois de errar fica ✓ com as estrelas, sem o selo "de primeira"', () => {
@@ -140,7 +141,8 @@ describe('como abrir o próximo distrito', () => {
     const info = comoAbrirDistrito(2, p, cases)!;
     expect(info).toMatchObject({ distrito: 2, anterior: 1, dominados: 1, total: 3, chefe: { id: 'd1-04', titulo: 'O cadastro fantasma' }, chefeResolvido: false, aberto: false });
     expect(info.fracao).toBeCloseTo(1 / 4);
-    expect(textoComoAbrir(info)).toBe('Para abrir a Tesouraria: domine os 3 conceitos da Agência Central (1/3) e resolva 🎯 O cadastro fantasma');
+    expect(textoComoAbrir(info)).toMatch(new RegExp(`^${esc('Para abrir a Tesouraria: domine os 3 conceitos da Agência Central (1/3) e resolva 🎯 O cadastro fantasma')}\\. Faltam?: `));
+    expect(textoComoAbrir(info)).toContain('. Faltam: b, c. Acerte a revisão dos casos feitos com ajuda ou faça o Nivelamento da Agência Central.');
   });
   it('com tudo feito, fica aberto; só falta o chefe ou só faltam conceitos', () => {
     let p = withPlacement(emptyProgress(), ['a', 'b', 'c'], d(TODAY));
@@ -150,7 +152,7 @@ describe('como abrir o próximo distrito', () => {
     expect(aberto).toMatchObject({ aberto: true, fracao: 1 });
     expect(textoComoAbrir(aberto)).toBe('A Tesouraria está aberta.');
     const soChefe = limpo(emptyProgress(), 'd1-04');
-    expect(textoComoAbrir(comoAbrirDistrito(2, soChefe, cases)!)).toBe('Para abrir a Tesouraria: domine os 3 conceitos da Agência Central (0/3) · 🎯 O cadastro fantasma ✓');
+    expect(textoComoAbrir(comoAbrirDistrito(2, soChefe, cases)!)).toMatch(new RegExp(`^${esc('Para abrir a Tesouraria: domine os 3 conceitos da Agência Central (0/3) · 🎯 O cadastro fantasma ✓')}\\. Faltam?: `));
   });
   it('distrito 1 ou sem distrito anterior com casos: null', () => {
     expect(comoAbrirDistrito(1, emptyProgress(), cases)).toBeNull();
