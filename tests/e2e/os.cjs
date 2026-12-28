@@ -25,6 +25,7 @@ const TITULOS_DA_MESA = {
   rh: 'Intranet RH', predio: 'Prédio Aurora', relatorio: 'Relatório do expediente', perfil: 'Meu crachá',
   modelos: 'Central de Modelos',
   observatorio: 'Observatório',
+  paineis: 'Painéis',
 };
 const PACOTE_DO_OS = /AuroraOS|\/inter-|jetbrains-mono|pixelify/i;
 
@@ -720,6 +721,23 @@ async function auditar(page) {
       check(await p.locator(`${J} #obs-falsos-positivos svg[role="img"] desc`).count() === 1 && await p.locator('.topbar').count() === 0,
         `${tag} Observatório: experimento 1 simulado dentro da janela, com gráfico acessível`);
       await conferirJanela(p, 'observatorio', '10b-observatorio');
+      await p.keyboard.press('Control+F4');
+    });
+
+    await etapa(`${tag} Painéis: montar um painel e ler a crítica`, async () => {
+      await limparMesa(p);
+      await p.click('.os-icone-mesa[data-app="paineis"]');
+      const J = 'section[data-janela="paineis"]';
+      await p.waitForSelector(`${J} #paineis-pedido`);
+      await p.click(`${J} .paineis-lista button:has-text("2. Movimento mês a mês")`);
+      await p.waitForSelector(`${J} #paineis-pedido[data-pedido="mensal"]`);
+      for (const nome of ['Soma do valor das transações', 'Mês de 2024', 'Linhas']) await p.locator(J).getByRole('radio', { name: nome, exact: true }).click();
+      await p.click(`${J} button:has-text("Entregar o painel")`);
+      await p.waitForSelector(`${J} .paineis-critica`);
+      check((await p.locator(`${J} .paineis-veredito`).innerText()).includes('O painel responde à pergunta.')
+        && await p.locator(`${J} svg[role="img"] desc`).count() >= 3 && await p.locator('.topbar').count() === 0,
+        `${tag} Painéis: painel montado na janela, crítica e os dois painéis de contraste com gráficos acessíveis`);
+      await conferirJanela(p, 'paineis', '10c-paineis');
       await p.keyboard.press('Control+F4');
     });
 

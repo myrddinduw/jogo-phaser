@@ -880,6 +880,62 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   await obsCel.waitForSelector('#obs-limite-central figcaption:has-text("Médias de 5 compras")');
   check(pesadosObs.length === 0, `celular: o Observatório no modo leve não baixa .wasm, DuckDB nem editor (${pesadosObs.join(', ')})`);
   await obsCelCtx.close();
+  // Painéis (src/paineis): seção da Home, #/paineis, montar a escolha recomendada do pedido 1 (crítica "responde"),
+  // a armadilha do eixo cortado no pedido 3 e o contador só no aparelho; no celular, o cartão do pedido 4 por toque e sem .wasm.
+  const pnCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const pn = await pnCtx.newPage();
+  watch(pn);
+  await pn.goto(BASE + '#/');
+  await pn.waitForSelector('#paineis');
+  await pn.click('#paineis >> text=Abrir os Painéis');
+  await pn.waitForSelector('#paineis-pedido[data-pedido="segmentos"]');
+  check(pn.url().endsWith('#/paineis') && await pn.locator('.paineis-lista button').count() === 8, '#/paineis abre com os 8 pedidos');
+  const radioPn = (pg, nome) => pg.getByRole('radio', { name: nome, exact: true });
+  await radioPn(pn, 'Contagem de clientes (cada CPF uma vez)').click();
+  await radioPn(pn, 'Segmento padronizado').click();
+  await radioPn(pn, 'Barras').click();
+  await radioPn(pn, 'Do maior para o menor').click();
+  await pn.click('#paineis-pedido button:has-text("Entregar o painel")');
+  await pn.waitForSelector('.paineis-critica');
+  check((await pn.locator('.paineis-veredito').innerText()).includes('O painel responde à pergunta.'), 'Painéis 1: a escolha recomendada responde à pergunta');
+  const descPn = await pn.locator('#pn-seu-segmentos-d').textContent();
+  check(descPn.includes('varejo: 188') && await pn.locator('#pn-seu-segmentos-t').count() === 1, 'Painéis 1: gráfico SVG com título e descrição com os números');
+  check(await pn.locator('.paineis-contraste svg[role="img"]').count() >= 2, 'Painéis 1: recomendada e exemplo que engana lado a lado');
+  await pn.click('.paineis-lista button:has-text("3. Aceite por canal")');
+  await pn.waitForSelector('#paineis-pedido[data-pedido="canais-taxa"]');
+  await radioPn(pn, 'Taxa de aceite (aceites ÷ ofertas)').click();
+  await radioPn(pn, 'Canal de oferta').click();
+  await radioPn(pn, 'Barras').click();
+  await pn.getByLabel('Eixo começa no zero').uncheck();
+  await pn.click('#paineis-pedido button:has-text("Entregar o painel")');
+  await pn.waitForSelector('.paineis-critica');
+  const eixoPn = await pn.locator('#paineis-pedido > .paineis-critica > .paineis-comentarios [data-regra="eixo-cortado"]').innerText();
+  check(eixoPn.includes('O eixo começa em 6,9%') && (await pn.locator('.paineis-veredito').innerText()).startsWith('Refaça'), 'Painéis 3: eixo cortado criticado com os números');
+  const guardadoPn = await pn.evaluate((k) => ({ feitos: localStorage.getItem('detetive.paineis.feitos'), prog: localStorage.getItem(k) }), STORAGE_KEY);
+  check(guardadoPn.feitos === '["segmentos","canais-taxa"]' && !(guardadoPn.prog || '').includes('paineis'), 'Painéis: só o contador local de pedidos feitos, nada no progresso');
+  await pnCtx.close();
+
+  const pnCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const pnCel = await pnCelCtx.newPage();
+  watch(pnCel);
+  const pesadosPn = [];
+  pnCel.on('request', (r) => { const u = r.url(); if (/\.wasm(\?|$)/.test(u) || /CityMap|duckBrowser|duckdb|InvestigationChallenge|phaser|codemirror/i.test(u)) pesadosPn.push(u); });
+  await pnCel.goto(BASE + '#/paineis');
+  await pnCel.waitForSelector('.app.light #paineis-pedido');
+  await pnCel.locator('.paineis-lista button:has-text("4. Taxa de aceite do ano")').tap();
+  await pnCel.waitForSelector('#paineis-pedido[data-pedido="taxa-geral"]');
+  await radioPn(pnCel, 'Taxa geral (todos os aceites ÷ todas as ofertas)').tap();
+  await radioPn(pnCel, 'Nenhuma (o total)').tap();
+  await radioPn(pnCel, 'Cartão de número').tap();
+  await pnCel.getByLabel('Mostrar a contagem ao lado').tap();
+  await pnCel.locator('#paineis-pedido button:has-text("Entregar o painel")').tap();
+  await pnCel.waitForSelector('.paineis-critica');
+  check((await pnCel.locator('.paineis-veredito').innerText()).includes('O painel responde à pergunta.')
+    && (await pnCel.locator('#paineis-pedido > .paineis-figura .paineis-cartao').innerText()).includes('9,7%'), 'celular: o cartão da taxa geral (9,7%) montado por toque');
+  const larguraPn = await pnCel.evaluate(() => document.documentElement.scrollWidth);
+  check(larguraPn <= 390, `celular: os Painéis cabem na largura, sem rolagem lateral (${larguraPn}px)`);
+  check(pesadosPn.length === 0, `celular: os Painéis no modo leve não baixam .wasm, DuckDB nem editor (${pesadosPn.join(', ')})`);
+  await pnCelCtx.close();
 
   // Celular (modo leve) na fase 3: missão só de escolha joga inteira, sem baixar .wasm; errar duas vezes revela e segue.
   const missCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

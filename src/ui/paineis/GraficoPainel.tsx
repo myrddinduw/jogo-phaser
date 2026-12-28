@@ -31,7 +31,7 @@ function Svg({ id, titulo, desc, altura, children }: Base & { altura: number; ch
 
 function Barras({ base, s, u, zero, comN }: { base: Base; s: SerieValores; u: Unidade; zero: boolean; comN: boolean }) {
   const n = Math.min(s.rotulos.length, MAX_DESENHADOS);
-  const esq = 112, dir = 84, topo = 8, passo = 26, alt = topo + n * passo + 24;
+  const esq = 112, dir = comN ? 124 : 76, topo = 8, passo = 26, alt = topo + n * passo + 24;
   const min = zero ? 0 : corteDoEixo(s.valores), max = Math.max(...s.valores, min + 1e-9);
   const largura = L - esq - dir;
   const px = (v: number) => Math.max(0, ((v - min) / (max - min)) * largura);
