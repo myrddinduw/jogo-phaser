@@ -1,3 +1,4 @@
+import { cortar, LIMITES_HISTORIA as L, MAX_REFLEXAO } from './limites';
 import { ehIdDaExpressa } from '../content/expressa';
 import { isMobileFriendly, type Case, type PlacementItem, type Tipo } from '../content/schema';
 import type { PlanoSelecao } from './planoSelecao';
@@ -521,7 +522,7 @@ export function recordReflection(p: Progress, acerto: ProgressEvent, texto: stri
   const t = Math.max(now.getTime(), new Date(acerto.at).getTime() + 1);
   return recordEvent(p, {
     at: new Date(t).toISOString(), caseId: acerto.caseId, tipo: acerto.tipo, conceitos: [...acerto.conceitos], modo: 'reflexao',
-    correto: acerto.correto, dicas: acerto.dicas, segundos: 0, reflexao: texto,
+    correto: acerto.correto, dicas: acerto.dicas, segundos: 0, reflexao: cortar(texto, MAX_REFLEXAO),
   });
 }
 
@@ -559,12 +560,16 @@ export function calibration(p: Progress): CalibrationRow[] {
   });
 }
 
-/** Cria ou edita uma história. Uma história apagada não volta por aqui (o id fica encerrado). */
+/**
+ * Cria ou edita uma história. Uma história apagada não volta por aqui (o id fica encerrado). Cada campo é cortado em
+ * LIMITES_HISTORIA, para a linha caber no limite da nuvem (src/progress/limites.ts).
+ */
 export function salvarHistoria(p: Progress, h: HistoriaNova, now: Date): Progress {
   if (p.historias[h.id]?.apagada) return p;
   const nova: Historia = {
-    id: h.id, titulo: h.titulo, tema: h.tema, situacao: h.situacao, tarefa: h.tarefa, acao: h.acao, resultado: h.resultado,
-    palavrasChave: [...h.palavrasChave], updatedAt: now.toISOString(),
+    id: h.id, titulo: cortar(h.titulo, L.titulo), tema: h.tema, situacao: cortar(h.situacao, L.parte), tarefa: cortar(h.tarefa, L.parte),
+    acao: cortar(h.acao, L.parte), resultado: cortar(h.resultado, L.parte),
+    palavrasChave: h.palavrasChave.slice(0, L.palavras).map((k) => cortar(k, L.palavra)), updatedAt: now.toISOString(),
   };
   return { ...p, historias: { ...p.historias, [h.id]: nova } };
 }

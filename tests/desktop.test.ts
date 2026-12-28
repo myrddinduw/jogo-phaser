@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parse } from 'yaml';
 
@@ -14,6 +15,7 @@ interface Seguranca {
   linkExternoPermitido(url: string): boolean;
   permissaoPermitida(permissao: string): boolean;
 }
+interface Fuses { lerFuses(caminho: string): { versao: number; fio: string }; SENTINELA: string; INSPECT: number }
 const carregar = (): Seguranca => require(path.join(raiz, 'desktop/seguranca.cjs')) as Seguranca;
 
 describe('app desktop', () => {
@@ -80,9 +82,47 @@ describe('app desktop', () => {
       enableCookieEncryption: true,
       enableEmbeddedAsarIntegrityValidation: true,
       onlyLoadAppFromAsar: true,
-      enableNodeCliInspectArguments: true,
+      enableNodeCliInspectArguments: false,
       grantFileProtocolExtraPrivileges: false,
     });
+  });
+
+  it('fuses.cjs lê o fio de fuses de um binário (sentinela, versão, tamanho, um byte por fuse)', () => {
+    const { lerFuses, SENTINELA, INSPECT } = require(path.join(raiz, 'desktop/fuses.cjs')) as Fuses;
+    const dir = mkdtempSync(path.join(tmpdir(), 'fuses-'));
+    const bin = path.join(dir, 'electron');
+    const fio = '01001110';
+    writeFileSync(bin, Buffer.concat([Buffer.from('lixo\x00ELF'), Buffer.from(SENTINELA), Buffer.from([1, fio.length]), Buffer.from(fio), Buffer.from('resto')]));
+    try {
+      const f = lerFuses(bin);
+      expect(f.versao).toBe(1);
+      expect(f.fio).toBe(fio);
+      expect(INSPECT).toBe(3);
+      expect(f.fio[INSPECT]).toBe('0');
+      writeFileSync(bin, 'sem sentinela');
+      expect(() => lerFuses(bin)).toThrow(/sentinela/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('fumaça: liga o inspect só numa cópia do pacote e confere que o original sai com ele desligado', () => {
+    const fumaca = readFileSync(path.join(raiz, 'desktop/teste-fumaca.cjs'), 'utf8');
+    expect(fumaca).toMatch(/require\('\.\/fuses\.cjs'\)/);
+    expect(fumaca).toContain('copiaComInspect(');
+    expect(fumaca).toMatch(/fio\[INSPECT\] === '0'/);
+    const fuses = readFileSync(path.join(raiz, 'desktop/fuses.cjs'), 'utf8');
+    expect(fuses).toContain('FuseV1Options.EnableNodeCliInspectArguments]: true');
+    expect(fuses).toContain('cpSync');
+  });
+
+  const exeLinux = path.join(raiz, 'desktop/release/linux-unpacked/detetive-de-dados');
+  it.skipIf(!existsSync(exeLinux))('pacote Linux já gerado: o binário publicado tem o inspect desligado e os fuses do package.json', () => {
+    const { lerFuses } = require(path.join(raiz, 'desktop/fuses.cjs')) as Fuses;
+    const { fio } = lerFuses(exeLinux);
+    // ordem do fio (FuseV1Options): runAsNode, cookieEncryption, nodeOptions, nodeCliInspect, asarIntegrity, onlyLoadAppFromAsar
+    expect(fio.slice(0, 6)).toBe('010011');
+    expect(fio[7]).toBe('0'); // grantFileProtocolExtraPrivileges
   });
 
   it('pacote enxuto: só os idiomas pt-BR e en-US do Chromium e asar sem unpack', () => {

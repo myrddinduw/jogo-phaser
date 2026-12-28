@@ -4,6 +4,7 @@
  * `resumosEscritos` é a porta para o portfólio exportável (E5).
  */
 import type { Progress, ResumoGestao } from './model';
+import { cortar } from './limites';
 import { ITENS_CONFERENCIA, LIMITE_RESUMO } from '../ui/resumoGestao';
 
 export type { ResumoGestao };
@@ -12,7 +13,7 @@ const semMarcas = (): boolean[] => ITENS_CONFERENCIA.map(() => false);
 
 /** Grava (ou reescreve) o resumo do caso; texto vazio não grava. Reescrever mantém as marcas da conferência. */
 export function salvarResumo(p: Progress, caseId: string, texto: string, now: Date): Progress {
-  const t = texto.trim().slice(0, LIMITE_RESUMO);
+  const t = cortar(texto.trim(), LIMITE_RESUMO); // sem partir emoji: metade dele o jsonb da nuvem recusa (limites.ts)
   if (!t) return p;
   const antes = p.resumos?.[caseId];
   const novo: ResumoGestao = { caseId, texto: t, updatedAt: now.toISOString(), conferencia: [...(antes?.conferencia ?? semMarcas())] };

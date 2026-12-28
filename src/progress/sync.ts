@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ehListaDeTextos, emptyProgress, localDay, eventId, UPDATED_AT_MIGRACAO, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, diaDoNivelamento, migrarRevisoes, type CaseRecord, type Nivelamento, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
 import { gravarMarcas, lerMarcas, type MarcasSync } from './marcasSync';
+import { cabeNaNuvem, LIMITE_BYTES_EVENTO, LIMITE_BYTES_PROGRESSO } from './limites';
 import { mergePlano, planoValido } from './planoSelecao';
 import { avisoDeDescartados, eventoValido, historiaValida, nivelamentoValido, registroValido, resumoValido, revisaoValida } from './validacao';
 import { mergeResumos } from './resumos';
@@ -133,8 +134,15 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
 /** Linha da tabela `eventos` (supabase/migrations/002_eventos.sql). Só se insere; nunca se altera nem apaga. */
 export interface EventRow { user_id: string; id: string; data: ProgressEvent; at: string }
 
+/** Itens que não cabem no limite da nuvem (supabase/migrations/003_limites.sql) ficam fora do envio, com aviso. */
+function soOsQueCabem<T>(itens: T[], dado: (x: T) => unknown, limite: number, onde: string): T[] {
+  const ok = itens.filter((x) => cabeNaNuvem(dado(x), limite));
+  if (ok.length < itens.length) console.warn(`${onde}: ${itens.length - ok.length} item(ns) acima de ${limite} bytes ficaram fora do envio.`);
+  return ok;
+}
+
 export const eventsToRows = (events: ProgressEvent[], userId: string): EventRow[] =>
-  events.map((e) => ({ user_id: userId, id: eventId(e), data: e, at: e.at }));
+  soOsQueCabem(events, (e) => e, LIMITE_BYTES_EVENTO, 'Eventos').map((e) => ({ user_id: userId, id: eventId(e), data: e, at: e.at }));
 
 /** Eventos das linhas da nuvem; os malformados (eventoValido) ficam de fora. */
 export const eventsFromRows = (rows: Pick<EventRow, 'data'>[]): ProgressEvent[] => mergeEvents(eventosValidosDaNuvem(rows.map((r) => r.data)));
@@ -162,7 +170,7 @@ export function toRows(p: Progress, userId: string): ProgressRow[] {
   if (p.promocoesVistas?.length) rows.push({ user_id: userId, item_id: 'promocoes', data: [...p.promocoesVistas], updated_at: UPDATED_AT_MIGRACAO });
   // Plano do modo Seleção: também uma linha só, juntada no pull por mergePlano (união dos dias, nada regride).
   if (p.planoSelecao) rows.push({ user_id: userId, item_id: 'selecao', data: p.planoSelecao, updated_at: UPDATED_AT_MIGRACAO });
-  return rows;
+  return soOsQueCabem(rows, (r) => r.data, LIMITE_BYTES_PROGRESSO, 'Progresso');
 }
 
 /** Progresso das linhas da nuvem; linha malformada (validacao.ts) fica de fora, com aviso no console. */

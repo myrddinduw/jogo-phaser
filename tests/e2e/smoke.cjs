@@ -1,4 +1,4 @@
-// Teste de ponta a ponta no Chromium headless sobre o `vite preview` (porta 4173): D1, D2 (d2-14 em etapas) e D3
+// Teste de ponta a ponta no Chromium headless (o e2e o roda sobre scripts/servidor-netlify.cjs, com a CSP do netlify.toml): D1, D2 (d2-14 em etapas) e D3
 // (Câmara trancada e aberta, mapa, d3-03, trava de linhas, d3-15 em etapas, d3-02 com duas mini-tabelas no celular) e as
 // missões de dados (Portal fechado, "Missão não encontrada", seção da Home, missão só de escolha no celular) e a trilha
 // expressa de entrevista (seção da Home, #/expressa, x-01 resolvido, 📌 no celular sem .wasm).
@@ -65,7 +65,12 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
-  const watch = (page) => { page.on('pageerror', (e) => errors.push(e.message)); };
+  // Violação de CSP (o e2e roda o smoke sobre scripts/servidor-netlify.cjs, com os cabeçalhos do netlify.toml) aparece
+  // só no console ("Refused to … Content Security Policy"): vira erro como as exceções da página.
+  const watch = (page) => {
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) errors.push(m.text()); });
+  };
   const check = (cond, msg) => { if (!cond) throw new Error(msg); console.log('✓', msg); };
 
   // ---------- Computador ----------
