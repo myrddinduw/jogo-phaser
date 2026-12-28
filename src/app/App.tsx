@@ -19,6 +19,8 @@ import { ErroDoApp } from './ErroDoApp';
 
 /** AuroraOS (computador do banco): pacote próprio, baixado só quando a casca escolhida é o AuroraOS. */
 const AuroraOS = lazy(() => import('../os/AuroraOS'));
+/** Observatório: simulações em JS puro, baixadas só ao abrir a tela. */
+const ObservatorioScreen = lazy(() => import('../ui/observatorio/ObservatorioScreen'));
 
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
@@ -53,6 +55,7 @@ function Shell() {
         {route.name === 'missoes' && <MissoesScreen light={light} />}
         {route.name === 'missao' && <MissaoScreen key={route.id} id={route.id} light={light} />}
         {route.name === 'expressa' && <ExpressaScreen light={light} />}
+        {route.name === 'observatorio' && <Suspense fallback={<p className="muted">Abrindo o Observatório…</p>}><ObservatorioScreen light={light} /></Suspense>}
         {route.name === 'revisao' && <ReviewScreen key={route.item ?? ''} light={light} item={route.item} />}
         {route.name === 'nivelamento' && <PlacementScreen key={route.distrito ?? 1} distrito={route.distrito ?? 1} />}
         {route.name === 'perfil' && <ProfileScreen />}

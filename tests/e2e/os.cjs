@@ -21,6 +21,7 @@ const ALTURA_BARRA = 44;
 const TITULOS_DA_MESA = {
   correio: 'Correio interno', terminal: 'Terminal SQL', arquivos: 'Arquivos', manual: 'Manual do Analista', agenda: 'Agenda',
   rh: 'Intranet RH', predio: 'Prédio Aurora', relatorio: 'Relatório do expediente', perfil: 'Meu crachá',
+  observatorio: 'Observatório',
 };
 const PACOTE_DO_OS = /AuroraOS|\/inter-|jetbrains-mono|pixelify/i;
 
@@ -639,6 +640,20 @@ async function auditar(page) {
       await p.waitForSelector(`${J} h2:has-text("Sala de Testes")`);
       check(await janela(p, 'rh').count() === 1 && await p.locator('.topbar').count() === 0, `${tag} Sala de Testes abre na mesma janela do RH`);
       await conferirJanela(p, 'rh', '10-rh-testes');
+      await p.keyboard.press('Control+F4');
+    });
+
+    await etapa(`${tag} Observatório: prever, simular e ler o gráfico`, async () => {
+      await limparMesa(p);
+      await p.click('.os-icone-mesa[data-app="observatorio"]');
+      const J = 'section[data-janela="observatorio"]';
+      await p.waitForSelector(`${J} #obs-falsos-positivos`);
+      await p.click(`${J} #obs-falsos-positivos >> text=Perto de 50 (5%)`);
+      await p.click(`${J} #obs-falsos-positivos button:has-text("Simular")`);
+      await p.waitForSelector(`${J} #obs-falsos-positivos .obs-explicacao`);
+      check(await p.locator(`${J} #obs-falsos-positivos svg[role="img"] desc`).count() === 1 && await p.locator('.topbar').count() === 0,
+        `${tag} Observatório: experimento 1 simulado dentro da janela, com gráfico acessível`);
+      await conferirJanela(p, 'observatorio', '10b-observatorio');
       await p.keyboard.press('Control+F4');
     });
 

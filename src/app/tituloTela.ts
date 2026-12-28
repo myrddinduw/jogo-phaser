@@ -11,6 +11,7 @@ export function tituloDaTela(r: Route): string {
     case 'missoes': return 'Missões de dados';
     case 'missao': return `Missão ${r.id}`;
     case 'expressa': return 'Trilha expressa de entrevista';
+    case 'observatorio': return 'Observatório';
     case 'revisao': return 'Revisão';
     case 'nivelamento': return `Nivelamento do Distrito ${r.distrito ?? 1}`;
     case 'perfil': return 'Perfil';

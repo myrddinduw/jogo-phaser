@@ -1,7 +1,8 @@
 // Teste de ponta a ponta no Chromium headless (o e2e o roda sobre scripts/servidor-netlify.cjs, com a CSP do netlify.toml): D1, D2 (d2-14 em etapas) e D3
 // (Câmara trancada e aberta, mapa, d3-03, trava de linhas, d3-15 em etapas, d3-02 com duas mini-tabelas no celular) e as
 // missões de dados (Portal fechado, "Missão não encontrada", seção da Home, missão só de escolha no celular) e a trilha
-// expressa de entrevista (seção da Home, #/expressa, x-01 resolvido, 📌 no celular sem .wasm).
+// expressa de entrevista (seção da Home, #/expressa, x-01 resolvido, 📌 no celular sem .wasm) e o Observatório
+// (seção da Home, 4 experimentos, gráficos acessíveis, toque no celular sem .wasm).
 const fs = require('fs');
 const { chromium } = require('playwright');
 const { parse: parseYaml } = require('yaml');
@@ -676,6 +677,59 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   check((await expCel.locator('.desktop-only').innerText()).includes('Este caso é para o computador'), `celular: ${EXPRESSA[0].id} mostra o aviso de computador`);
   check(pesadosExpressa.length === 0, `celular: a trilha expressa no modo leve não baixa .wasm, DuckDB nem editor (${pesadosExpressa.join(', ')})`);
   await expCelCtx.close();
+
+  // Observatório (src/observatorio): seção da Home, #/observatorio com os 4 experimentos (prever → simular → explicar),
+  // gráficos SVG com título e descrição, controle deslizante; no celular, tudo por toque e sem .wasm.
+  const obsCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const obs = await obsCtx.newPage();
+  watch(obs);
+  await obs.goto(BASE + '#/');
+  await obs.waitForSelector('#observatorio');
+  await obs.click('#observatorio >> text=Abrir o Observatório');
+  await obs.waitForSelector('#obs-falsos-positivos');
+  check(obs.url().endsWith('#/observatorio') && await obs.locator('.obs-exp').count() === 4, '#/observatorio abre com os 4 experimentos');
+  const simular1 = obs.locator('#obs-falsos-positivos button:has-text("Simular")');
+  check(await simular1.isDisabled(), 'Observatório: Simular só libera depois da previsão');
+  await obs.click('#obs-falsos-positivos >> text=Perto de 50 (5%)');
+  await simular1.click();
+  await obs.waitForSelector('#obs-falsos-positivos .obs-explicacao');
+  const textoFalsos = await obs.locator('#obs-falsos-positivos .obs-resultado').innerText();
+  const mFalsos = /(\d+) de 1\.000 testes sem efeito deram p < 0,05/.exec(textoFalsos);
+  check(mFalsos && Number(mFalsos[1]) >= 25 && Number(mFalsos[1]) <= 80 && textoFalsos.includes('A simulação concorda'),
+    `Observatório 1: perto de 5% de falsos positivos (${mFalsos && mFalsos[1]} de 1.000)`);
+  const svg1 = obs.locator('#obs-falsos-positivos svg[role="img"]');
+  check(await svg1.locator('title').count() === 1 && (await svg1.locator('desc').textContent()).includes('Contagem por faixa: de 0,00 a 0,05:'),
+    'Observatório 1: gráfico com título e descrição com os números');
+  await obs.locator('#obs-n-falsos').fill('2000');
+  await obs.waitForSelector('#obs-falsos-positivos >> text=com 2.000 clientes por grupo');
+  check(true, 'Observatório 1: o controle deslizante refaz a simulação com 2.000 clientes por grupo');
+  await obs.click('#obs-teste-ab >> text=Crédito Pessoal Fácil × Pix Parcelado');
+  await obs.click('#obs-teste-ab >> text=Com frequência: mais de 10% das vezes');
+  await obs.click('#obs-teste-ab button:has-text("Simular")');
+  await obs.waitForSelector('#obs-teste-ab .obs-explicacao');
+  const textoAB = await obs.locator('#obs-teste-ab .obs-resultado').innerText();
+  check(/p-valor da permutação: 0,\d{3}/.test(textoAB) && /teste z: 0,\d{3}/.test(textoAB) && textoAB.includes('16 aceites em 168'),
+    'Observatório 4: teste A/B nas ofertas com p-valor da permutação e do teste z');
+  await obsCtx.close();
+
+  const obsCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const obsCel = await obsCelCtx.newPage();
+  watch(obsCel);
+  const pesadosObs = [];
+  obsCel.on('request', (r) => { const u = r.url(); if (/\.wasm(\?|$)/.test(u) || /CityMap|duckBrowser|duckdb|InvestigationChallenge|phaser|codemirror/i.test(u)) pesadosObs.push(u); });
+  await obsCel.goto(BASE + '#/observatorio');
+  await obsCel.waitForSelector('.app.light #obs-teste-ab');
+  const previsoesCel = { 'falsos-positivos': 'Perto de 50 (5%)', 'grandes-numeros': 'Cerca de 3 vezes mais estreita', 'limite-central': 'Um sino quase simétrico em volta da média', 'teste-ab': 'De vez em quando: entre 1% e 10% das vezes' };
+  for (const [id, opcao] of Object.entries(previsoesCel)) {
+    await obsCel.locator(`#obs-${id} button:has-text("${opcao}")`).tap();
+    await obsCel.locator(`#obs-${id} button:has-text("Simular")`).tap();
+    await obsCel.waitForSelector(`#obs-${id} .obs-explicacao`);
+  }
+  check(await obsCel.locator('.obs-explicacao').count() === 4 && await obsCel.locator('.obs-svg').count() >= 5, 'celular: os 4 experimentos do Observatório rodam por toque');
+  await obsCel.locator('#obs-limite-central .obs-controle button:has-text("5")').tap();
+  await obsCel.waitForSelector('#obs-limite-central >> text=Médias de 5 compras');
+  check(pesadosObs.length === 0, `celular: o Observatório no modo leve não baixa .wasm, DuckDB nem editor (${pesadosObs.join(', ')})`);
+  await obsCelCtx.close();
 
   // Celular (modo leve) na fase 3: missão só de escolha joga inteira, sem baixar .wasm; errar duas vezes revela e segue.
   const missCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

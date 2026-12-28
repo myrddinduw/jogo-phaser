@@ -3,8 +3,8 @@ import { TIPOS_JANELA } from '../../src/os/janelas/tipos';
 import { carregadorDoApp, montarRegistro, tipoDoCaminho } from '../../src/os/registro';
 
 describe('registro das janelas do AuroraOS', () => {
-  it('tipoDoCaminho reconhece os 14 tipos e recusa o resto', () => {
-    expect(TIPOS_JANELA).toHaveLength(14);
+  it('tipoDoCaminho reconhece os 15 tipos e recusa o resto', () => {
+    expect(TIPOS_JANELA).toHaveLength(15);
     for (const t of TIPOS_JANELA) expect(tipoDoCaminho(`./apps/${t}.tsx`)).toBe(t);
     for (const c of ['./apps/outro.tsx', './apps/correio.ts', './apps/Correio.tsx', './apps/correio.test.tsx', './apps/sub/correio.tsx', 'correio', './apps/.tsx', './apps/constructor.tsx', './apps/toString.tsx'])
       expect(tipoDoCaminho(c)).toBeNull();
