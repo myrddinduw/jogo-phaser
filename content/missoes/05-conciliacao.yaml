@@ -75,3 +75,8 @@ explicacao: |
 reflexao: Por que somar r.valor depois do JOIN com tratada_parcelas daria um total de razão maior que o verdadeiro?
 correcao:
   anti_decoreba: true
+resumo_modelo: |
+  A diferença de R$ 6.179,28 entre a área e o razão de dezembro tem duas causas: R$ 6.179,13 de 2 estornos que só
+  chegaram à área em janeiro e R$ 0,15 de centavos de arredondamento em 23 compras parceladas.
+  Sem corrigir as causas, o fechamento sai errado e a diferença volta no mês seguinte.
+  Recomendo conciliar os estornos pela data contábil e dividir as parcelas pela regra do Aurora, com o resto na última.

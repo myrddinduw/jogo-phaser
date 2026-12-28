@@ -1,3 +1,4 @@
+import { ehIdDaExpressa } from '../content/expressa';
 import { isMobileFriendly, type Case, type PlacementItem, type Tipo } from '../content/schema';
 
 /**
@@ -61,7 +62,15 @@ export interface Progress {
    * Fase e cargo não são guardados: são calculados do progresso (faseDaCarreira).
    */
   promocoesVistas?: string[];
+  /**
+   * Resumos para a gestão escritos depois do acerto (E4), por id do caso ou da missão. Ausente = nenhum. Mescla: o
+   * mais recente vence por item (mergeResumo em src/progress/resumos.ts).
+   */
+  resumos?: Record<string, ResumoGestao>;
 }
+
+/** Resumo para a gestão (até 3 frases) e a lista de conferência marcada por quem joga (ITENS_CONFERENCIA). */
+export interface ResumoGestao { caseId: string; texto: string; updatedAt: string; conferencia?: boolean[] }
 
 /** Lista de textos válida para promocoesVistas (valor salvo ou vindo da nuvem); qualquer outra coisa é descartada. */
 export const ehListaDeTextos = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
@@ -136,6 +145,9 @@ const itemNovo = (caseId: string, step: number, now: Date, armadilha?: boolean):
  */
 export const ehIdDeMissao = (id: string): boolean => /^m-\d{2}$/.test(id);
 
+/** Fora da revisão espaçada: missões (m-NN) e a trilha expressa de entrevista (x-NN, content/expressa). */
+const foraDaRevisao = (id: string): boolean => ehIdDeMissao(id) || ehIdDaExpressa(id);
+
 /** Registro resolvido de forma "limpa": sem dica, sem passar dos erros tolerados, sem resposta revelada e sem chute. */
 export function resolvidoLimpo(r: CaseRecord | undefined): boolean {
   if (!r?.solved || r.hintsUsed > 0) return false;
@@ -163,7 +175,7 @@ export function recordResult(p: Progress, caseId: string, r: CaseAttempt, now: D
   if (r.revelado && !r.correct) rec.revelado = true;
   if (r.correct && r.confianca === 0) rec.chute = true;
   const next: Progress = { ...p, records: { ...p.records, [caseId]: rec } };
-  if (ehIdDeMissao(caseId)) return next;
+  if (foraDaRevisao(caseId)) return next;
   const armadilha = !!p.reviews[caseId]?.armadilha || (!r.correct && r.confianca === 2);
   if (resolvido) {
     const step = resolvidoLimpo(rec) && !armadilha ? 1 : 0;
@@ -191,7 +203,7 @@ function diasDaMigracao(id: string): number {
  * continua com no máximo MAX_REVISOES_SESSAO revisões. Missões (ehIdDeMissao) ficam de fora. Sem nada a migrar, devolve o mesmo objeto.
  */
 export function migrarRevisoes(p: Progress, now: Date): Progress {
-  const faltam = Object.values(p.records).filter((r) => r.solved && !p.reviews[r.caseId] && !ehIdDeMissao(r.caseId));
+  const faltam = Object.values(p.records).filter((r) => r.solved && !p.reviews[r.caseId] && !foraDaRevisao(r.caseId));
   if (faltam.length === 0) return p;
   const hoje = localDay(now);
   const reviews = { ...p.reviews };

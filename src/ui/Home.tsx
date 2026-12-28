@@ -7,6 +7,7 @@ import { useProgress } from '../progress/useProgress';
 import { routeToHash } from '../app/router';
 import { CENTRO_SELECAO, DISTRICTS } from '../map/districts';
 import { SessaoDeHoje } from './SessaoDeHoje';
+import { SecaoDaExpressa } from './expressa/ExpressaScreen';
 import { ListaDeMissoes, PortalFechado, TEXTO_MISSOES } from './missoes/MissoesScreen';
 import { secaoDeMissoes } from './missoes/telaDeMissao';
 import { Stars } from './Stars';
@@ -56,6 +57,8 @@ export function Home({ light }: { light: boolean }) {
         <p className="muted">{CENTRO_SELECAO.tema}. Preparação para processos seletivos de estágio e trainee.</p>
         <a className="button" href={CENTRO_SELECAO.href}>Entrar no Centro de Seleção</a>
       </section>
+
+      <SecaoDaExpressa progress={progress} light={light} />
 
       {missoes.tipo !== 'nada' && (
         <section className={missoes.tipo === 'aberta' ? 'district missoes' : 'district missoes trancado'} id="missoes">

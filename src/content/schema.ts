@@ -80,6 +80,11 @@ export interface Case {
   area: Area; dificuldade: Dificuldade; minutos: number;
   /** Pergunta de autoexplicação mostrada depois do acerto (resposta livre, não corrigida). */
   reflexao?: string;
+  /**
+   * `resumo_modelo`: exemplo de resumo para a gestão (até 3 frases: o que achou, quanto, o que recomenda), mostrado
+   * depois que quem joga escreve o seu (E4, src/ui/ResumoGestao.tsx). Com ele, a tela oferece o campo opcional.
+   */
+  resumoModelo?: string;
   /** Pedir "Chute / Acho que sim / Tenho certeza" antes de entregar (padrão: prever-saida e logica). */
   pedirConfianca: boolean;
   /** Modo cronometrado (segundos), só em prever-saida e logica. */
@@ -271,6 +276,11 @@ function lerCaso(dados: unknown, file: string): { c: Case; raw: Raw } {
     area: 'atendimento', dificuldade: 1, minutos: 8, reflexao: str('reflexao', false),
     pedirConfianca: tipo === 'prever-saida' || tipo === 'logica', porQue: {}, variantes: [], permiteDuckdb: false,
   };
+  const resumo = str('resumo_modelo', false);
+  if (resumo !== undefined) {
+    if (!resumo.trim()) fail('"resumo_modelo" não pode ser vazio');
+    c.resumoModelo = prose(resumo);
+  }
   if (raw.tabela) c.tabela = parseMiniTabela(raw.tabela, (m) => fail(`tabela: ${m}`));
   if (raw.tabela_2) c.tabela2 = parseTabela2(raw.tabela_2, c.tabela, fail);
 
