@@ -1,0 +1,44 @@
+id: x-04
+distrito: 0
+ordem: 4
+titulo: Acumulado do ano no cartão
+tipo: investigacao
+conceitos: [soma-acumulada, cte]
+area: cartoes
+dificuldade: 2
+minutos: 8
+historia: |
+  A área de cartões tem a meta de R$ 1 milhão em compras aprovadas no ano e quer ver, mês a mês, quanto já acumulou.
+  Soma acumulada com SUM OVER é pergunta certa em teste técnico, e a pegadinha é o ORDER BY dentro do OVER.
+pergunta: |
+  Para cada mês de 2024 (1 a 12), mostre o total das compras aprovadas de cartoes_transacoes no mês (total_mes) e o
+  acumulado do ano até aquele mês (acumulado). Ordene pelo mês.
+pistas:
+  - Compra aprovada tem status = 'aprovada'. EXTRACT(MONTH FROM ct.data_compra) dá o mês.
+  - A última linha do acumulado precisa bater com o total do ano.
+dicas:
+  - Some as compras aprovadas por mês e, em cada mês, some também todos os meses até ele.
+  - SUM(total_mes) OVER (ORDER BY mes) soma da primeira linha até a atual. Com o total mensal numa CTE, a janela roda sobre 12 linhas, uma por mês.
+  - "WITH mensal AS (SELECT EXTRACT(MONTH FROM ct.data_compra) AS mes, SUM(ct.valor) AS total_mes FROM cartoes_transacoes ct WHERE … GROUP BY …) SELECT mes, total_mes, SUM(total_mes) OVER (…) AS acumulado FROM mensal ORDER BY mes"
+consulta_oficial: |
+  WITH mensal AS (
+    SELECT EXTRACT(MONTH FROM ct.data_compra) AS mes, SUM(ct.valor) AS total_mes
+    FROM cartoes_transacoes ct
+    WHERE ct.status = 'aprovada'
+    GROUP BY EXTRACT(MONTH FROM ct.data_compra)
+  )
+  SELECT mes, total_mes, SUM(total_mes) OVER (ORDER BY mes) AS acumulado
+  FROM mensal
+  ORDER BY mes
+correcao:
+  ordem: true
+  anti_decoreba: true
+explicacao: |
+  Na base de treino, o acumulado fecha o ano em R$ 1.061.566,17 e só passa da meta de R$ 1 milhão em dezembro: em
+  novembro estava em R$ 976.598,04. A última linha bater com o total do ano é a conferência rápida de todo acumulado.
+  O ORDER BY dentro do OVER é o que torna a soma acumulada: sem ele, todo mês receberia o total do ano. Com PARTITION BY
+  (por exemplo, por trimestre), o acumulado recomeçaria em cada grupo. Dá para fazer sem CTE, com
+  SUM(SUM(ct.valor)) OVER (ORDER BY …), porque a janela roda depois do GROUP BY; a CTE só deixa os dois passos claros.
+  Cuidado com o acumulado direto sobre as compras: com várias compras no mesmo dia, o padrão do OVER com ORDER BY
+  (RANGE) soma as do mesmo dia de uma vez; ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW soma linha a linha.
+reflexao: O que você mudaria na consulta para o acumulado recomeçar a cada trimestre?

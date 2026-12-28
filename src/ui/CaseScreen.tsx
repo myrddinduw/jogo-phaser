@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { allCases, allMissoes, caseById, conceptCard, missaoById } from '../content/index';
+import { allCases, caseById, conceptCard, expressaById, missaoById } from '../content/index';
+import { ehIdDaExpressa } from '../content/expressa';
 import { isMobileFriendly, type Case } from '../content/schema';
 import { recordAnswer, recordReflection, recordReview, stars, type CaseRecord, type Confianca, type ProgressEvent } from '../progress/model';
 import { progressoDominio, textoProgressoDominio } from '../progress/motivacao';
@@ -8,6 +9,7 @@ import { missoesAbertas } from '../progress/carreira';
 import { rotaDoCaso, routeToHash } from '../app/router';
 import { HintPanel } from './HintPanel';
 import { ChoiceChallenge, type ChoiceExtra } from './ChoiceChallenge';
+import { cabecalhoDaExpressa, listaDoCaso } from './expressa/telaDaExpressa';
 import { cabecalhoDaMissao, linkDepoisDaMissao, solucaoDasEtapas, textoUltimaTentativaDaEtapa } from './missoes/telaDeMissao';
 import { PiecesChallenge } from './PiecesChallenge';
 import { BugLineChallenge } from './BugLineChallenge';
@@ -40,8 +42,8 @@ interface EtapaFeita {
 }
 
 export function CaseScreen(props: Props) {
-  // Missões de dados (content/missoes) usam a mesma tela; ficam fora de allCases().
-  const c = caseById(props.id) ?? missaoById(props.id);
+  // Missões de dados (content/missoes) e a trilha expressa (content/expressa) usam a mesma tela; ficam fora de allCases().
+  const c = caseById(props.id) ?? missaoById(props.id) ?? expressaById(props.id);
   if (!c) return <p>Caso não encontrado. <a href="#/">Voltar ao início</a></p>;
   return <CaseView {...props} original={c} />;
 }
@@ -54,6 +56,8 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const cartoes = useMemo(() => c.conceitos.map((k) => conceptCard(k)).filter((x) => !!x), [c.conceitos]);
   // Missão: sem cartão de conceito aberto antes (os botões 📘 ficam), sem linha de domínio e fora da revisão.
   const ehMissao = !!original.missao;
+  // Trilha expressa de entrevista: cabeçalho e "Próximo caso →" da trilha, sem linha de domínio (fora de allCases()).
+  const ehExpressa = ehIdDaExpressa(original.id);
   // Missão só de escolha não executa SQL: nada de pré-aquecer o banco.
   const soEscolha = c.tipo === 'investigacao' && isMobileFriendly(c);
   usePreaquecerBanco(c, light || soEscolha, plano?.semente ?? 1);
@@ -188,8 +192,8 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     }
   };
 
-  const next = nextPlayableCase(c, ehMissao ? allMissoes() : allCases(), light);
-  const depoisDaMissao = ehMissao ? linkDepoisDaMissao(c, allMissoes(), light) : null;
+  const next = nextPlayableCase(c, listaDoCaso(original), light);
+  const depoisDaMissao = ehMissao ? linkDepoisDaMissao(c, listaDoCaso(original), light) : null;
   const inicioHref = ehMissao ? routeToHash({ name: 'missoes' }) : '#/';
   // Saída depois de resolver (ou de ver a resposta): próximo caso, próxima missão ou a volta.
   const seguir = depoisDaMissao ? <a className={depoisDaMissao.rotulo.startsWith('Próxima') ? 'button primary' : 'button'} href={depoisDaMissao.href}>{depoisDaMissao.rotulo}</a>
@@ -221,6 +225,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const head = (
     <header className="case-head">
       {ehMissao ? <p className="muted missao-cabecalho">📨 {cabecalhoDaMissao(c)}</p>
+        : ehExpressa ? <p className="muted">{cabecalhoDaExpressa(c)}{review ? ' · Revisão' : ''}</p>
         : <p className="muted">Distrito {c.distrito} · Caso {c.ordem}{c.chefe ? ' · 🎯 Caso-chefe' : ''}{review ? ' · Revisão' : ''}{c.tempoLimite ? ' · ⏱ Cronometrado' : ''}</p>}
       <h2>{c.titulo}</h2>
       {rec?.solved && !review && !solvedNow && <p className="muted">Você já resolveu {ehMissao ? 'esta missão' : 'este caso'} <Stars n={stars(rec)} />. Pode jogar de novo para treinar.</p>}
@@ -319,7 +324,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
             <div className="verdict right" role="status">
               <h3>{ehMissao ? 'Missão resolvida!' : 'Caso resolvido!'} {!review && <Stars n={estrelasAgora} />}</h3>
               {etapaAtual?.tipo === 'escolha' && (<><p><strong>Decisão:</strong> {etapaAtual.opcoes[etapaAtual.resposta]}</p><p>{etapaAtual.explicacao}</p></>)}
-              {!review && !ehMissao && <p className="dominio-linha">{c.conceitos.map((k) => <span key={k}>{textoProgressoDominio(conceptCard(k)?.titulo ?? k, progressoDominio(progress, allCases(), k))}</span>)}</p>}
+              {!review && !ehMissao && !ehExpressa && <p className="dominio-linha">{c.conceitos.map((k) => <span key={k}>{textoProgressoDominio(conceptCard(k)?.titulo ?? k, progressoDominio(progress, allCases(), k))}</span>)}</p>}
               {calib && <p className="calib">{calib}</p>}
               {previsaoMsg && <p className="previsao-comparacao">🔎 {previsaoMsg}</p>}
               <p>{c.explicacao}</p>

@@ -4,10 +4,11 @@
  * do resultado precisa ser o `id`). Com GROUP BY isso não roda (a chave do grupo não é `id`, e o SELECT tem
  * agregações), então a cópia é a resposta da base A escrita à mão: um VALUES com as mesmas linhas, na mesma ordem.
  * Com JOIN também (o `id` sem apelido seria ambíguo e a primeira coluna nem sempre é o id da tabela filtrada), e
- * quando a primeira coluna não é `id` (tabelas das missões como `bruta_pix_carga` nem têm coluna `id`).
+ * quando a primeira coluna não é `id` (tabelas das missões como `bruta_pix_carga` nem têm coluna `id`) e com WITH
+ * (trilha expressa): o primeiro WHERE pode ser o da CTE, e trocá-lo pelos ids quebraria a consulta.
  */
 export function copiaDecorada(sql: string, a: { columns: string[]; rows: (string | null)[][] }): string {
-  if (!/\b(GROUP\s+BY|JOIN)\b/i.test(sql) && a.columns[0] === 'id') {
+  if (!/\b(GROUP\s+BY|JOIN)\b/i.test(sql) && !/^\s*WITH\b/i.test(sql) && a.columns[0] === 'id') {
     const ids = a.rows.map((r) => r[0]).join(', ');
     return sql.replace(/WHERE[\s\S]*?(ORDER BY)/, `WHERE id IN (${ids})\n$1`);
   }

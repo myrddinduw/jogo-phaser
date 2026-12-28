@@ -1,0 +1,45 @@
+id: x-05
+distrito: 0
+ordem: 5
+titulo: Média móvel dos depósitos
+tipo: investigacao
+conceitos: [media-movel, cte]
+area: transacoes
+dificuldade: 2
+minutos: 10
+historia: |
+  Os depósitos oscilam muito de um mês para o outro, e o painel de captação quer uma linha mais calma: a média
+  móvel de 3 meses. Em teste técnico, a pergunta é sobre a moldura da janela: quantas linhas entram na média.
+pergunta: |
+  Para cada mês de 2024 (1 a 12), mostre o total das transações do tipo 'deposito' (total) e a média móvel de 3 meses
+  (media_3m: o mês e os 2 anteriores), arredondada para 2 casas. Ordene pelo mês.
+pistas:
+  - EXTRACT(MONTH FROM t.data_transacao) dá o mês; todas as linhas são de 2024.
+  - Janeiro e fevereiro não têm 3 meses para trás; a média deles usa só os meses que existem.
+dicas:
+  - Some os depósitos por mês e, em cada mês, tire a média dele com os dois meses anteriores.
+  - AVG(total) OVER (ORDER BY mes ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) é a média da linha atual com as 2 de antes. A moldura conta linhas, então agregue por mês numa CTE antes.
+  - "WITH mensal AS (SELECT EXTRACT(MONTH FROM t.data_transacao) AS mes, SUM(t.valor) AS total FROM transacoes t WHERE t.tipo = 'deposito' GROUP BY …) SELECT mes, total, ROUND(AVG(total) OVER (ORDER BY mes ROWS BETWEEN … AND CURRENT ROW), 2) AS media_3m FROM mensal ORDER BY mes"
+consulta_oficial: |
+  WITH mensal AS (
+    SELECT EXTRACT(MONTH FROM t.data_transacao) AS mes, SUM(t.valor) AS total
+    FROM transacoes t
+    WHERE t.tipo = 'deposito'
+    GROUP BY EXTRACT(MONTH FROM t.data_transacao)
+  )
+  SELECT mes, total,
+         ROUND(AVG(total) OVER (ORDER BY mes ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS media_3m
+  FROM mensal
+  ORDER BY mes
+correcao:
+  ordem: true
+  tolerancia: 0.01
+  anti_decoreba: true
+explicacao: |
+  Na base de treino, os depósitos do mês vão de R$ 79.052,12 (junho) a R$ 127.948,63 (agosto); a partir de março, a
+  média móvel fica entre R$ 92.045,61 e R$ 114.128,19, bem mais estável. Março, por exemplo, tem média R$ 108.487,44 =
+  (85.443,70 + 127.088,99 + 112.929,63) / 3. A moldura ROWS BETWEEN 2 PRECEDING AND CURRENT ROW tem 3 linhas: as 2
+  anteriores e a atual (3 PRECEDING daria 4). Janeiro e fevereiro têm janela menor, com 1 e 2 meses; num painel, vale
+  avisar ou começar a linha em março. ROWS conta linhas, não meses: se um mês não tivesse depósito, a janela pegaria
+  um mês mais antigo sem avisar. Por isso a CTE vem antes, com exatamente uma linha por mês.
+reflexao: Por que a média móvel de 3 meses reage mais devagar a um mês fora da curva do que o total do mês?
