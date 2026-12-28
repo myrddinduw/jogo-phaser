@@ -26,6 +26,7 @@ import type { QueryResult } from '../engine/types';
 import { usePreaquecerBanco } from './usePreaquecerBanco';
 import { lerTempoEnigmas, textoComTempo } from './tempoEnigmas';
 import { safeStorage } from '../progress/store';
+import { guardarConsulta } from '../progress/consultasGuardadas';
 
 const InvestigationChallenge = lazy(() => import('./InvestigationChallenge'));
 
@@ -139,6 +140,8 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   };
 
   const onResult = (correct: boolean, extra: Extra = {}) => {
+    // Consulta aceita (fora da revisão, que usa variantes): fica no aparelho para o portfólio exportável.
+    if (correct && !review && extra.sql) guardarConsulta(safeStorage(), original.id, multi ? etapa : 0, extra.sql);
     // Revelação numa etapa intermediária (missão): conta como erro, mostra a resposta e a missão segue.
     let revelarEtapa = false;
     let esc = errosEscolha;

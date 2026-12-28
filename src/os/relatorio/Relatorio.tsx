@@ -1,4 +1,4 @@
-/** Relatório do expediente: a Sessão de hoje vista como relatório (itens, expediente, carreira e o resumo do fim). */
+/** Relatório do expediente: a Sessão de hoje vista como relatório (itens, expediente, carreira, o resumo do fim e o portfólio exportável). */
 import type { MouseEvent } from 'react';
 import { allCases } from '../../content/index';
 import { parseRoute } from '../../app/router';
@@ -7,6 +7,7 @@ import { localDay } from '../../progress/model';
 import { statusDoItem, todaySession } from '../../progress/session';
 import { useProgress } from '../../progress/useProgress';
 import { ResumoDaSessao, textoDoItem } from '../../ui/SessaoDeHoje';
+import { ExportarPortfolio } from '../../ui/ExportarPortfolio';
 import { expedienteDeHoje } from '../expediente';
 import type { PropsConteudoJanela } from '../janelas/tipos';
 import { pedidoDaRota } from '../ponteDeRotas';
@@ -57,6 +58,7 @@ export function Relatorio({ abrir }: PropsConteudoJanela) {
         </ol>
       )}
       {s.concluida && <ResumoDaSessao s={s} progress={progress} today={hoje} cases={cases} />}
+      <ExportarPortfolio />
     </div>
   );
 }

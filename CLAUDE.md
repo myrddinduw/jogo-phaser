@@ -157,6 +157,10 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   abrir o Portal de Dados: …"), usado em links diretos, na Home (seção trancada só com o D3 aberto) e nas janelas
 - Transferência de progresso (`src/progress/transferencia.ts`, tela `TransferenciaProgresso` no Perfil do site e no
   Meu crachá): arquivo `.json` ou código `DD1.` (gzip + base64url), importado por mescla (nada regride)
+- Portfólio exportável (E5, `src/progress/portfolio.ts`, botão `ExportarPortfolio` no Perfil do site e no Relatório do
+  AuroraOS): HTML estático sem JS nem rede (CSP `default-src 'none'`), com o aviso de dados sintéticos no topo, o que
+  foi resolvido (consulta aceita guardada só no aparelho em `detetive.consultas.v1`, `consultasGuardadas.ts`; sem ela, a
+  oficial como "Solução de referência"), `resumosEscritos` e os conceitos dominados; o nome só vem do crachá do aparelho
 - `desktop/` — app Electron: `main.cjs` (protocolo `app://detetive/` servindo `desktop/web/`, CSP por cabeçalho,
   `contextIsolation`, `sandbox`, permissões negadas exceto escrever na área de transferência, instância única),
   `preload.cjs` (só `window.detetiveDesktop = { plataforma, versao }`), `seguranca.cjs` (CSP, caminhos, links e

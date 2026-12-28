@@ -647,6 +647,13 @@ async function auditar(page) {
       await p.click('.os-icone-mesa[data-app="relatorio"]');
       await p.waitForSelector('section[data-janela="relatorio"] h2');
       await conferirJanela(p, 'relatorio', '11-relatorio');
+      // Portfólio exportável (E5): baixa o HTML com o nome do crachá, o d1-01 e a consulta digitada no Correio.
+      const [portfolio] = await Promise.all([p.waitForEvent('download'), p.click('section[data-janela="relatorio"] button:has-text("Exportar portfólio")')]);
+      const html = fs.readFileSync(await portfolio.path(), 'utf8');
+      check(/^portfolio-detetive-de-dados-\d{4}-\d{2}-\d{2}\.html$/.test(portfolio.suggestedFilename()) && html.includes('Portfólio de SQL · Alex M.')
+        && html.includes('100% sintéticos') && html.includes('Os clientes private') && html.includes('Sua consulta')
+        && html.includes('WHERE segmento = &#39;private&#39;') && !/<script|https?:\/\//i.test(html),
+        `${tag} Relatório: "Exportar portfólio" baixa o HTML com o nome do crachá, o d1-01 e a consulta digitada`);
       await p.keyboard.press('Control+F4');
       await p.click('.os-icone-mesa[data-app="perfil"]');
       await p.waitForSelector('section[data-janela="perfil"] >> text=Levar o progresso para outro aparelho');

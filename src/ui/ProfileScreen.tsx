@@ -8,6 +8,7 @@ import { sendMagicLink, signOut, supabaseEnabled } from '../progress/sync';
 import { useProgress, type SyncStatus } from '../progress/useProgress';
 import { TempoEnigmasOpcao } from './TempoEnigmasOpcao';
 import { TransferenciaProgresso } from './TransferenciaProgresso';
+import { ExportarPortfolio } from './ExportarPortfolio';
 
 // Trilha de Seleção: carregada sob demanda (puxa os cases e os geradores da Sala de Testes).
 const PerfilSelecao = lazy(() => import('./selecao/PerfilSelecao'));
@@ -46,6 +47,7 @@ export function ProfileScreen() {
         {msg && <p role="status">{msg}</p>}
       </section>
       <TransferenciaProgresso />
+      <ExportarPortfolio />
       <section>
         <h2>Modo de jogo</h2>
         {(['auto', 'completo', 'leve'] as Modo[]).map((m) => (
