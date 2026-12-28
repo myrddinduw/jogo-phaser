@@ -18,6 +18,16 @@ describe('conversa de promoção', () => {
       expect(perguntas.at(-1)!.tipo).toBe('comportamental');
     }
   });
+  it('promocao-1 é a efetivação (sai do estágio), sem citar lei nem prazo', () => {
+    const r = ROTEIROS['promocao-1'];
+    expect(r.titulo).toBe('Conversa de efetivação: Analista de Dados Júnior');
+    expect(r.fim).toBe('Efetivação concluída: agora seu cargo é Analista de Dados Júnior 🎉');
+    expect(`${r.titulo} ${r.fim} ${r.anuncio}`).not.toMatch(/promo/i);
+    expect(ROTEIROS['promocao-2'].titulo).toBe('Conversa de promoção: Analista de Dados Pleno');
+    expect(ROTEIROS['promocao-2'].fim).toBe('Parabéns: agora seu cargo é Analista de Dados Pleno 🎉');
+    for (const x of Object.values(ROTEIROS)) expect(`${x.titulo} ${x.fim} ${x.anuncio}`).not.toMatch(/\blei\b|\d|\bano|\bmes|prazo/i);
+  });
+
   it('promocao-1 anuncia o Portal aberto, sem "em breve"', () => {
     const r = ROTEIROS['promocao-1'];
     expect(r.novoCargo).toBe('Analista de Dados Júnior');

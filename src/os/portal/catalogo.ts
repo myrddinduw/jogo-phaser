@@ -1,9 +1,10 @@
 /**
  * Catálogo do Portal de Dados: dono, classificação, atualização, linhagem e colunas sensíveis de cada tabela com
  * camada (prefixo bruta_/tratada_/analitica_/controle_). Textos sem algarismo (nada que mude com a semente) e sem
- * citar norma. O acesso é narrativa: o Servidor de dados e o Terminal leem todas as tabelas; "Ver pedido de acesso
- * pendente" leva à missão do pedido (m-01, em que quem joga responde ao pedido de Marketing) e vira leitura quando
- * ela é resolvida.
+ * citar norma. Tabela confidencial com o pedido sem resposta não pode ser lida no Servidor de dados (erro de
+ * permissão, `src/os/servidor/permissao.ts`); "Ver pedido de acesso pendente" leva à missão do pedido (m-01, em que
+ * quem joga responde ao pedido de Marketing) e vira leitura quando ela é resolvida. O Terminal comum segue sem
+ * conferência de acesso.
  */
 import { CAMADAS, camadaDaTabela, type IdCamada } from '../../data/camadas';
 import { auroraSchema } from '../../data/schema';

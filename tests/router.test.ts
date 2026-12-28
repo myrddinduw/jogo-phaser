@@ -170,7 +170,7 @@ describe('rotas das missões', () => {
     expect(ehRotaDeSelecao({ name: 'missoes' })).toBe(false);
   });
   it('rotaDoCaso: missão vai para #/missao, caso para #/caso', () => {
-    expect(rotaDoCaso({ id: 'm-03', missao: { remetente: 'Governança de Dados', ambiente: 'portal', chamado: 'CH-1001' } })).toEqual({ name: 'missao', id: 'm-03' });
+    expect(rotaDoCaso({ id: 'm-03', missao: { remetente: 'Governança de Dados', ambiente: 'producao', chamado: 'CH-1001' } })).toEqual({ name: 'missao', id: 'm-03' });
     expect(rotaDoCaso({ id: 'd1-01' })).toEqual({ name: 'caso', id: 'd1-01' });
   });
 });

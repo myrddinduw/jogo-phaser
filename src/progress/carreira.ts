@@ -8,17 +8,31 @@ import { isDistrictUnlocked, registrarCartaoTecnico, tecId, type Progress } from
  * `promocoesVistas` (as conversas de promoção que quem joga já viu).
  */
 export type Fase = 1 | 2 | 3 | 4 | 5 | 6;
-export interface DefFase { fase: Fase; cargo: string; selo: string; abreComDistrito: number | null }
+/**
+ * `selo` é o ambiente em que quem joga trabalha: TREINAMENTO (sandbox), HOMOLOGAÇÃO e PRODUÇÃO · LEITURA (produção
+ * somente leitura). O Portal de Dados é um aplicativo, não um ambiente. `passagem` é o que acontece ao chegar na fase
+ * (null quando o cargo não muda): a primeira é a efetivação (sai do estágio); a fase 6 é mudança de trilha, não promoção.
+ */
+export interface DefFase { fase: Fase; cargo: string; selo: string; abreComDistrito: number | null; passagem: string | null }
 
 export const FASES: readonly DefFase[] = [
-  { fase: 1, cargo: 'Estágio em Dados', selo: 'TREINAMENTO', abreComDistrito: null },
-  { fase: 2, cargo: 'Estágio em Dados', selo: 'HOMOLOGAÇÃO', abreComDistrito: 3 },
-  { fase: 3, cargo: 'Analista de Dados Júnior', selo: 'PORTAL DE DADOS', abreComDistrito: 4 },
-  { fase: 4, cargo: 'Analista de Dados Júnior', selo: 'PORTAL DE DADOS', abreComDistrito: 6 },
-  { fase: 5, cargo: 'Analista de Dados Pleno', selo: 'PRODUÇÃO SOMENTE LEITURA', abreComDistrito: 10 },
-  { fase: 6, cargo: 'Cientista de Dados Pleno', selo: 'PRODUÇÃO SOMENTE LEITURA', abreComDistrito: 12 },
+  { fase: 1, cargo: 'Estágio em Dados', selo: 'TREINAMENTO', abreComDistrito: null, passagem: null },
+  { fase: 2, cargo: 'Estágio em Dados', selo: 'HOMOLOGAÇÃO', abreComDistrito: 3, passagem: null },
+  { fase: 3, cargo: 'Analista de Dados Júnior', selo: 'PRODUÇÃO · LEITURA', abreComDistrito: 4,
+    passagem: 'Efetivação: você sai do estágio e passa a Analista de Dados Júnior.' },
+  { fase: 4, cargo: 'Analista de Dados Júnior', selo: 'PRODUÇÃO · LEITURA', abreComDistrito: 6, passagem: null },
+  { fase: 5, cargo: 'Analista de Dados Pleno', selo: 'PRODUÇÃO · LEITURA', abreComDistrito: 10,
+    passagem: 'Promoção: de Analista de Dados Júnior a Analista de Dados Pleno.' },
+  { fase: 6, cargo: 'Cientista de Dados Pleno', selo: 'PRODUÇÃO · LEITURA', abreComDistrito: 12,
+    passagem: 'Mudança de trilha: de Analista de Dados Pleno a Cientista de Dados Pleno.' },
 ];
 
+/** A última passagem de carreira até a fase (a da própria fase ou a mais recente antes dela); null no estágio. */
+export function passagemDaFase(fase: Fase): string | null {
+  return FASES.slice(0, fase).reduce<string | null>((ultima, f) => f.passagem ?? ultima, null);
+}
+
+/** Ids guardados no progresso (não renomeie): promocao-1 é a efetivação; promocao-2, a promoção a Pleno. */
 export type IdPromocao = 'promocao-1' | 'promocao-2';
 export const PROMOCOES: readonly { id: IdPromocao; aoChegarNaFase: Fase }[] = [
   { id: 'promocao-1', aoChegarNaFase: 3 },

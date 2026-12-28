@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allCases, casesOfDistrict } from '../src/content';
 import {
-  comoAbrirMissoes, concluirPromocao, estadoDaCarreira, missoesAbertas, faseDaCarreira, FASES, PROMOCOES, promocaoPendente,
+  comoAbrirMissoes, concluirPromocao, estadoDaCarreira, missoesAbertas, faseDaCarreira, FASES, PROMOCOES, passagemDaFase, promocaoPendente, type Fase,
 } from '../src/progress/carreira';
 import { emptyProgress, registrarCartaoTecnico, tecId, withPlacement, type Progress } from '../src/progress/model';
 
@@ -24,12 +24,27 @@ describe('carreira calculada', () => {
     expect(FASES.map((f) => [f.fase, f.cargo, f.selo, f.abreComDistrito])).toEqual([
       [1, 'Estágio em Dados', 'TREINAMENTO', null],
       [2, 'Estágio em Dados', 'HOMOLOGAÇÃO', 3],
-      [3, 'Analista de Dados Júnior', 'PORTAL DE DADOS', 4],
-      [4, 'Analista de Dados Júnior', 'PORTAL DE DADOS', 6],
-      [5, 'Analista de Dados Pleno', 'PRODUÇÃO SOMENTE LEITURA', 10],
-      [6, 'Cientista de Dados Pleno', 'PRODUÇÃO SOMENTE LEITURA', 12],
+      [3, 'Analista de Dados Júnior', 'PRODUÇÃO · LEITURA', 4],
+      [4, 'Analista de Dados Júnior', 'PRODUÇÃO · LEITURA', 6],
+      [5, 'Analista de Dados Pleno', 'PRODUÇÃO · LEITURA', 10],
+      [6, 'Cientista de Dados Pleno', 'PRODUÇÃO · LEITURA', 12],
     ]);
     expect(PROMOCOES).toEqual([{ id: 'promocao-1', aoChegarNaFase: 3 }, { id: 'promocao-2', aoChegarNaFase: 5 }]);
+  });
+
+  it('passagens: efetivação na fase 3, promoção na 5 e mudança de trilha na 6, sem lei nem prazo', () => {
+    expect(FASES.map((f) => f.passagem)).toEqual([
+      null, null,
+      'Efetivação: você sai do estágio e passa a Analista de Dados Júnior.',
+      null,
+      'Promoção: de Analista de Dados Júnior a Analista de Dados Pleno.',
+      'Mudança de trilha: de Analista de Dados Pleno a Cientista de Dados Pleno.',
+    ]);
+    expect(FASES[5].passagem).not.toMatch(/promo/i);
+    for (const f of FASES) if (f.passagem) expect(f.passagem).not.toMatch(/\blei\b|\d|\bano|\bmes|prazo/i);
+    expect([1, 2, 3, 4, 5, 6].map((f) => passagemDaFase(f as Fase))).toEqual([
+      null, null, FASES[2].passagem, FASES[2].passagem, FASES[4].passagem, FASES[5].passagem,
+    ]);
   });
 
   it('sem progresso: fase 1, Estágio em Dados, TREINAMENTO, sem promoção', () => {
@@ -60,7 +75,7 @@ describe('carreira calculada', () => {
     const e = estadoDaCarreira(ateD3(), cases);
     expect(e.fase).toBe(3);
     expect(e.cargo).toBe('Analista de Dados Júnior');
-    expect(e.selo).toBe('PORTAL DE DADOS');
+    expect(e.selo).toBe('PRODUÇÃO · LEITURA');
     expect(e.promocaoPendente).toBe('promocao-1');
   });
 

@@ -6,7 +6,7 @@ tipo: investigacao
 conceitos: [group-by, where-filtros]
 area: transacoes
 remetente: Produtos · Pix
-ambiente: portal
+ambiente: producao
 chamado: CH-1202
 dificuldade: 2
 minutos: 10

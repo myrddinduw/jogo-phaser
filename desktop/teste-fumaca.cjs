@@ -201,7 +201,7 @@ const janela = (page, tipo) => page.locator(`section[role="dialog"][data-janela=
   await page.waitForSelector('.os-barra, .os-login', { timeout: 60000 });
   if (await page.locator('.os-login').count()) await page.click('button:has-text("Entrar no expediente")');
   await page.waitForSelector('.os-barra');
-  check((await page.locator('.os-selo').textContent()).trim() === 'PORTAL DE DADOS', 'fase 3 semeada: selo PORTAL DE DADOS');
+  check((await page.locator('.os-selo').textContent()).trim() === 'PRODUÇÃO · LEITURA', 'fase 3 semeada: selo PRODUÇÃO · LEITURA');
   const m01 = fs.readdirSync(path.join(CONTEUDO, 'missoes')).map((f) => f.endsWith('.yaml') && lerYaml('missoes', f)).find((m) => m && m.id === 'm-01');
   const etapa1 = m01.etapas[0];
   await page.evaluate(() => {

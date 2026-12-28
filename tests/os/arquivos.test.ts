@@ -124,3 +124,11 @@ describe('Arquivos: dicionário de dados', () => {
     }
   });
 });
+
+describe('Arquivos: dicionário do Pix', () => {
+  it('codigo_pix é o identificador do Pix, sem formato inventado', () => {
+    const t = DICIONARIO.bruta_pix_carga.colunas.codigo_pix.oQueE;
+    expect(t).toMatch(/^Identificador do Pix/);
+    expect(t).not.toMatch(/PIX-|\d|letras|caracteres/);
+  });
+});

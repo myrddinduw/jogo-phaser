@@ -53,8 +53,8 @@ describe('missões, lote 2: formato', () => {
   it('área, remetente, ambiente, chamado, conceitos e etapas do plano', () => {
     const m4 = missao('m-04'), m5 = missao('m-05');
     expect([m4.area, m5.area]).toEqual(['engenharia', 'cartoes']);
-    expect(m4.missao).toEqual({ remetente: 'Engenharia de Dados · Cargas', ambiente: 'portal', chamado: 'CH-1204' });
-    expect(m5.missao).toEqual({ remetente: 'Contabilidade · Fechamento', ambiente: 'portal', chamado: 'CH-1205' });
+    expect(m4.missao).toEqual({ remetente: 'Engenharia de Dados · Cargas', ambiente: 'producao', chamado: 'CH-1204' });
+    expect(m5.missao).toEqual({ remetente: 'Contabilidade · Fechamento', ambiente: 'producao', chamado: 'CH-1205' });
     expect(m4.conceitos).toEqual(['having', 'qualidade-dados', 'anti-join']);
     expect(m5.conceitos).toEqual(['having', 'inner-join', 'cardinalidade']);
     expect(m4.etapas!.map((e) => [e.titulo, e.tipo])).toEqual([

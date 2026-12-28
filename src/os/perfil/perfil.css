@@ -7,6 +7,7 @@
 .os-perfil-nome-form input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); color: var(--text); font: inherit; }
 .os-perfil-erro { margin: 0; color: var(--bad); }
 .os-perfil-cargo { margin: 0; font-weight: 600; }
+.os-perfil-passagem { margin: 0; font-size: 0.9em; }
 .os-perfil-fase { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .os-perfil-selo { padding: 2px 8px; border-radius: 4px; background: var(--os-selo); color: var(--os-texto-selo); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.05em; }
 .os-perfil-proxima { margin: 0; }

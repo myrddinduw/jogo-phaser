@@ -150,14 +150,14 @@ etapas:
 
 describe('chamados do Portal no Correio', () => {
   const m2 = parseMissao(yamlMissao('m-02', 2, 'homologacao'), 'm-02.yaml');
-  const m1 = parseMissao(yamlMissao('m-01', 1, 'portal'), 'm-01.yaml');
+  const m1 = parseMissao(yamlMissao('m-01', 1, 'producao'), 'm-01.yaml');
 
   it('chamados: vazio com missões trancadas; um por missão, com estado e estrelas', () => {
     expect(chamadosDoCorreio(emptyProgress(), [m2, m1], false)).toEqual([]);
     const p = recordResult(emptyProgress(), 'm-02', { correct: true, hintsUsed: 0, errosTolerados: 0 }, agora);
     const ch = chamadosDoCorreio(p, [m2, m1], true);
     expect(ch).toEqual([
-      { missaoId: 'm-01', chamado: 'CH-1201', remetente: 'Produtos · Pix', ambiente: 'portal', assunto: 'Missão 1',
+      { missaoId: 'm-01', chamado: 'CH-1201', remetente: 'Produtos · Pix', ambiente: 'producao', assunto: 'Missão 1',
         previa: 'O painel de Pix caiu de madrugada.', estado: 'novo', estrelas: 0 },
       { missaoId: 'm-02', chamado: 'CH-1202', remetente: 'Produtos · Pix', ambiente: 'homologacao', assunto: 'Missão 2',
         previa: 'O painel de Pix caiu de madrugada.', estado: 'resolvido', estrelas: 3 },

@@ -110,7 +110,7 @@ describe('I-4: as dicas ficam guardadas junto com a etapa', () => {
 describe('etapas de escolha (missões)', () => {
   const mista = base({
     id: 'm-01', distrito: 0, consultaOficial: undefined, tempoLimite: 60, pedirConfianca: true,
-    missao: { remetente: 'Governança de Dados', ambiente: 'portal', chamado: 'CH-1042' },
+    missao: { remetente: 'Governança de Dados', ambiente: 'producao', chamado: 'CH-1042' },
     etapas: [
       { tipo: 'escolha', pergunta: 'Qual?', opcoes: ['a', 'b', 'c'], resposta: 2, porQue: { 0: 'não a' }, explicacao: 'é c' },
       { tipo: 'sql', pergunta: 'Quantos?', consultaOficial: 'SELECT 1', correcao: { ordem: false, tolerancia: 0.001, nomesColunas: false } },

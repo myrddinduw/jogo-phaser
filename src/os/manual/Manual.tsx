@@ -4,10 +4,11 @@ import { isDistrictUnlocked } from '../../progress/model';
 import { useProgress } from '../../progress/useProgress';
 import { ConceptCard } from '../../ui/ConceptCard';
 import type { PropsConteudoJanela } from '../janelas/tipos';
+import { buscarVerbetes } from './glossario';
 import { buscarCartoes, cartoesPorAndar } from './indice';
 import './manual.css';
 
-/** Manual do Analista: índice dos cartões de conceito por andar, com busca; abre o cartão como no caso. */
+/** Manual do Analista: índice dos cartões de conceito por andar e glossário do banco, com a mesma busca; abre o cartão como no caso. */
 export function Manual({ params }: PropsConteudoJanela) {
   const { progress } = useProgress();
   const cases = allCases();
@@ -21,7 +22,9 @@ export function Manual({ params }: PropsConteudoJanela) {
   useEffect(() => { if (params.conceito) setAtual(podeAbrir(params.conceito)); }, [params.conceito]);
   const [termo, setTermo] = useState('');
   const grupos = useMemo(() => cartoesPorAndar(buscarCartoes(cards, termo)), [cards, termo]);
+  const verbetes = useMemo(() => buscarVerbetes(termo), [termo]);
   const topo = useRef<HTMLDivElement>(null);
+  const glossario = useRef<HTMLElement>(null);
   useEffect(() => { topo.current?.scrollIntoView?.({ block: 'start' }); }, [atual]);
 
   const cartao = atual ? cards.find((c) => c.id === atual) : undefined;
@@ -33,8 +36,13 @@ export function Manual({ params }: PropsConteudoJanela) {
         <>
           <label className="os-manual-busca">
             <span>Buscar no manual</span>
-            <input type="search" value={termo} placeholder="Ex.: left join, NULL, having" onChange={(e) => setTermo(e.target.value)} />
+            <input type="search" value={termo} placeholder="Ex.: left join, NULL, safra" onChange={(e) => setTermo(e.target.value)} />
           </label>
+          {verbetes.length > 0 && (
+            <p><button type="button" className="os-manual-ir-glossario" onClick={() => glossario.current?.scrollIntoView?.({ block: 'start' })}>
+              📖 Glossário do banco ({verbetes.length})
+            </button></p>
+          )}
           {grupos.length === 0 && <p className="muted" role="status">Nenhum cartão com “{termo}”.</p>}
           {grupos.map((g) => (
             <section key={g.andar} className="os-manual-andar" aria-label={`Andar ${g.andar}`}>
@@ -58,6 +66,19 @@ export function Manual({ params }: PropsConteudoJanela) {
               </ul>
             </section>
           ))}
+          {verbetes.length > 0 && (
+            <section className="os-manual-glossario" aria-label="Glossário do banco" ref={glossario}>
+              <h3>📖 Glossário do banco</h3>
+              <dl>
+                {verbetes.map((v) => (
+                  <div key={v.termo} className="os-manual-verbete">
+                    <dt>{v.termo}</dt>
+                    <dd>{v.definicao}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
         </>
       )}
     </div>

@@ -290,7 +290,7 @@ tipo: investigacao
 conceitos: [select-colunas]
 area: cadastro
 remetente: Governança de Dados
-ambiente: portal
+ambiente: producao
 chamado: CH-1042
 historia: h
 pergunta: p
@@ -317,7 +317,7 @@ etapas:
       tipo: 'escolha', titulo: 'Escopo do pedido', pergunta: 'Qual coluna pedir?', opcoes: ['segmento', 'cpf', 'nome'], resposta: 0,
       porQue: { 1: 'CPF é dado pessoal.' }, explicacao: 'O mínimo necessário.',
     });
-    expect(c.missao).toEqual({ remetente: 'Governança de Dados', ambiente: 'portal', chamado: 'CH-1042' });
+    expect(c.missao).toEqual({ remetente: 'Governança de Dados', ambiente: 'producao', chamado: 'CH-1042' });
     const semPorQue = parseMissao(comEscolha('  - tipo: escolha\n    pergunta: Q?\n    opcoes: [a, b]\n    resposta: 1\n    explicacao: x\n'), 'm.yaml');
     expect(semPorQue.etapas![0]).toMatchObject({ tipo: 'escolha', porQue: {}, resposta: 1 });
     expect(() => parseMissao(comEscolha('  - tipo: escolha\n    pergunta: Q?\n    opcoes: [a, b]\n    resposta: 1\n    por_que: { 1: x }\n    explicacao: x\n'), 'm.yaml')).toThrow(/etapa 1: .*por_que/);
@@ -333,7 +333,7 @@ etapas:
   });
 
   it('escolha fora de missão é recusada', () => {
-    const semMissao = missao.replace('remetente: Governança de Dados\nambiente: portal\nchamado: CH-1042\n', '');
+    const semMissao = missao.replace('remetente: Governança de Dados\nambiente: producao\nchamado: CH-1042\n', '');
     expect(() => parseCase(semMissao, 'c.yaml')).toThrow(/etapa 1: etapa de escolha só vale em missão \(content\/missoes\)/);
   });
 
@@ -370,13 +370,19 @@ etapas:
   });
 
   it('ambiente fora da lista é recusado', () => {
-    expect(() => parseMissao(missao.replace('ambiente: portal', 'ambiente: producao'), 'm.yaml')).toThrow(/ambiente/);
-    expect(parseMissao(missao.replace('ambiente: portal', 'ambiente: homologacao'), 'm.yaml').missao!.ambiente).toBe('homologacao');
+    expect(() => parseMissao(missao.replace('ambiente: producao', 'ambiente: desenvolvimento'), 'm.yaml')).toThrow(/ambiente/);
+    expect(parseMissao(missao.replace('ambiente: producao', 'ambiente: homologacao'), 'm.yaml').missao!.ambiente).toBe('homologacao');
   });
 
-  it('ROTULO_AMBIENTE usa os selos de FASES', () => {
-    expect(ROTULO_AMBIENTE.portal).toBe(FASES[2].selo);
+  it('ambiente "portal" (valor antigo) é lido como produção somente leitura', () => {
+    expect(parseMissao(missao.replace('ambiente: producao', 'ambiente: portal'), 'm.yaml').missao!.ambiente).toBe('producao');
+  });
+
+  it('ROTULO_AMBIENTE usa os selos de FASES; Portal de Dados não é ambiente', () => {
+    expect(ROTULO_AMBIENTE).toEqual({ producao: 'PRODUÇÃO · LEITURA', homologacao: 'HOMOLOGAÇÃO' });
+    expect(ROTULO_AMBIENTE.producao).toBe(FASES[2].selo);
     expect(ROTULO_AMBIENTE.homologacao).toBe(FASES[1].selo);
+    for (const f of FASES) expect(f.selo).not.toMatch(/PORTAL/);
   });
 
   it('isMobileFriendly: missão só de escolha sim, missão com uma etapa SQL não', () => {

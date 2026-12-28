@@ -39,8 +39,8 @@ describe('missões, lote 1: formato', () => {
   it('as 3 missões têm área, remetente, ambiente, chamado, conceitos e as etapas do plano', () => {
     expect(IDS.map((id) => missao(id).area)).toEqual(['marketing', 'transacoes', 'engenharia']);
     expect(IDS.map((id) => missao(id).missao)).toEqual([
-      { remetente: 'Marketing · Campanhas', ambiente: 'portal', chamado: 'CH-1201' },
-      { remetente: 'Produtos · Pix', ambiente: 'portal', chamado: 'CH-1202' },
+      { remetente: 'Marketing · Campanhas', ambiente: 'producao', chamado: 'CH-1201' },
+      { remetente: 'Produtos · Pix', ambiente: 'producao', chamado: 'CH-1202' },
       { remetente: 'Tesouraria · Recebimentos', ambiente: 'homologacao', chamado: 'CH-1203' },
     ]);
     expect(IDS.map((id) => missao(id).conceitos)).toEqual([['select-colunas'], ['group-by', 'where-filtros'], ['group-by', 'agregacao']]);

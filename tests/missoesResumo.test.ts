@@ -13,7 +13,7 @@ tipo: investigacao
 conceitos: [select-colunas]
 area: cadastro
 remetente: Governança de Dados
-ambiente: ${ordem === 2 ? 'homologacao' : 'portal'}
+ambiente: ${ordem === 2 ? 'homologacao' : 'producao'}
 chamado: CH-100${ordem}
 historia: h
 pergunta: p
@@ -39,7 +39,7 @@ describe('resumo das missões', () => {
     const r = resumoDasMissoes(p, missoes, false);
     expect(r.map((x) => x.id)).toEqual(['m-01', 'm-02', 'm-03']);
     expect(r[0]).toEqual({
-      id: 'm-01', ordem: 1, titulo: 'Missão 1', chamado: 'CH-1001', remetente: 'Governança de Dados', ambiente: 'portal',
+      id: 'm-01', ordem: 1, titulo: 'Missão 1', chamado: 'CH-1001', remetente: 'Governança de Dados', ambiente: 'producao',
       etapas: 2, estado: 'resolvida', estrelas: 3, paraComputador: false,
     });
     expect(r[1]).toMatchObject({ estado: 'nova', estrelas: 0, ambiente: 'homologacao', etapas: 2 });

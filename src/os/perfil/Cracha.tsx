@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { allCases } from '../../content/index';
-import { estadoDaCarreira } from '../../progress/carreira';
+import { estadoDaCarreira, passagemDaFase } from '../../progress/carreira';
 import { safeStorage } from '../../progress/store';
 import { useProgress } from '../../progress/useProgress';
 import { Evolucao } from '../../ui/ProfileScreen';
@@ -73,6 +73,7 @@ export function Cracha() {
           </div>
         )}
         <p className="os-perfil-cargo">{carreira.cargo}</p>
+        {passagemDaFase(carreira.fase) && <p className="os-perfil-passagem muted">{passagemDaFase(carreira.fase)}</p>}
         <p className="os-perfil-fase">
           <span>{textoDaFase(carreira)}</span>
           <span className="os-perfil-selo" title="Ambiente de trabalho desta fase">{carreira.selo}</span>

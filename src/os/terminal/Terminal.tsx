@@ -36,13 +36,15 @@ export interface PropsTerminal extends PropsConteudoJanela {
   lateral?: ReactNode;
   /** Linha de rodapé embaixo do editor. */
   rodape?: string;
+  /** Conferência antes de executar (o Servidor checa a permissão de leitura): devolve a mensagem de erro ou null. */
+  antesDeExecutar?: (sql: string) => string | null;
 }
 
 /**
  * Terminal SQL livre do AuroraOS: explora o banco de treinamento (semente 1) sem corrigir nada. As tabelas das
  * missões (com camada) só aparecem na lista e no autocompletar com o Portal de Dados aberto.
  */
-export function Terminal({ abrir, ativa, chaveRascunho = CHAVE_RASCUNHO, rascunhoInicial = RASCUNHO_INICIAL, lateral, rodape }: PropsTerminal) {
+export function Terminal({ abrir, ativa, chaveRascunho = CHAVE_RASCUNHO, rascunhoInicial = RASCUNHO_INICIAL, lateral, rodape, antesDeExecutar }: PropsTerminal) {
   const { progress } = useProgress();
   const selo = useMemo(() => estadoDaCarreira(progress, allCases()).selo, [progress]);
   const comMissoes = useMemo(() => missoesAbertas(progress, allCases()), [progress]);
@@ -69,12 +71,16 @@ export function Terminal({ abrir, ativa, chaveRascunho = CHAVE_RASCUNHO, rascunh
   const [exec, setExec] = useState<Execucao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const ignorar = useRef<PortabilityId[]>([]);
+  const conferir = useRef(antesDeExecutar);
+  conferir.current = antesDeExecutar;
 
   const executar = useCallback(async () => {
     if (busyRef.current) return;
+    const sql = sqlRef.current;
+    const recusa = conferir.current?.(sql) ?? null;
+    if (recusa) { setExec(null); setErro(recusa); return; }
     busyRef.current = true;
     setBusy(true); setErro(null);
-    const sql = sqlRef.current;
     try {
       const run = await (await motor()).getBrowserRunner(1);
       const t0 = performance.now();

@@ -749,7 +749,7 @@ async function auditar(page) {
       const salvo = await q.evaluate((k) => JSON.parse(localStorage.getItem(k)), STORAGE_KEY);
       check(await q.locator('.os-aviso').count() === 0 && (salvo.promocoesVistas ?? []).includes('promocao-1'), `${tag} recarregar: sem aviso e promocao-1 vista`);
       check(!!salvo.reviews['tec:sql-count'], `${tag} tec:sql-count entrou na revisão`);
-      check((await q.locator('.os-selo').textContent()).trim() === 'PORTAL DE DADOS', `${tag} selo PORTAL DE DADOS`);
+      check((await q.locator('.os-selo').textContent()).trim() === 'PRODUÇÃO · LEITURA', `${tag} selo PRODUÇÃO · LEITURA`);
       await q.click('.os-icone-mesa[data-app="perfil"]');
       check((await q.locator('section[data-janela="perfil"] .os-perfil-cargo').textContent()).trim() === 'Analista de Dados Júnior', `${tag} crachá: Analista de Dados Júnior`);
       await c.close();
@@ -838,7 +838,7 @@ async function auditar(page) {
       await q.click('.os-icone-mesa[data-app="servidor"]');
       const SV = 'section[data-janela="servidor"]';
       await q.waitForSelector(`${SV} .os-servidor-faixa`);
-      check((await q.locator(`${SV} .os-servidor-selo`).innerText()).trim() === 'PORTAL DE DADOS', `${tag} Servidor: faixa com o selo PORTAL DE DADOS`);
+      check((await q.locator(`${SV} .os-servidor-selo`).innerText()).trim() === 'PRODUÇÃO · LEITURA', `${tag} Servidor: faixa com o selo PRODUÇÃO · LEITURA`);
       const gruposSv = (await q.locator(`${SV} .os-servidor-grupo h3`).allTextContents()).map((t) => t.trim());
       check(JSON.stringify(gruposSv) === JSON.stringify(['Bruta', 'Tratada', 'Analítica', 'Controle', 'Banco de treinamento']), `${tag} Servidor: tabelas por camada (${gruposSv.join(', ')})`);
       await acaoVisivel(q, `${SV} button:has-text("▶ Executar")`, 'Servidor: "▶ Executar"');
