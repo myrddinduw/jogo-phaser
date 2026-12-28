@@ -37,7 +37,7 @@ export function SchemaPanel({ run, tabelas, titulo = 'Tabelas do Banco Aurora' }
             <ul>{t.columns.map((c) => <li key={c.name}><code>{c.name}</code> <span className="muted">{c.type}</span></li>)}</ul>
             {run && (
               <div className="sample">
-                <p className="muted"><code>{exemplo(t.name)}</code></p>
+                <p className="muted"><code>{exemplo(t.name)}</code> · só as primeiras linhas, não a tabela inteira</p>
                 {ex === undefined ? <p className="muted">Carregando exemplo…</p>
                   : typeof ex === 'string' ? <p className="error">{ex}</p>
                   : <ResultTable result={ex} />}
