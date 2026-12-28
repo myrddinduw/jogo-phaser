@@ -31,6 +31,7 @@ consulta_oficial: |
   JOIN transacoes b ON b.conta_id = a.conta_id AND b.data_transacao = a.data_transacao AND b.cidade > a.cidade
   WHERE a.tipo = 'saque' AND b.tipo = 'saque'
   ORDER BY a.conta_id, a.data_transacao, a.cidade, b.cidade
+sem_diff: true
 correcao:
   ordem: true
 reflexao: Que duas coisas a condição b.cidade > a.cidade resolve de uma vez?

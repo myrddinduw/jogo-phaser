@@ -39,6 +39,7 @@ etapas:
       WHERE campanha_id = 5
       GROUP BY segmento, canal
       ORDER BY segmento, canal
+    sem_diff: true
     correcao:
       tolerancia: 0.1
 explicacao: |

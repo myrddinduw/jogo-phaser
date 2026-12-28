@@ -28,6 +28,7 @@ consulta_oficial: |
   GROUP BY cpf_mascarado
   HAVING COUNT(*) > 1
   ORDER BY cpf_mascarado
+sem_diff: true
 correcao:
   anti_decoreba: true
 reflexao: Por que COUNT(*) > 1 vai no HAVING e não no WHERE?

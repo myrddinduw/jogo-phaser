@@ -152,10 +152,30 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   await typeSql(desk, "SELECT id, nome, renda_mensal FROM clientes WHERE segmento = 'varejo' ORDER BY renda_mensal DESC, id LIMIT 10");
   await desk.click('text=Entregar resposta');
   await desk.waitForSelector('.verdict.wrong', { timeout: 60000 });
+  // Amostra da diferença (E2), na base de treino: até 3 linhas que sobram (da sua resposta) e até 3 que faltam (da
+  // oficial); fora da amostra "Linhas que faltam", nenhuma linha do esperado aparece.
+  const veredito = await desk.locator('.verdict.wrong').innerText();
+  check(veredito.includes('Linhas que sobram na sua resposta') && veredito.includes('Linhas que faltam'),
+    'erro de propósito no d1-02 mostra a amostra "Linhas que sobram na sua resposta" / "Linhas que faltam"');
+  const tabelasDiff = desk.locator('.diff-erro .result');
+  check(await tabelasDiff.count() === 2, 'amostra com as duas tabelas (sobram e faltam)');
+  const sobram = await tabelasDiff.nth(0).locator('tbody tr').count();
+  const faltamRendas = await tabelasDiff.nth(1).locator('tbody tr td:nth-child(3)').allInnerTexts();
+  check(sobram === 3 && faltamRendas.length === 3, `no máximo 3 linhas de cada lado (sobram ${sobram}, faltam ${faltamRendas.length})`);
+  check(JSON.stringify(faltamRendas) === JSON.stringify(rendasEsperadas.slice(0, 3)), 'as linhas que faltam são as 3 primeiras da oficial');
+  check(/de 10 linhas/.test(await tabelasDiff.nth(1).innerText()), 'a amostra diz quantas faltam no total');
   const pagina = await desk.locator('body').innerText();
-  const vazou = rendasEsperadas.filter((r) => pagina.includes(r));
-  check(vazou.length === 0, `diagnóstico não mostra nenhuma linha do esperado (vazou: ${JSON.stringify(vazou)})`);
-  check(/sobra/.test(await desk.locator('.verdict.wrong').innerText()), 'diagnóstico mostra as linhas que sobram do seu resultado');
+  const vazou = rendasEsperadas.slice(3).filter((r) => pagina.includes(r));
+  check(vazou.length === 0, `diagnóstico não mostra linha do esperado fora da amostra (vazou: ${JSON.stringify(vazou)})`);
+  check(/sobra/.test(veredito), 'diagnóstico mostra as linhas que sobram do seu resultado');
+
+  // Caso com sem_diff (d1-11, 5 linhas: duas amostras dariam a resposta inteira): o erro não traz amostra.
+  await openCase(desk, 'd1-11');
+  await typeSql(desk, "SELECT id, nome, segmento FROM clientes WHERE segmento = 'varejo' ORDER BY id");
+  await desk.click('text=Entregar resposta');
+  await desk.waitForSelector('.verdict.wrong', { timeout: 60000 });
+  check(await desk.locator('.diff-erro').count() === 0 && !(await desk.locator('.verdict.wrong').innerText()).includes('Linhas que faltam'),
+    'com sem_diff o erro não mostra a amostra da diferença');
 
   // Comandos recusados
   await typeSql(desk, 'DROP TABLE clientes');

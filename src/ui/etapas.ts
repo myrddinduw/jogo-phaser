@@ -14,7 +14,8 @@ export function etapasDoCaso(c: Pick<Case, 'pergunta' | 'consultaOficial' | 'cor
 }
 
 /**
- * O caso visto da etapa i. Etapa SQL: pergunta, consulta oficial e correção da etapa; o anti-decoreba é o do caso.
+ * O caso visto da etapa i. Etapa SQL: pergunta, consulta oficial e correção da etapa; o anti-decoreba é o do caso, e o
+ * sem_diff vale se estiver no caso ou na etapa.
  * Etapa de escolha (missões): vira um caso `logica` sem confiança nem tempo, com id próprio (`m-01-e2`) só para a
  * semente do embaralhamento das opções; a tela grava sempre no id original do caso.
  */
@@ -28,7 +29,11 @@ export function casoDaEtapa(c: Case, i: number): Case {
       pedirConfianca: false, tempoLimite: undefined,
     };
   }
-  return { ...c, pergunta: e.pergunta, consultaOficial: e.consultaOficial, correcao: { ...e.correcao, antiDecoreba: c.correcao.antiDecoreba } };
+  const semDiff = c.semDiff === true || e.semDiff === true;
+  return {
+    ...c, pergunta: e.pergunta, consultaOficial: e.consultaOficial, correcao: { ...e.correcao, antiDecoreba: c.correcao.antiDecoreba },
+    ...(semDiff ? { semDiff } : {}),
+  };
 }
 
 /** Consultas oficiais das etapas SQL (as de escolha não têm). */
