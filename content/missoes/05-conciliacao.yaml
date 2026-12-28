@@ -52,7 +52,7 @@ etapas:
     pergunta: "A diferença é a soma das duas causas. O que você pede para o fechamento bater?"
     opcoes:
       - Lançar na área um ajuste de R$ 6.179,28 para zerar a diferença do fechamento.
-      - "Corrigir a divisão das parcelas (o resto vai na última) e conciliar estornos pela data contábil."
+      - "Dividir as parcelas pela regra do Aurora (resto na última) e conciliar estornos pela data contábil."
       - Arredondar os valores do razão para bater com a soma das parcelas da área.
       - Tirar os estornos do razão até eles chegarem à área, para as datas baterem.
     resposta: 1
@@ -62,8 +62,9 @@ etapas:
       3: "O estorno aconteceu em dezembro e a data contábil manda. Tirar o estorno do razão faria o razão errar para bater com a área."
     explicacao: |
       Ao dividir uma compra, cada parcela é arredondada ao centavo e a soma pode passar ou faltar: o resto do
-      arredondamento vai na última parcela, e a soma volta a dar o valor da compra. O estorno entra no mês da data
-      contábil, 31 de dezembro, mesmo que o arquivo tenha chegado à área em 1º de janeiro.
+      arredondamento vai na última parcela, pela regra combinada do Aurora (cada emissor define a sua), e a soma volta
+      a dar o valor da compra. O estorno entra no mês da data contábil, 31 de dezembro, mesmo que o arquivo tenha
+      chegado à área em 1º de janeiro.
 explicacao: |
   Duas causas somam a diferença. Em 23 compras parceladas, a soma das parcelas passa ou falta centavos do valor do
   razão (na compra 59, 328,34 contra 328,33): no total, R$ 0,15 a mais na área. E 2 estornos, das compras 750 e

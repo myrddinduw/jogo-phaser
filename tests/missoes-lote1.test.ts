@@ -80,7 +80,7 @@ describe('m-01: pedido de acesso', () => {
     const c = missao('m-01');
     expect(texto(c)).not.toMatch(/CPF aberto/i);
     expect(c.historia).toMatch(/CPF, nome e telefone/);
-    expect(escolha(c, 1).pergunta).toBe('Que tabela você libera para Marketing contar, por UF, os clientes alta_renda que aceitam contato?');
+    expect(escolha(c, 1).pergunta).toBe('Que tabela você recomenda liberar para Marketing contar, por UF, os clientes alta_renda que aceitam contato?');
   });
   it('números citados batem com a semente 1: 86 clientes alta_renda, 52 aceitam contato', async () => {
     const t = texto(missao('m-01'));
@@ -94,6 +94,36 @@ describe('m-01: pedido de acesso', () => {
     const analitica = 'SELECT segmento, uf, clientes, aceitam_contato FROM analitica_clientes_segmento ORDER BY segmento, uf';
     for (const db of [A, B]) expect(await linhas(db, analitica)).toEqual(await linhas(db, porTratada));
     expect(await um(B, `SELECT COUNT(*) FROM tratada_clientes_contato WHERE segmento = 'alta_renda' AND aceita_contato`)).toBe('40');
+  });
+});
+
+describe('realismo do texto (lote 1)', () => {
+  it('m-01: você analisa e recomenda; quem aprova é Cadastro, a área dona do dado', () => {
+    const c = missao('m-01');
+    expect(c.historia).toMatch(/Cadastro/);
+    expect(c.historia).toMatch(/dona do dado/);
+    expect(c.historia).not.toMatch(/você responde aos pedidos/);
+    expect(c.pergunta).toMatch(/recomend/i);
+    for (const e of c.etapas!) expect(e.pergunta, e.titulo).toMatch(/recomend/i);
+    // nenhuma opção põe você aprovando ou liberando por conta própria
+    for (const e of c.etapas!) if (e.tipo === 'escolha') for (const o of e.opcoes) expect(o).not.toMatch(/^(Libera|Nega|Pergunta) /);
+  });
+  it('m-01: agregado pede tamanho mínimo de célula, e o cliente_id continua sendo dado pessoal', () => {
+    const t = texto(missao('m-01'));
+    expect(t).not.toMatch(/não expõe ninguém|sem expor ninguém/);
+    expect(t).toMatch(/contagem (muito )?pequena/);
+    expect(t).toMatch(/cliente_id (ainda |continua )?(é|sendo) dado pessoal/);
+  });
+  it('m-02: o painel cobre o banco inteiro; as tabelas do banco de treinamento são uma amostra', () => {
+    const t = texto(missao('m-02'));
+    expect(t).toMatch(/analitica_pix_diario cobre o banco inteiro/);
+    expect(t).toMatch(/todas as agências/);
+    expect(t).toMatch(/banco de treinamento [^.]*amostra/);
+  });
+  it('m-03: o relatório lia direto da bruta por um atalho antigo, e a decisão certa passa a ler da tratada', () => {
+    const c = missao('m-03');
+    expect(c.historia).toMatch(/atalho antigo/);
+    expect(escolha(c, 1).opcoes[escolha(c, 1).resposta]).toMatch(/camada tratada/);
   });
 });
 

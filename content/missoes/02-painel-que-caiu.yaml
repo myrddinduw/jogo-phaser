@@ -16,6 +16,7 @@ historia: |
   montada por lotes, e cada lote fica registrado em controle_cargas. Antes de responder, você confere a carga.
 pergunta: Descubra se a queda do painel é real ou se a carga do dia ficou incompleta.
 pistas:
+  - analitica_pix_diario cobre o banco inteiro, todas as agências; as tabelas do banco de treinamento (clientes, contas, transacoes) são uma amostra.
   - Em controle_cargas, a coluna tabela diz qual tabela o lote alimenta, e status diz como o lote terminou.
   - "Um dia completo de analitica_pix_diario tem 5 lotes com status = 'concluida'."
 dicas:

@@ -35,7 +35,7 @@ etapas:
       3: Não tem ligação direta com o atraso de quem contratou.
   - tipo: estimativa
     pergunta: |
-      O banco tem 900 contratos de empréstimo. Se a inadimplência saudável para crédito pessoal fica perto de 4%,
+      O banco tem 900 contratos de empréstimo. Se a inadimplência ficasse na meta interna do Aurora, que é 4%,
       quantos contratos inadimplentes você esperaria?
     unidade: contratos
     faixa: [25, 50]

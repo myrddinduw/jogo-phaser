@@ -19,7 +19,7 @@ pergunta: |
   Quais linhas de bruta_pix_carga quebram as regras de qualidade (código repetido, data impossível, conta que não
   existe) e o que fazer com cada uma?
 pistas:
-  - "codigo_pix identifica um Pix: o mesmo código duas vezes no arquivo é a mesma transação."
+  - "codigo_pix é o identificador do Pix: o mesmo código duas vezes no arquivo é a mesma transação."
   - O arquivo é da carga de 16 de dezembro de 2024; um movimento depois dessa data ainda não aconteceu.
   - A coluna conta_id de bruta_pix_carga aponta para a coluna id de contas.
 dicas:

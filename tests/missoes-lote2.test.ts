@@ -114,6 +114,19 @@ describe('missões, lote 2: textos', () => {
   });
 });
 
+describe('missões, lote 2: realismo do texto', () => {
+  it('m-04: a pista chama codigo_pix de identificador do Pix, sem afirmar formato', () => {
+    const p = missao('m-04').pistas[0];
+    expect(p).toMatch(/^codigo_pix é o identificador do Pix/);
+    expect(p).not.toMatch(/caracteres|letras|formato/);
+  });
+  it('m-05: o resto na última parcela é regra combinada do Aurora, não universal', () => {
+    const t = texto(missao('m-05'));
+    for (const trecho of t.match(/[^.]*resto[^.]*última[^.]*/g) ?? []) expect(trecho).toMatch(/regra combinada do Aurora|regra do Aurora/);
+    expect(t).toMatch(/regra combinada do Aurora/);
+  });
+});
+
 /**
  * Cada número que aparece nos textos (códigos PIX-… e o chamado fora) e onde ele é conferido. Um número novo no
  * texto sem linha aqui faz o teste "todo número do texto está conferido" falhar.

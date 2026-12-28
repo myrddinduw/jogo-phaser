@@ -291,7 +291,7 @@ const NUMEROS: Record<string, [trecho: string, c: Conferencia][]> = {
   'banco-inadimplencia': [
     // estimativa
     ['900 contratos', ['SELECT count(*) FROM ban_emprestimos', ['900']]],
-    ['perto de 4%', 'premissa da estimativa'],
+    ['meta interna do Aurora, que é 4%', 'premissa da estimativa: meta interna do banco, não número de mercado'],
     ['900 ×', ['SELECT count(*) FROM ban_emprestimos', ['900']]],
     ['4% = 36', 'conta da estimativa'],
     ['4 canais', ['SELECT count(DISTINCT canal) FROM ban_emprestimos', ['4']]],
@@ -459,6 +459,11 @@ describe('Sala de Cases: padrões plantados, com contagem exata nas sementes 1 e
   it('varejo: a perfumaria da Shopping Norte quase some em agosto e setembro', async () => {
     await nas("SELECT count(*) FROM var_vendas WHERE loja_id = 1 AND categoria = 'perfumaria' AND mes >= '2024-08'", ['4'], ['4']);
     await nas("SELECT min(n) FROM (SELECT count(*) AS n FROM var_vendas WHERE NOT (loja_id = 1 AND categoria = 'perfumaria' AND mes >= '2024-08') GROUP BY loja_id, mes, categoria) x", ['8'], ['8']);
+  });
+  it('banco: a premissa da estimativa é a meta interna do Aurora, não um número de mercado', () => {
+    const e = selecaoCaseById('banco-inadimplencia')!.etapas[2];
+    expect(e.pergunta).toMatch(/meta interna do Aurora/);
+    expect(e.pergunta).not.toMatch(/saudável|mercado/);
   });
   it('números das estimativas que são dados da base: 900 contratos (banco) e 1,7 milhão de t no Nordeste (cimento)', async () => {
     await nas('SELECT count(*) FROM ban_emprestimos', ['900'], ['900']);
