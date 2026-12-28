@@ -11,7 +11,8 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `npm run e2e` — build + testes de ponta a ponta no Chromium (computador e celular): `tests/e2e/smoke.cjs` (casos do D1, do D2 e do D3: d2-14 e d3-15 em duas etapas, Câmara trancada e aberta no
   mapa, d3-02 com duas mini-tabelas no celular, trava do produto acidental; missões de dados: Portal fechado e "Missão
   não encontrada" sem progresso, seção da Home, m-02 inteira no computador e "Próxima missão →", última decisão do
-  m-04 revelada, m-01 só de escolha no celular sem `.wasm`) e
+  m-04 revelada, m-01 só de escolha no celular sem `.wasm`; trilha expressa: seção da Home, `#/expressa`, x-01 resolvido
+  fora da revisão e a trilha com 📌 no celular sem `.wasm`) e
   `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve) e
   `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas, menu Iniciar, alvos de toque do Clássico e o expediente completo em 1280×720 e 1920×1080 nos três
   temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Relatório, crachá
@@ -94,6 +95,12 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
 - `src/ui/selecao/` — telas da Trilha (`#/selecao`), todas carregadas sob demanda: Centro, `testes/`, `cases/`,
   `entrevista/` e `revisao/` (itens `apt:` e `tec:` na Revisão)
 - `content/d<N>/*.yaml` — casos; `content/conceitos/d<N>.yaml` — cartões de conceito; `content/nivelamento/d<N>.yaml` — nivelamento
+- `content/expressa/*.yaml` — Trilha expressa de entrevista (`allExpressa`, `expressaById`, `parseExpressa` em
+  `src/content/expressa.ts`; ids `x-NN`, fora de `allCases()`): janelas, CTE e datas para teste técnico; seção na Home e
+  lista em `#/expressa` (`src/ui/expressa/`), cada caso na `CaseScreen` em `#/caso/x-NN`; não abre andar, não entra na
+  revisão espaçada (`recordResult`/`migrarRevisoes`) e não tem janela no AuroraOS (nem link no Centro de Seleção, que
+  também abre na Intranet RH). Cartões em `content/conceitos/expressa.yaml`, cada um no andar em que o conceito vai
+  morar (`distrito` por cartão): para os casos x-NN contarem no domínio do D4–D6, some `allExpressa()` aos casos
 - `content/missoes/*.yaml` — missões de dados (`allMissoes`, `missaoById`; fora de `allCases()`); telas em
   `src/ui/missoes/` (`#/missoes`, `#/missao/<id>`; decisões puras em `telaDeMissao.ts`, inclusive
   `estadoDaTelaDeMissao`, que o Pipeline também usa)
@@ -153,6 +160,11 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    Opcionais: `pistas`, `alternativa`, `chefe: true`, `reflexao` (pergunta de autoexplicação depois do acerto;
    todo caso do D1 tem), `dificuldade` (1–3), `minutos`, `area` (obrigatória do Distrito 2 em diante; lista em
    `AREAS`), `permite_duckdb: true` (sintaxe só do DuckDB; a `explicacao` precisa citar a diferença).
+   `resumo_modelo` (só nos chefes d1-15, d2-18, d3-18 e nas missões m-02 e m-05, que o exigem): até 3 frases — o
+   que achou, quanto, o que recomenda —, mostrado depois que quem joga escreve o "Resumo para a gestão" opcional
+   (`src/ui/ResumoParaGestao.tsx`, lógica em `src/ui/resumoGestao.ts`; o texto fica em `Progress.resumos`, mescla pelo
+   mais recente por item, `resumosEscritos(p)` em `src/progress/resumos.ts`); cada número dele com uma consulta em
+   `tests/resumoModelo.test.ts`.
 3. Campos por tipo:
    - investigacao / dados-sujos: `consulta_oficial`; `correcao` (`ordem`, `tolerancia`, `nomes_colunas`,
      `anti_decoreba`); `permite_vazio: true` se o resultado certo pode ser vazio; `sem_diff: true` (no caso ou na
@@ -228,8 +240,21 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    `tests/embaralhamento.test.ts`. Nos e2e (`smoke.cjs`, `os.cjs`) as respostas vêm dos YAML: consultas digitadas e
    opções tocadas pelo texto.
 
+## Como criar um caso da trilha expressa
+1. Um YAML em `content/expressa/` (nome `NN-titulo-curto.yaml`), formato de caso `investigacao` com `id` `x-NN`,
+   `distrito: 0`, `ordem` = NN e `area` escrita; `parseExpressa` recusa o resto. Só aqui a consulta oficial pode ter
+   CTE, subconsulta e função de janela; continuam proibidos `SELECT *`, vírgula no FROM, USING, NATURAL, RIGHT, FULL,
+   SEMI/ANTI, ASOF, POSITIONAL, QUALIFY e LIMIT (top N por grupo é com ROW_NUMBER), e todo JOIN tem `ON` e apelidos.
+2. Só tabelas do banco de treinamento (nada de camada), `ORDER BY` com desempate, `anti_decoreba: true` (a cópia
+   decorada de consulta com WITH vai pelo caminho VALUES), `sem_diff` com 4 a 6 linhas, 3 dicas, `reflexao` e uma
+   explicação que ensina; o dialeto (Oracle, SQL Server, PostgreSQL) só nos casos em que a sintaxe muda.
+3. Testes: `tests/expressa.test.ts` (formato, regras de SQL, sementes 1 e 2, base embaralhada, texto, progresso,
+   rota e telas; fixa a lista dos casos com dialeto) e os números de cada texto em `tests/expressa-lote1.test.ts`
+   (x-01 a x-04) ou `tests/expressa-lote2.test.ts` (x-05 a x-08, que também fixa a lista), com o padrão nas sementes 1 e 2.
+
 ## Como criar um cartão de conceito
-1. Os cartões ficam em `content/conceitos/d<N>.yaml` (`distrito` + lista `cartoes`); formato comentado em
+1. Os cartões ficam em `content/conceitos/d<N>.yaml` (`distrito` + lista `cartoes`; um cartão pode trazer o próprio
+   `distrito`, como em `expressa.yaml`); formato comentado em
    `src/content/concepts.ts`. O `id` do cartão é o mesmo texto usado em `conceitos` dos casos.
 2. Campos: `titulo`, `resumo` (no máximo 4 frases), `exemplo_resolvido` (`consulta`, `tabela_mini` com nome em
    `_mini`, `resultado` no mesmo texto das opções de prever-saida, como `"1, Ana | 2, NULL"`, e `comentario`;

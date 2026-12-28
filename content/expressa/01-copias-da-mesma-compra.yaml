@@ -1,0 +1,49 @@
+id: x-01
+distrito: 0
+ordem: 1
+titulo: Cópias da mesma compra
+tipo: investigacao
+conceitos: [row-number, cte]
+area: cartoes
+dificuldade: 2
+minutos: 10
+historia: |
+  Quase todo teste técnico de dados tem esta pergunta: "a tabela tem linhas repetidas; como você fica com uma e
+  separa as cópias?". Quem entrevista quer ver ROW_NUMBER. No Banco Aurora, a mesma compra no crédito às vezes chega
+  duas vezes em cartoes_transacoes, com outro id.
+pergunta: |
+  Uma compra repetida tem o mesmo cartao_id, estabelecimento_id, data_compra e valor. Fica a linha de menor id; as
+  outras são cópias. Liste id, cartao_id, data_compra e valor das cópias, em ordem de id.
+pistas:
+  - As quatro colunas juntas dizem que é a mesma compra; o id é o que muda.
+  - O WHERE não enxerga uma função de janela da mesma consulta. Numere numa CTE e filtre na consulta de fora.
+dicas:
+  - Numere as linhas de cada compra repetida (o grupo é a combinação das quatro colunas) e fique com as de número maior que 1.
+  - ROW_NUMBER() OVER (PARTITION BY … ORDER BY t.id) dá 1 à linha de menor id de cada grupo e 2, 3… às outras. Como o WHERE não enxerga a janela, ela vai numa CTE.
+  - "WITH numeradas AS (SELECT t.id, t.cartao_id, t.data_compra, t.valor, ROW_NUMBER() OVER (PARTITION BY t.cartao_id, t.estabelecimento_id, t.data_compra, t.valor ORDER BY t.id) AS n FROM cartoes_transacoes t) SELECT id, cartao_id, data_compra, valor FROM numeradas WHERE … ORDER BY id"
+consulta_oficial: |
+  WITH numeradas AS (
+    SELECT t.id, t.cartao_id, t.data_compra, t.valor,
+           ROW_NUMBER() OVER (PARTITION BY t.cartao_id, t.estabelecimento_id, t.data_compra, t.valor ORDER BY t.id) AS n
+    FROM cartoes_transacoes t
+  )
+  SELECT id, cartao_id, data_compra, valor
+  FROM numeradas
+  WHERE n > 1
+  ORDER BY id
+correcao:
+  ordem: true
+  anti_decoreba: true
+# 5 linhas na base de treino: duas amostras do erro mostrariam a resposta inteira.
+sem_diff: true
+explicacao: |
+  Na base de treino são 5 cópias (ids 1096 a 1100), uma para cada compra repetida: a 1099, por exemplo, repete a 392,
+  do cartão 62, de R$ 93,93 em 29/08/2024. ROW_NUMBER não junta linhas como o GROUP BY: ele numera cada linha dentro
+  do grupo do PARTITION BY, na ordem do ORDER BY de dentro do OVER. Com ORDER BY t.id, a original (menor id) fica com 1
+  e as cópias com 2 em diante. GROUP BY com HAVING COUNT(*) > 1 só diz quais compras repetem; para apagar as cópias,
+  você precisa dos ids delas, e é isso que o ROW_NUMBER entrega. No PARTITION BY, dois NULL caem no mesmo grupo
+  (diferente do = de um JOIN), então compras sem estabelecimento também se agrupam.
+  Dialeto: ROW_NUMBER e CTE são iguais no Oracle, no SQL Server e no PostgreSQL. O DuckDB aceita QUALIFY n > 1 sem a
+  CTE, mas esses três não têm QUALIFY. No SQL Server dá para apagar pela própria CTE (WITH numeradas AS (…) DELETE
+  FROM numeradas WHERE n > 1); no PostgreSQL e no Oracle, o DELETE usa os ids que esta consulta lista.
+reflexao: Por que o ORDER BY de dentro do OVER precisa terminar numa coluna única para a deduplicação dar sempre o mesmo resultado?

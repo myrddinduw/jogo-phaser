@@ -1,0 +1,41 @@
+id: x-02
+distrito: 0
+ordem: 2
+titulo: Ranking das agências
+tipo: investigacao
+conceitos: [rank-dense-rank]
+area: atendimento
+dificuldade: 2
+minutos: 8
+historia: |
+  A diretoria de rede quer o ranking das agências pelo número de clientes para o relatório do trimestre. Em teste
+  técnico, a pergunta costuma pedir RANK e DENSE_RANK lado a lado: o que interessa é o que acontece no empate.
+pergunta: |
+  Para cada agência, mostre o nome, o número de clientes (clientes), a posição pelo RANK (posicao_rank) e a posição
+  pelo DENSE_RANK (posicao_dense); mais clientes = 1º lugar. Ordene pela posição do RANK e, no empate, pelo nome.
+pistas:
+  - clientes.agencia_id aponta para agencias.id.
+  - A função de janela pode ordenar por uma agregação, como RANK() OVER (ORDER BY COUNT(c.id) DESC).
+dicas:
+  - Conte os clientes por agência com GROUP BY e, na mesma consulta, dê a posição de cada agência pela contagem.
+  - RANK pula posições depois de um empate (1, 2, 2, 4); DENSE_RANK não pula (1, 2, 2, 3). As duas aceitam COUNT(c.id) no ORDER BY do OVER, porque a janela roda depois do GROUP BY.
+  - "SELECT a.nome, COUNT(c.id) AS clientes, RANK() OVER (ORDER BY COUNT(c.id) DESC) AS posicao_rank, DENSE_RANK() OVER (…) AS posicao_dense FROM agencias a JOIN clientes c ON c.agencia_id = a.id GROUP BY a.id, a.nome ORDER BY …"
+consulta_oficial: |
+  SELECT a.nome, COUNT(c.id) AS clientes,
+         RANK() OVER (ORDER BY COUNT(c.id) DESC) AS posicao_rank,
+         DENSE_RANK() OVER (ORDER BY COUNT(c.id) DESC) AS posicao_dense
+  FROM agencias a
+  JOIN clientes c ON c.agencia_id = a.id
+  GROUP BY a.id, a.nome
+  ORDER BY posicao_rank, a.nome
+correcao:
+  ordem: true
+  anti_decoreba: true
+explicacao: |
+  Na base de treino, Porto Alegre lidera com 32 clientes. Niterói e Rio de Janeiro empatam com 29 e as duas ficam em
+  2º. Depois vêm Recife, Salvador e São Paulo, com 27: no RANK elas são 4ª, porque três agências vieram antes; no
+  DENSE_RANK são 3ª, porque só dois números de clientes vieram antes. No fim, Campinas, com 14, é 12ª no RANK e 8ª no
+  DENSE_RANK. A função de janela roda depois do GROUP BY, por isso o OVER pode ordenar por COUNT(c.id) sem CTE.
+  ROW_NUMBER aqui daria posições diferentes a Niterói e Rio de Janeiro sem motivo nenhum; num relatório, empate
+  precisa aparecer como empate. O desempate pelo nome no ORDER BY final só arruma a leitura, não muda a posição.
+reflexao: Se o pedido fosse "as 3 agências com mais clientes", quantas linhas entrariam com posicao_rank <= 3 e quantas com posicao_dense <= 3?

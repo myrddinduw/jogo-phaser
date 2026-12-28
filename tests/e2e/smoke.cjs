@@ -1,6 +1,7 @@
 // Teste de ponta a ponta no Chromium headless (o e2e o roda sobre scripts/servidor-netlify.cjs, com a CSP do netlify.toml): D1, D2 (d2-14 em etapas) e D3
 // (Câmara trancada e aberta, mapa, d3-03, trava de linhas, d3-15 em etapas, d3-02 com duas mini-tabelas no celular) e as
-// missões de dados (Portal fechado, "Missão não encontrada", seção da Home, missão só de escolha no celular).
+// missões de dados (Portal fechado, "Missão não encontrada", seção da Home, missão só de escolha no celular) e a trilha
+// expressa de entrevista (seção da Home, #/expressa, x-01 resolvido, 📌 no celular sem .wasm).
 const fs = require('fs');
 const { chromium } = require('playwright');
 const { parse: parseYaml } = require('yaml');
@@ -437,6 +438,30 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   const recD315 = await d3.evaluate((k) => JSON.parse(localStorage.getItem(k)).records['d3-15'], STORAGE_KEY);
   check(recD315?.solved === true, 'd3-15 resolvido na etapa 2');
 
+  // Resumo para a gestão (E4) no chefe d3-18: campo opcional depois do acerto; ao enviar, a lista de conferência e o
+  // resumo-modelo do YAML; o texto fica no progresso e as estrelas não mudam.
+  const D3_18 = parseYaml(fs.readFileSync('content/d3/18-chefe-conciliacao.yaml', 'utf8'));
+  await openCase(d3, 'd3-18');
+  await typeSql(d3, D3_18.consulta_oficial.trim());
+  await entregarPrevendo(d3, '2–10');
+  await d3.waitForSelector('text=Caso resolvido', { timeout: 90000 });
+  await d3.waitForSelector('.resumo-gestao textarea');
+  check((await d3.locator('.resumo-gestao h4').innerText()).includes('Resumo para a gestão (3 frases)'), 'd3-18: depois do acerto aparece o campo "Resumo para a gestão (3 frases)"');
+  const estrelasD318 = await d3.evaluate((k) => JSON.parse(localStorage.getItem(k)).records['d3-18'], STORAGE_KEY);
+  const MEU_RESUMO = '6 compras não batem com o liquidado. Faltam R$ 5.227,16. Recomendo cobrar a bandeira.';
+  await d3.fill('.resumo-gestao textarea', MEU_RESUMO);
+  await d3.click('.resumo-gestao >> text=Enviar resumo');
+  await d3.waitForSelector('.resumo-gestao-modelo');
+  const modeloNaTela = await d3.locator('.resumo-gestao-modelo').innerText();
+  check(modeloNaTela.includes('R$ 5.227,16') && modeloNaTela.startsWith('Das 990 compras aprovadas'), `d3-18: o resumo-modelo do YAML aparece depois de enviar (${modeloNaTela.slice(0, 60)}…)`);
+  check(await d3.locator('.resumo-gestao-item').count() === 4, 'd3-18: lista de conferência com 4 itens');
+  await d3.locator('.resumo-gestao-item input').nth(2).check();
+  await d3.waitForTimeout(200);
+  const salvoD318 = await d3.evaluate((k) => JSON.parse(localStorage.getItem(k)), STORAGE_KEY);
+  check(salvoD318.resumos?.['d3-18']?.texto === MEU_RESUMO && salvoD318.resumos['d3-18'].conferencia?.[2] === true,
+    'd3-18: o resumo escrito e a marca da conferência ficam no progresso');
+  check(JSON.stringify(salvoD318.records['d3-18']) === JSON.stringify(estrelasD318), 'd3-18: escrever o resumo não muda o registro nem as estrelas');
+
   await d3.goto(BASE + '#/nivelamento/3');
   await d3.waitForSelector('text=Nivelamento: Câmara de Compensação');
   await d3.click('text=Começar');
@@ -595,6 +620,52 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
     `painel de tabelas: antes das missões, só o banco de treinamento (${tabelasPainel.join(', ')})`);
   await fase2bCtx.close();
   await fase3Ctx.close();
+
+  // Trilha expressa de entrevista (content/expressa): seção da Home sem progresso nenhum, lista em #/expressa, x-01
+  // resolvido com a consulta do YAML (fica fora da revisão) e, no celular, a trilha toda com 📌 para o computador.
+  const EXPRESSA = fs.readdirSync('content/expressa').filter((f) => f.endsWith('.yaml')).sort()
+    .map((f) => parseYaml(fs.readFileSync(`content/expressa/${f}`, 'utf8')));
+  const expCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const exp = await expCtx.newPage();
+  watch(exp);
+  await exp.goto(BASE + '#/');
+  await exp.waitForSelector('#expressa');
+  check((await exp.locator('#expressa h2').innerText()).includes('Trilha expressa de entrevista')
+    && (await exp.locator('#expressa').innerText()).includes(`0 de ${EXPRESSA.length} casos resolvidos`), 'Home: seção da trilha expressa aberta sem progresso');
+  await exp.click('#expressa >> text=Abrir a trilha expressa');
+  await exp.waitForSelector('.expressa-lista');
+  check(exp.url().endsWith('#/expressa') && await exp.locator('.expressa-lista li').count() === EXPRESSA.length,
+    `#/expressa lista os ${EXPRESSA.length} casos`);
+  await exp.locator('.expressa-lista a').first().click();
+  await exp.waitForSelector('.case');
+  const titulosX = [];
+  const entendiX = exp.locator('text=Entendi, ir para o caso');
+  while (await entendiX.count()) { titulosX.push(await exp.locator('.concept h3').innerText()); await entendiX.click(); await exp.waitForTimeout(50); }
+  check(exp.url().endsWith('#/caso/' + EXPRESSA[0].id) && titulosX.includes('ROW_NUMBER, numerar dentro do grupo'),
+    `${EXPRESSA[0].id} abre com o cartão de ROW_NUMBER (${titulosX.join(' | ')})`);
+  check((await exp.locator('.case-head').innerText()).includes('Trilha expressa de entrevista · Caso 1 de 8'), `${EXPRESSA[0].id}: cabeçalho da trilha`);
+  await typeSql(exp, EXPRESSA[0].consulta_oficial.replace(/\s+/g, ' ').trim());
+  await entregarPrevendo(exp, '2–10');
+  await exp.waitForSelector('text=Caso resolvido', { timeout: 90000 });
+  const recX = await exp.evaluate(([k, id]) => { const p = JSON.parse(localStorage.getItem(k)); return { r: p.records[id], rev: p.reviews[id] }; }, [STORAGE_KEY, EXPRESSA[0].id]);
+  check(recX.r?.solved === true && !recX.rev, `${EXPRESSA[0].id} resolvido com a consulta do YAML, sem entrar na revisão`);
+  check(await exp.locator('a:has-text("Próximo caso")').getAttribute('href') === '#/caso/' + EXPRESSA[1].id, `${EXPRESSA[0].id}: "Próximo caso →" segue na trilha`);
+  await expCtx.close();
+
+  const expCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const expCel = await expCelCtx.newPage();
+  watch(expCel);
+  const pesadosExpressa = [];
+  expCel.on('request', (r) => { const u = r.url(); if (/\.wasm(\?|$)/.test(u) || /CityMap|duckBrowser|duckdb|InvestigationChallenge|phaser|codemirror/i.test(u)) pesadosExpressa.push(u); });
+  await expCel.goto(BASE + '#/expressa');
+  await expCel.waitForSelector('.app.light .expressa-lista');
+  const linhasX = await expCel.locator('.expressa-lista li').allInnerTexts();
+  check(linhasX.length === EXPRESSA.length && linhasX.every((t) => t.includes('📌 para o computador')), 'celular: a trilha expressa inteira fica com 📌 para o computador');
+  await expCel.goto(BASE + '#/caso/' + EXPRESSA[0].id);
+  await expCel.waitForSelector('.desktop-only');
+  check((await expCel.locator('.desktop-only').innerText()).includes('Este caso é para o computador'), `celular: ${EXPRESSA[0].id} mostra o aviso de computador`);
+  check(pesadosExpressa.length === 0, `celular: a trilha expressa no modo leve não baixa .wasm, DuckDB nem editor (${pesadosExpressa.join(', ')})`);
+  await expCelCtx.close();
 
   // Celular (modo leve) na fase 3: missão só de escolha joga inteira, sem baixar .wasm; errar duas vezes revela e segue.
   const missCelCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

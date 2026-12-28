@@ -43,3 +43,8 @@ correcao:
   ordem: true
   anti_decoreba: true
 reflexao: Por que COUNT(DISTINCT cidade) > 1, e não COUNT(*) > 1, separa o cartão clonado do saque legítimo?
+resumo_modelo: |
+  A regra achou 6 contas que sacaram em 2 cidades no mesmo dia, somando 12 saques e R$ 12.630,00.
+  São os sinais mais fortes de cartão clonado; contar só saques repetidos daria 14 dias, 8 deles legítimos, e
+  encheria a equipe de alarmes falsos.
+  Recomendo bloquear de forma preventiva os cartões dessas 6 contas, falar com os clientes e rodar a regra todo dia.

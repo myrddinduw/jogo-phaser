@@ -7,6 +7,8 @@ export type Route =
   /** Missões de dados (Portal de Dados): a lista em #/missoes e uma missão em #/missao/<id>. */
   | { name: 'missoes' }
   | { name: 'missao'; id: string }
+  /** Trilha expressa de entrevista (content/expressa); cada caso abre em #/caso/x-NN. */
+  | { name: 'expressa' }
   /** `item`: abre a fila nesse item (link do item da Trilha na Sessão de hoje), em #/revisao/<item>. */
   | { name: 'revisao'; item?: string }
   | { name: 'nivelamento'; distrito?: number }
@@ -20,7 +22,7 @@ export type Route =
   /** `sessao`: aberto pelo item da Trilha na Sessão de hoje (#/selecao/treino/<categoria>/sessao). */
   | { name: 'selecao-treino'; categoria: CategoriaAptidao; sessao?: true };
 
-const SIMPLE = ['revisao', 'nivelamento', 'perfil', 'missoes'] as const;
+const SIMPLE = ['revisao', 'nivelamento', 'perfil', 'missoes', 'expressa'] as const;
 
 /** Rotas da Trilha de Seleção (`#/selecao…`), todas carregadas sob demanda em `TelasSelecao`. */
 export const ehRotaDeSelecao = (r: Route): boolean => r.name.startsWith('selecao');

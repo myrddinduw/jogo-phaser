@@ -1,0 +1,46 @@
+id: x-08
+distrito: 0
+ordem: 8
+titulo: As 3 maiores rendas de cada agência
+tipo: investigacao
+conceitos: [top-n-por-grupo, row-number, cte]
+area: credito
+dificuldade: 3
+minutos: 12
+historia: |
+  O time de crédito vai oferecer um limite especial aos 3 clientes de maior renda de cada agência. É a pergunta do
+  "top N por grupo", que aparece em quase todo teste técnico de SQL: LIMIT sozinho não resolve.
+pergunta: |
+  Para cada agência, liste os 3 clientes de maior renda_mensal: agencia_id, a posição (posicao, de 1 a 3), o id do
+  cliente (cliente_id) e a renda_mensal. Em empate de renda, o menor id vem antes. Ordene por agência e posição.
+pistas:
+  - LIMIT 3 corta o resultado inteiro, não cada agência.
+  - O WHERE não enxerga uma função de janela da mesma consulta.
+dicas:
+  - Numere os clientes dentro de cada agência, da maior renda para a menor, e fique com os números 1 a 3.
+  - ROW_NUMBER() OVER (PARTITION BY c.agencia_id ORDER BY c.renda_mensal DESC, c.id) recomeça a contagem em cada agência. Numere numa CTE e filtre na consulta de fora.
+  - "WITH ordenados AS (SELECT c.agencia_id, c.id AS cliente_id, c.renda_mensal, ROW_NUMBER() OVER (PARTITION BY c.agencia_id ORDER BY c.renda_mensal DESC, c.id) AS posicao FROM clientes c) SELECT agencia_id, posicao, cliente_id, renda_mensal FROM ordenados WHERE … ORDER BY agencia_id, posicao"
+consulta_oficial: |
+  WITH ordenados AS (
+    SELECT c.agencia_id, c.id AS cliente_id, c.renda_mensal,
+           ROW_NUMBER() OVER (PARTITION BY c.agencia_id ORDER BY c.renda_mensal DESC, c.id) AS posicao
+    FROM clientes c
+  )
+  SELECT agencia_id, posicao, cliente_id, renda_mensal
+  FROM ordenados
+  WHERE posicao <= 3
+  ORDER BY agencia_id, posicao
+correcao:
+  ordem: true
+  anti_decoreba: true
+explicacao: |
+  Na base de treino são 36 linhas, 3 por agência. Na agência 3, os dois primeiros quase empatam: R$ 144.207,64
+  (cliente 160) e R$ 143.645,55 (cliente 99). LIMIT 3 daria só 3 linhas no banco todo, e GROUP BY com MAX daria só o
+  primeiro de cada agência. O PARTITION BY faz a contagem recomeçar em cada agência, e o filtro fica na consulta de
+  fora porque o WHERE roda antes da janela. ROW_NUMBER garante 3 por agência; se um empate na 3ª posição tivesse de
+  entrar, RANK() com posicao <= 3 traria mais de 3 linhas naquela agência.
+  Dialeto: a CTE com ROW_NUMBER é igual no Oracle, no SQL Server e no PostgreSQL. O DuckDB também aceita QUALIFY
+  posicao <= 3 sem a CTE, mas esses três não têm QUALIFY. No PostgreSQL e no Oracle, ORDER BY … DESC põe os NULL
+  primeiro; no SQL Server e no DuckDB, por último. Se a renda pudesse ser NULL, filtre antes ou escreva NULLS LAST
+  (que o SQL Server não tem).
+reflexao: O que muda no resultado se você trocar ROW_NUMBER por DENSE_RANK e houver duas rendas iguais em 2º lugar numa agência?

@@ -66,3 +66,8 @@ explicacao: |
   contra uma média de 9.965,6 nos dias anteriores. Os lotes 2 e 3 ficaram nao_executada na carga de 2024-12-17. Não
   houve queda de Pix: o painel mostrava um dia pela metade. Antes de explicar um número que caiu, confira se a carga
   rodou inteira.
+resumo_modelo: |
+  A queda do painel de Pix não é real: o dia 16 de dezembro teve só 3 dos 5 lotes de carga concluídos e por isso
+  mostra 5.849 Pix, contra a média de 9.965,6 nos 15 dias anteriores.
+  Quem olhasse só o painel concluiria que os clientes pararam de usar o Pix e poderia decidir mal sobre o aplicativo.
+  Recomendo reprocessar os 2 lotes que não rodaram e avisar Produtos de que o dia fica incompleto até lá.

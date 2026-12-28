@@ -6,7 +6,9 @@ import { eventsToRows, toRows } from '../src/progress/sync';
 import {
   cortar, LIMITE_BYTES_EVENTO, LIMITE_BYTES_PROGRESSO, LIMITE_LINHAS_PROGRESSO, LIMITES_HISTORIA, MAX_REFLEXAO, tamanhoNoBanco,
 } from '../src/progress/limites';
-import { allCases, allConceptCards, allMissoes } from '../src/content';
+import { allCases, allConceptCards, allExpressa, allMissoes } from '../src/content';
+import { salvarResumo } from '../src/progress/resumos';
+import { LIMITE_RESUMO } from '../src/ui/resumoGestao';
 import { cartoesTecnicos } from '../src/selecao/entrevista';
 import { CATEGORIAS } from '../src/aptidao/categorias';
 
@@ -80,6 +82,15 @@ describe('o app nunca grava na nuvem item maior que o limite da migração 003',
     for (const r of toRows(p, 'u1')) expect(tamanhoNoBanco(r.data), r.item_id).toBeLessThan(LIMITE_BYTES_PROGRESSO / 4);
   });
 
+  it('resumo para a gestão: o maior possível cabe e o corte não parte um emoji ao meio', () => {
+    const p = salvarResumo(emptyProgress(), 'd3-18', 'x' + pior(99999), new Date(ISO));
+    const [linha] = toRows(p, 'u1');
+    expect(linha.item_id).toBe('res:d3-18');
+    expect(tamanhoNoBanco(linha.data)).toBeLessThan(LIMITE_BYTES_PROGRESSO / 10);
+    const emoji = salvarResumo(emptyProgress(), 'd1-01', 'a'.repeat(LIMITE_RESUMO - 1) + '😀', new Date(ISO)).resumos!['d1-01'].texto;
+    expect(emoji).toBe('a'.repeat(LIMITE_RESUMO - 1));
+  });
+
   it('reflexão cortada em MAX_REFLEXAO e o maior evento possível cabe no limite dos eventos', () => {
     const conceitos = allConceptCards().map((c) => c.id).slice(0, 12);
     const acerto: ProgressEvent = {
@@ -106,9 +117,9 @@ describe('o app nunca grava na nuvem item maior que o limite da migração 003',
   });
 
   it('o conteúdo inteiro (registro e revisão de tudo) fica muito abaixo do limite de linhas por pessoa', () => {
-    const itens = allCases().length + allMissoes().length + cartoesTecnicos().length + CATEGORIAS.length;
-    // registro + revisão de cada item, nivelamento e promoções; o resto do limite fica para as histórias
-    expect(itens * 2 + 2).toBeLessThan(LIMITE_LINHAS_PROGRESSO / 5);
+    const itens = allCases().length + allMissoes().length + allExpressa().length + cartoesTecnicos().length + CATEGORIAS.length;
+    // registro, revisão e resumo para a gestão de cada item, nivelamento e promoções; o resto fica para as histórias
+    expect(itens * 3 + 2).toBeLessThan(LIMITE_LINHAS_PROGRESSO / 5);
   });
 });
 
