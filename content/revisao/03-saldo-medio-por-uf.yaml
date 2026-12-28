@@ -1,0 +1,70 @@
+id: r-03
+distrito: 0
+ordem: 3
+titulo: Saldo médio por UF
+tipo: revisar
+conceitos: [media-de-medias, cte]
+area: risco
+colega: colega de Risco
+dificuldade: 3
+minutos: 7
+historia: |
+  Colega de Risco montou o saldo médio por conta em cada UF para um relatório de concentração. A consulta primeiro
+  resume cada agência numa CTE e depois junta as agências da mesma UF. Os números de quase todas as UFs batem com a
+  conferência feita à mão; os de RJ e SP, não. Revise.
+pergunta: |
+  Saldo médio por conta em cada UF (média do saldo de todas as contas da UF), com duas casas.
+consulta_colega: |
+  WITH por_agencia AS (
+    SELECT a.uf, a.id AS agencia_id,
+           SUM(ct.saldo) AS saldo_total,
+           COUNT(ct.id) AS contas,
+           AVG(ct.saldo) AS saldo_medio
+    FROM contas ct
+    JOIN clientes c ON c.id = ct.cliente_id
+    JOIN agencias a ON a.id = c.agencia_id
+    GROUP BY a.uf, a.id
+  )
+  SELECT p.uf, ROUND(AVG(p.saldo_medio), 2) AS saldo_medio
+  FROM por_agencia p
+  GROUP BY p.uf
+  ORDER BY p.uf
+consulta_corrigida: |
+  WITH por_agencia AS (
+    SELECT a.uf, a.id AS agencia_id,
+           SUM(ct.saldo) AS saldo_total,
+           COUNT(ct.id) AS contas,
+           AVG(ct.saldo) AS saldo_medio
+    FROM contas ct
+    JOIN clientes c ON c.id = ct.cliente_id
+    JOIN agencias a ON a.id = c.agencia_id
+    GROUP BY a.uf, a.id
+  )
+  SELECT p.uf, ROUND(SUM(p.saldo_total) / SUM(p.contas), 2) AS saldo_medio
+  FROM por_agencia p
+  GROUP BY p.uf
+  ORDER BY p.uf
+linhas_com_problema:
+  - linha: 11
+    troca: "SELECT p.uf, ROUND(SUM(p.saldo_total) / SUM(p.contas), 2) AS saldo_medio"
+    opcoes:
+      - "AVG(p.saldo_medio) faz a média das médias: cada agência pesa igual, tenha 19 ou 40 contas. Divida a soma dos saldos pela soma das contas."
+      - "Falta agencia_id no GROUP BY final."
+      - "ROUND com 2 casas arredonda cedo demais e muda o resultado."
+      - "COUNT(ct.id) deveria ser COUNT(DISTINCT ct.cliente_id)."
+    resposta: 0
+    por_que:
+      1: "Com agencia_id no GROUP BY final sairia uma linha por agência, e a pergunta pede uma por UF."
+      2: "O ROUND fica no fim da conta; a diferença em RJ e SP é de centenas de reais, não de centavos."
+      3: "A pergunta é a média por conta; contar clientes mudaria o denominador para outra pergunta."
+dicas:
+  - RJ e SP são as únicas UFs com duas agências. O que muda quando há mais de uma agência por UF?
+  - Média de médias só dá a média geral quando todos os grupos têm o mesmo tamanho.
+  - A linha do SELECT final. A CTE já tem saldo_total e contas de cada agência.
+explicacao: |
+  Em RJ e SP há duas agências, com números de contas diferentes. Em SP, a Agência São Paulo tem 35 contas e a de
+  Campinas, 19; a média simples das duas médias dá R$ 34.281,38, mas o saldo médio por conta de SP é R$ 35.732,48. Em
+  RJ, R$ 35.520,25 no lugar de R$ 35.707,20. Nas UFs com uma agência só, as duas contas coincidem, e foi por isso que
+  a conferência bateu. Para juntar médias de grupos, some os totais e divida pela soma das quantidades (média
+  ponderada).
+reflexao: Em que pergunta a média das médias por agência seria a resposta certa?

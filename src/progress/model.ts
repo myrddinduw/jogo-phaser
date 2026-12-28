@@ -1,5 +1,6 @@
 import { cortar, LIMITES_HISTORIA as L, MAX_REFLEXAO } from './limites';
 import { ehIdDaExpressa } from '../content/expressa';
+import { ehIdDeRevisaoCodigo } from '../content/revisaoCodigo';
 import { isMobileFriendly, type Case, type PlacementItem, type Tipo } from '../content/schema';
 import type { PlanoSelecao } from './planoSelecao';
 
@@ -149,8 +150,11 @@ const itemNovo = (caseId: string, step: number, now: Date, armadilha?: boolean):
  */
 export const ehIdDeMissao = (id: string): boolean => /^m-\d{2}$/.test(id);
 
-/** Fora da revisão espaçada: missões (m-NN) e a trilha expressa de entrevista (x-NN, content/expressa). */
-const foraDaRevisao = (id: string): boolean => ehIdDeMissao(id) || ehIdDaExpressa(id);
+/**
+ * Fora da revisão espaçada: missões (m-NN), a trilha expressa de entrevista (x-NN, content/expressa) e a revisão de
+ * código de colega (r-NN, content/revisao).
+ */
+const foraDaRevisao = (id: string): boolean => ehIdDeMissao(id) || ehIdDaExpressa(id) || ehIdDeRevisaoCodigo(id);
 
 /** Registro resolvido de forma "limpa": sem dica, sem passar dos erros tolerados, sem resposta revelada e sem chute. */
 export function resolvidoLimpo(r: CaseRecord | undefined): boolean {

@@ -1,5 +1,6 @@
 import { validarConcepts, type ConceptCard } from './concepts';
 import { carregarExpressa } from './expressa';
+import { carregarRevisaoCodigo } from './revisaoCodigo';
 import { parseMissao, validarCase, validarMissao, validarPlacement, type Case, type Placement, type PlacementItem } from './schema';
 
 // `?dados`: o YAML chega já lido no build (src/content/pluginYaml.ts); aqui só a validação do formato.
@@ -7,6 +8,7 @@ const caseFiles = import.meta.glob('/content/d*/*.yaml', { query: '?dados', impo
 const placementFiles = import.meta.glob('/content/nivelamento/*.yaml', { query: '?dados', import: 'default', eager: true }) as Record<string, unknown>;
 const missaoFiles = import.meta.glob('/content/missoes/*.yaml', { query: '?dados', import: 'default', eager: true }) as Record<string, unknown>;
 const expressaFiles = import.meta.glob('/content/expressa/*.yaml', { query: '?dados', import: 'default', eager: true }) as Record<string, unknown>;
+const revisaoCodigoFiles = import.meta.glob('/content/revisao/*.yaml', { query: '?dados', import: 'default', eager: true }) as Record<string, unknown>;
 const conceptFiles = import.meta.glob('/content/conceitos/*.yaml', { query: '?dados', import: 'default', eager: true }) as Record<string, unknown>;
 
 let cache: Case[] | null = null;
@@ -47,6 +49,14 @@ export function allExpressa(): Case[] {
   return expressaCache;
 }
 export const expressaById = (id: string): Case | undefined => allExpressa().find((c) => c.id === id);
+
+/** Revisão de código de colega (content/revisao, ids r-NN, tipo revisar): fora de allCases(), como a trilha expressa. */
+let revisaoCodigoCache: Case[] | null = null;
+export function allRevisaoCodigo(): Case[] {
+  revisaoCodigoCache ??= carregarRevisaoCodigo(revisaoCodigoFiles);
+  return revisaoCodigoCache;
+}
+export const revisaoCodigoById = (id: string): Case | undefined => allRevisaoCodigo().find((c) => c.id === id);
 
 let placementCache: Placement[] | null = null;
 

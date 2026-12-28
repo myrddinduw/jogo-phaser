@@ -1,7 +1,7 @@
 import { parse } from 'yaml';
 import type { CompareRules } from '../engine/types';
 
-export const TIPOS = ['investigacao', 'prever-saida', 'achar-erro', 'dados-sujos', 'logica', 'montar-pecas'] as const;
+export const TIPOS = ['investigacao', 'prever-saida', 'achar-erro', 'dados-sujos', 'logica', 'montar-pecas', 'revisar'] as const;
 export type Tipo = (typeof TIPOS)[number];
 
 export const AREAS = ['atendimento', 'cadastro', 'marketing', 'produtos', 'transacoes', 'cartoes', 'cobranca', 'fraude',
@@ -65,6 +65,23 @@ export const ROTULO_AMBIENTE: Record<Ambiente, string> = { producao: 'PRODUÇÃO
 /** Dados do chamado de uma missão de dados: área que pediu, ambiente e número (CH-NNNN). */
 export interface Missao { remetente: string; ambiente: Ambiente; chamado: string }
 
+/**
+ * Linha com problema de um caso `revisar` (revisão de código de colega). No YAML, em `linhas_com_problema`:
+ *   - linha: 3                       (1 = primeira linha da consulta_colega)
+ *     troca: "WHERE c.id IN (…)"     (a linha corrigida; "" apaga a linha)
+ *     opcoes: [comentário certo, …]  (3 ou 4 comentários de revisão, distintos)
+ *     resposta: 0
+ *     por_que: { 1: "…", 2: "…" }    (obrigatório para cada opção errada)
+ */
+export interface LinhaComProblema { linha: number; troca: string; opcoes: string[]; resposta: number; porQue: PorQue }
+/**
+ * Caso `revisar` (content/revisao, ids r-NN): a consulta de colega de uma área (`colega`, nunca nome de pessoa:
+ * "colega do Cadastro"), a pergunta que ela queria responder (`pergunta` do caso) e de 1 a 3 linhas com problema.
+ * `consulta_corrigida` aparece na explicação; trocar todas as linhas pelas `troca` dá o mesmo resultado que ela.
+ */
+export interface RevisaoCodigo { colega: string; consultaColega: string; consultaCorrigida: string; linhas: LinhaComProblema[] }
+export const MAX_LINHAS_REVISAO = 3;
+
 export interface Case {
   id: string; distrito: number; ordem: number; titulo: string; tipo: Tipo; conceitos: string[]; chefe: boolean;
   historia: string; pergunta: string; pistas: string[]; dicas: [string, string, string]; explicacao: string;
@@ -94,6 +111,8 @@ export interface Case {
   etapas?: Etapa[];
   /** Missão de dados (content/missoes): remetente, ambiente e chamado. Ausente nos casos dos distritos. */
   missao?: Missao;
+  /** Tipo `revisar` (revisão de código de colega): consulta de colega, a corrigida e as linhas com problema. */
+  revisao?: RevisaoCodigo;
   /** A consulta oficial pode usar sintaxe própria do DuckDB (a explicação deve citar a diferença). */
   permiteDuckdb: boolean;
   /**
@@ -123,7 +142,7 @@ export interface PlacementItem {
 /** Um arquivo por distrito em content/nivelamento/d<N>.yaml. */
 export interface Placement { distrito: number; nome: string; itens: PlacementItem[] }
 
-const MOBILE: Tipo[] = ['prever-saida', 'logica', 'montar-pecas', 'achar-erro'];
+const MOBILE: Tipo[] = ['prever-saida', 'logica', 'montar-pecas', 'achar-erro', 'revisar'];
 /** Joga no modo leve: tipos de escolha e peças, e a investigação em etapas que são todas de escolha (missões). */
 export const isMobileFriendly = (c: Case): boolean =>
   MOBILE.includes(c.tipo) || (c.tipo === 'investigacao' && !!c.etapas && c.etapas.length > 0 && c.etapas.every((e) => e.tipo === 'escolha'));
@@ -393,11 +412,55 @@ function lerCaso(dados: unknown, file: string): { c: Case; raw: Raw } {
       };
     });
   }
+  const camposRevisar = ['colega', 'consulta_colega', 'consulta_corrigida', 'linhas_com_problema'];
+  if (tipo === 'revisar') c.revisao = lerRevisao(raw, fail);
+  else for (const k of camposRevisar) if (raw[k] !== undefined && raw[k] !== null) fail(`"${k}" só vale no tipo revisar`);
   if (tipo === 'montar-pecas') {
     need('pecas', 'pecas'); need('respostaPecas', 'resposta_pecas');
     if (c.respostaPecas!.some((i) => i < 0 || i >= c.pecas!.length)) fail('resposta_pecas aponta para peça inexistente');
   }
   return { c, raw };
+}
+
+/** Campos do tipo `revisar` (ver RevisaoCodigo e LinhaComProblema), com as mensagens de erro do formato. */
+function lerRevisao(raw: Raw, fail: (msg: string) => never): RevisaoCodigo {
+  const texto = (k: string): string => {
+    const v = raw[k];
+    if (v === undefined || v === null || !String(v).trim()) return fail(`tipo revisar exige "${k}"`);
+    return String(v).trim();
+  };
+  const colega = texto('colega');
+  if (!/^colega (do|da|de|dos|das) \S/.test(colega)) fail('"colega" deve ser "colega do/da/de <área>" (ex.: colega do Cadastro), sem nome de pessoa');
+  const consultaColega = texto('consulta_colega');
+  const consultaCorrigida = texto('consulta_corrigida');
+  if (consultaCorrigida === consultaColega) fail('"consulta_corrigida" igual à "consulta_colega"');
+  const linhasSql = consultaColega.split('\n');
+  if (linhasSql.some((l) => !l.trim())) fail('"consulta_colega" não pode ter linha em branco (cada linha é tocável)');
+  const lista = raw.linhas_com_problema;
+  if (!Array.isArray(lista) || lista.length < 1 || lista.length > MAX_LINHAS_REVISAO) {
+    return fail(`"linhas_com_problema" deve ser lista com 1 a ${MAX_LINHAS_REVISAO} linhas`);
+  }
+  let anterior = 0;
+  const linhas = lista.map((v, i): LinhaComProblema => {
+    const lfail = (m: string): never => fail(`linha ${i + 1}: ${m}`);
+    const r = (v ?? {}) as Raw;
+    const linha = r.linha;
+    if (typeof linha !== 'number' || !Number.isInteger(linha) || linha < 1 || linha > linhasSql.length) {
+      return lfail(`"linha" deve apontar para uma linha da consulta_colega (1 a ${linhasSql.length})`);
+    }
+    if (linha <= anterior) lfail('as linhas vão em ordem, sem repetir');
+    anterior = linha;
+    if (r.troca === undefined || r.troca === null) lfail('campo obrigatório "troca" (texto vazio apaga a linha)');
+    const troca = String(r.troca).trimEnd();
+    if (troca.trim() === linhasSql[linha - 1].trim()) lfail('"troca" igual à linha da consulta_colega');
+    const { opcoes, resposta } = parseOpcoes(r, lfail);
+    if (opcoes.length < 3 || opcoes.length > 4) lfail('"opcoes" deve ter 3 ou 4 comentários de revisão');
+    if (new Set(opcoes).size !== opcoes.length) lfail('há opções repetidas');
+    const porQue = parsePorQue(r.por_que, opcoes.length, resposta, lfail);
+    opcoes.forEach((_, k) => { if (k !== resposta && !porQue[k]) lfail(`falta "por_que" da opção ${k}`); });
+    return { linha, troca, opcoes, resposta, porQue };
+  });
+  return { colega, consultaColega, consultaCorrigida, linhas };
 }
 
 export function parsePlacement(text: string, file: string): Placement {

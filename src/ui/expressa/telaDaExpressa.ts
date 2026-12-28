@@ -2,8 +2,9 @@
  * Trilha expressa de entrevista: decisões puras das telas (lista em #/expressa, seção da Home e cabeçalho do caso).
  * Os casos x-NN vivem fora de allCases(); a tela de caso é a de sempre (CaseScreen).
  */
-import { allCases, allExpressa, allMissoes, conceptCard } from '../../content/index';
+import { allCases, allExpressa, allMissoes, allRevisaoCodigo, conceptCard } from '../../content/index';
 import { ehIdDaExpressa } from '../../content/expressa';
+import { ehIdDeRevisaoCodigo } from '../../content/revisaoCodigo';
 import { isMobileFriendly, type Case } from '../../content/schema';
 import { stars, type Progress } from '../../progress/model';
 
@@ -36,8 +37,9 @@ export function cabecalhoDaExpressa(c: Pick<Case, 'ordem'>): string {
   return `📌 ${NOME_DA_EXPRESSA} · Caso ${c.ordem} de ${allExpressa().length}`;
 }
 
-/** Lista em que o "Próximo caso →" procura o seguinte: a da trilha do caso (expressa, missões ou distritos). */
+/** Lista em que o "Próximo caso →" procura o seguinte: a da trilha do caso (expressa, revisão de código, missões ou distritos). */
 export function listaDoCaso(c: Pick<Case, 'id' | 'missao'>): Case[] {
   if (c.missao) return allMissoes();
+  if (ehIdDeRevisaoCodigo(c.id)) return allRevisaoCodigo();
   return ehIdDaExpressa(c.id) ? allExpressa() : allCases();
 }

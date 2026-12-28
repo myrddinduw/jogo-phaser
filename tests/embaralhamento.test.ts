@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { allCases, allConceptCards, allMissoes, placementOf } from '../src/content/index';
+import { allCases, allConceptCards, allMissoes, allRevisaoCodigo, placementOf } from '../src/content/index';
+import { idDoComentario } from '../src/ui/revisaoCodigo/correcao';
 import { casoDaEtapa } from '../src/ui/etapas';
 import { allSelecaoCases, type Escolha, type EtapaIndicadores } from '../src/selecao/cases';
 import { applyVariant, ordemDasOpcoes, posicaoExibida } from '../src/ui/logic';
@@ -69,6 +70,11 @@ describe('embaralhamento das opções na exibição', () => {
     const c = casoDaEtapa(m, i);
     return [{ id: c.id, opcoes: c.opcoes!, resposta: c.resposta! }];
   })));
+
+  // Revisão de código (content/revisao): os comentários de cada linha com problema, embaralhados pelo id da linha.
+  confereConjunto('comentários da revisão de código', allRevisaoCodigo().flatMap((c) => c.revisao!.linhas.map((l) => ({
+    id: idDoComentario(c.id, l.linha), opcoes: l.opcoes, resposta: l.resposta,
+  }))));
 
   const etapas = allSelecaoCases().flatMap((c) => c.etapas);
   const unicas = etapas.flatMap((e): Escolha[] => (e.tipo === 'pedido' || e.tipo === 'estrutura' ? [e] : e.tipo === 'grafico' ? e.itens : []));

@@ -1,0 +1,51 @@
+id: r-01
+distrito: 0
+ordem: 1
+titulo: Renda somada por segmento
+tipo: revisar
+conceitos: [cardinalidade, inner-join]
+area: cadastro
+colega: colega do Cadastro
+dificuldade: 2
+minutos: 6
+historia: |
+  Colega do Cadastro vai mandar para a diretoria a renda mensal somada dos clientes de cada segmento, contando só quem
+  tem pelo menos uma conta ativa. Antes de enviar, pediu sua revisão da consulta abaixo. Os segmentos aparecem como
+  estão gravados, inclusive as grafias sujas: isso não é problema nesta revisão.
+pergunta: |
+  Renda mensal somada, por segmento, dos clientes que têm pelo menos uma conta ativa.
+consulta_colega: |
+  SELECT c.segmento, SUM(c.renda_mensal) AS renda_total
+  FROM clientes c
+  JOIN contas ct ON ct.cliente_id = c.id AND ct.status = 'ativa'
+  GROUP BY c.segmento
+  ORDER BY c.segmento
+consulta_corrigida: |
+  SELECT c.segmento, SUM(c.renda_mensal) AS renda_total
+  FROM clientes c
+  WHERE c.id IN (SELECT ct.cliente_id FROM contas ct WHERE ct.status = 'ativa')
+  GROUP BY c.segmento
+  ORDER BY c.segmento
+linhas_com_problema:
+  - linha: 3
+    troca: "WHERE c.id IN (SELECT ct.cliente_id FROM contas ct WHERE ct.status = 'ativa')"
+    opcoes:
+      - "Troque por LEFT JOIN: clientes sem conta ativa estão sumindo da soma."
+      - "O JOIN repete o cliente que tem mais de uma conta ativa, e a renda dele entra uma vez por conta. Filtre com IN (ou EXISTS) em vez de juntar."
+      - "Falta c.id no GROUP BY para cada cliente contar uma vez."
+      - "A condição ct.status = 'ativa' deveria ir para um WHERE depois do JOIN."
+    resposta: 1
+    por_que:
+      0: "A pergunta é só sobre quem tem conta ativa: com LEFT JOIN entraria quem não tem, e a repetição continuaria."
+      2: "Com c.id no GROUP BY sai uma linha por cliente, não por segmento; e cada linha continuaria somando a renda uma vez por conta."
+      3: "Num JOIN comum, filtrar no ON ou no WHERE dá o mesmo resultado. A repetição vem da relação um cliente para várias contas."
+dicas:
+  - Pense em quantas linhas o JOIN gera para um cliente com conta corrente e poupança ativas.
+  - Um cliente e várias contas é uma relação um para muitos. Somar uma coluna do lado "um" depois do JOIN conta o mesmo valor várias vezes.
+  - A linha do JOIN. Para só filtrar quem tem conta ativa, sem repetir o cliente, use WHERE c.id IN (SELECT …).
+explicacao: |
+  Na base de treino, 97 clientes têm duas contas ativas. O JOIN devolve uma linha por conta, então a renda de cada um
+  deles entra duas vezes na soma. No private, a consulta revisada dá R$ 2.124.594,33; a soma certa é R$ 1.820.899,97.
+  Antes de somar depois de um JOIN, pergunte quantas linhas cada registro do lado "um" vira. Quando a outra tabela só
+  serve de filtro ("tem conta ativa?"), filtre com IN ou EXISTS: o cliente continua numa linha só.
+reflexao: Se a pergunta fosse o saldo somado das contas ativas por segmento, o JOIN seria um problema? Por quê?

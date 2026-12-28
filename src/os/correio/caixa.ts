@@ -19,8 +19,11 @@ export interface Email {
   conceitos: string[]; estado: EstadoEmail; estrelas: 0 | 1 | 2 | 3; chefe: boolean; dificuldade: Dificuldade;
   minutos: number; comoAbrir: string | null;
 }
-/** `chamados`: chamados do Portal (missões de dados); nenhum e-mail de caso entra nela (chamados.ts). */
-export type Pasta = { tipo: 'entrada' } | { tipo: 'resolvidos' } | { tipo: 'revisar' } | { tipo: 'andar'; andar: number } | { tipo: 'chamados' };
+/**
+ * `chamados`: chamados do Portal (missões de dados); `revisao-codigo`: pedidos de revisão de código (r-NN,
+ * revisaoDeCodigo.ts). Nenhum e-mail de caso de andar entra nessas duas.
+ */
+export type Pasta = { tipo: 'entrada' } | { tipo: 'resolvidos' } | { tipo: 'revisar' } | { tipo: 'andar'; andar: number } | { tipo: 'chamados' } | { tipo: 'revisao-codigo' };
 
 const LIMITE_PREVIA = 140;
 
@@ -71,6 +74,7 @@ export function filtrarPasta(emails: Email[], pasta: Pasta): Email[] {
     case 'revisar': return emails.filter((e) => e.estado === 'revisar');
     case 'andar': return emails.filter((e) => e.andar === pasta.andar);
     case 'chamados': return [];
+    case 'revisao-codigo': return [];
   }
 }
 

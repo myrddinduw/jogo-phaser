@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { allCases, caseById, conceptCard, expressaById, missaoById } from '../content/index';
+import { allCases, caseById, conceptCard, expressaById, missaoById, revisaoCodigoById } from '../content/index';
 import { ehIdDaExpressa } from '../content/expressa';
+import { ehIdDeRevisaoCodigo } from '../content/revisaoCodigo';
 import { isMobileFriendly, type Case } from '../content/schema';
 import { recordAnswer, recordReflection, recordReview, stars, type CaseRecord, type Confianca, type ProgressEvent } from '../progress/model';
 import { progressoDominio, textoProgressoDominio } from '../progress/motivacao';
@@ -10,6 +11,8 @@ import { rotaDoCaso, routeToHash } from '../app/router';
 import { HintPanel } from './HintPanel';
 import { ChoiceChallenge, type ChoiceExtra } from './ChoiceChallenge';
 import { cabecalhoDaExpressa, listaDoCaso } from './expressa/telaDaExpressa';
+import { cabecalhoDaRevisaoCodigo } from './revisaoCodigo/telaDaRevisaoCodigo';
+import { RevisaoResolvida, RevisarChallenge } from './revisaoCodigo/RevisarChallenge';
 import { cabecalhoDaMissao, linkDepoisDaMissao, solucaoDasEtapas, textoUltimaTentativaDaEtapa } from './missoes/telaDeMissao';
 import { PiecesChallenge } from './PiecesChallenge';
 import { BugLineChallenge } from './BugLineChallenge';
@@ -44,8 +47,9 @@ interface EtapaFeita {
 }
 
 export function CaseScreen(props: Props) {
-  // Missões de dados (content/missoes) e a trilha expressa (content/expressa) usam a mesma tela; ficam fora de allCases().
-  const c = caseById(props.id) ?? missaoById(props.id) ?? expressaById(props.id);
+  // Missões de dados (content/missoes), a trilha expressa (content/expressa) e a revisão de código (content/revisao)
+  // usam a mesma tela; ficam fora de allCases().
+  const c = caseById(props.id) ?? missaoById(props.id) ?? expressaById(props.id) ?? revisaoCodigoById(props.id);
   if (!c) return <p>Caso não encontrado. <a href="#/">Voltar ao início</a></p>;
   return <CaseView {...props} original={c} />;
 }
@@ -60,6 +64,10 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const ehMissao = !!original.missao;
   // Trilha expressa de entrevista: cabeçalho e "Próximo caso →" da trilha, sem linha de domínio (fora de allCases()).
   const ehExpressa = ehIdDaExpressa(original.id);
+  // Revisão de código de colega (r-NN): cabeçalho e "Próximo caso →" próprios; como na missão, sem cartão aberto antes
+  // (os botões 📘 ficam) e sem linha de domínio.
+  const ehRevisaoCodigo = ehIdDeRevisaoCodigo(original.id);
+  const semCartaoAntes = ehMissao || ehRevisaoCodigo;
   // Missão só de escolha não executa SQL: nada de pré-aquecer o banco.
   const soEscolha = c.tipo === 'investigacao' && isMobileFriendly(c);
   usePreaquecerBanco(c, light || soEscolha, plano?.semente ?? 1);
@@ -71,9 +79,9 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
   const needsDesktop = light && !isMobileFriendly(c);
   const dominados = progress.placement?.concepts ?? [];
   const [tentar, setTentar] = useState<string[]>([]);
-  const [primm, setPrimm] = useState<string | null>(() => review || needsDesktop || ehMissao ? null
+  const [primm, setPrimm] = useState<string | null>(() => review || needsDesktop || semCartaoAntes ? null
     : conceptToShow(c, cardIds, loadSeenConcepts(), allCases(), progress.records, new Set(dominados)));
-  const [adiados, setAdiados] = useState<string[]>(() => review || needsDesktop || ehMissao ? []
+  const [adiados, setAdiados] = useState<string[]>(() => review || needsDesktop || semCartaoAntes ? []
     : deferredConcepts(c, cardIds, loadSeenConcepts(), allCases(), progress.records, new Set(dominados)));
   const [conceitoAberto, setConceitoAberto] = useState<string | null>(null);
   const [abertoSozinho, setAbertoSozinho] = useState(false);
@@ -230,6 +238,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
     <header className="case-head">
       {ehMissao ? <p className="muted missao-cabecalho">📨 {cabecalhoDaMissao(c)}</p>
         : ehExpressa ? <p className="muted">{cabecalhoDaExpressa(c)}{review ? ' · Revisão' : ''}</p>
+        : ehRevisaoCodigo ? <p className="muted">{cabecalhoDaRevisaoCodigo(c)}</p>
         : <p className="muted">Distrito {c.distrito} · Caso {c.ordem}{c.chefe ? ' · 🎯 Caso-chefe' : ''}{review ? ' · Revisão' : ''}{c.tempoLimite ? ' · ⏱ Cronometrado' : ''}</p>}
       <h2>{c.titulo}</h2>
       {rec?.solved && !review && !solvedNow && <p className="muted">Você já resolveu {ehMissao ? 'esta missão' : 'este caso'} <Stars n={stars(rec)} />. Pode jogar de novo para treinar.</p>}
@@ -282,7 +291,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
             if (j > etapa && !fim) return null;
             return <p key={j} className={feita ? 'question etapa feita' : 'question etapa'}>
               <strong>Etapa {j + 1} de {etapas.length}{e.titulo ? ` · ${e.titulo}` : ''}{feita ? ' ✅' : ''}:</strong> {e.pergunta}</p>;
-          }) : <p className="question"><strong>Pergunta:</strong> {c.pergunta}</p>}
+          }) : <p className="question"><strong>{c.tipo === 'revisar' ? 'O que a consulta precisa responder:' : 'Pergunta:'}</strong> {c.pergunta}</p>}
           {multi && retomada && !fim && <p className="muted">Você continua de onde parou: {etapa === 1 ? 'a etapa 1 já está feita' : `as etapas 1 a ${etapa} já estão feitas`}.</p>}
           {c.pistas.length > 0 && (<><h3>Pistas</h3><ul>{c.pistas.map((p) => <li key={p}>{p}</li>)}</ul></>)}
           {cartoes.length > 0 && (
@@ -328,11 +337,12 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
             <div className="verdict right" role="status">
               <h3>{ehMissao ? 'Missão resolvida!' : 'Caso resolvido!'} {!review && <Stars n={estrelasAgora} />}</h3>
               {etapaAtual?.tipo === 'escolha' && (<><p><strong>Decisão:</strong> {etapaAtual.opcoes[etapaAtual.resposta]}</p><p>{etapaAtual.explicacao}</p></>)}
-              {!review && !ehMissao && !ehExpressa && <p className="dominio-linha">{c.conceitos.map((k) => <span key={k}>{textoProgressoDominio(conceptCard(k)?.titulo ?? k, progressoDominio(progress, allCases(), k))}</span>)}</p>}
+              {!review && !ehMissao && !ehExpressa && !ehRevisaoCodigo && <p className="dominio-linha">{c.conceitos.map((k) => <span key={k}>{textoProgressoDominio(conceptCard(k)?.titulo ?? k, progressoDominio(progress, allCases(), k))}</span>)}</p>}
               {calib && <p className="calib">{calib}</p>}
               {previsaoMsg && <p className="previsao-comparacao">🔎 {previsaoMsg}</p>}
               <p>{c.explicacao}</p>
               {c.tipo === 'achar-erro' && c.consultaErrada && c.consultaOficial && c.linhaDoErro && <LinhaCorrigida c={c} />}
+              {c.tipo === 'revisar' && c.revisao && <RevisaoResolvida c={c} />}
               {porQue.length > 0 && (
                 <>
                   <h4>Por que as outras opções não servem</h4>
@@ -380,6 +390,8 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
             <ChoiceChallenge key={`${c.id}-${tentativa}`} c={c} onResult={onResult} />
           ) : c.tipo === 'montar-pecas' ? (
             <PiecesChallenge key={c.id} c={c} onResult={(ok) => onResult(ok)} />
+          ) : c.tipo === 'revisar' ? (
+            <RevisarChallenge key={c.id} c={c} onResult={(ok) => onResult(ok)} />
           ) : c.tipo === 'achar-erro' && light ? (
             <BugLineChallenge key={c.id} c={c} onResult={(ok) => onResult(ok)} />
           ) : (

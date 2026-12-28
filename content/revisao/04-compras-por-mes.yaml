@@ -1,0 +1,66 @@
+id: r-04
+distrito: 0
+ordem: 4
+titulo: Compras do cartão mês a mês
+tipo: revisar
+conceitos: [null-logica, group-by]
+area: cartoes
+colega: colega de Cartões
+dificuldade: 2
+minutos: 7
+historia: |
+  Colega de Cartões prepara o gráfico de compras aprovadas no crédito mês a mês de 2024: quantas compras e quanto em
+  reais. O gráfico saiu com vários pontos no mesmo mês e com contagens um pouco abaixo das do extrato. Revise a consulta.
+pergunta: |
+  Para cada mês de 2024: o número de compras aprovadas no cartão (compras) e o valor somado (valor_total), uma linha
+  por mês.
+consulta_colega: |
+  SELECT EXTRACT(MONTH FROM ct.data_compra) AS mes,
+         COUNT(ct.estabelecimento_id) AS compras,
+         SUM(ct.valor) AS valor_total
+  FROM cartoes_transacoes ct
+  WHERE ct.status = 'aprovada'
+  GROUP BY EXTRACT(MONTH FROM ct.data_compra), ct.parcelas
+  ORDER BY mes
+consulta_corrigida: |
+  SELECT EXTRACT(MONTH FROM ct.data_compra) AS mes,
+         COUNT(*) AS compras,
+         SUM(ct.valor) AS valor_total
+  FROM cartoes_transacoes ct
+  WHERE ct.status = 'aprovada'
+  GROUP BY EXTRACT(MONTH FROM ct.data_compra)
+  ORDER BY mes
+linhas_com_problema:
+  - linha: 2
+    troca: "       COUNT(*) AS compras,"
+    opcoes:
+      - "COUNT(ct.estabelecimento_id) não conta as compras com estabelecimento NULL. Para contar compras, use COUNT(*)."
+      - "Troque por COUNT(DISTINCT ct.estabelecimento_id)."
+      - "Troque por SUM(ct.parcelas)."
+    resposta: 0
+    por_que:
+      1: "Com DISTINCT a consulta contaria estabelecimentos diferentes, não compras, e o NULL continuaria de fora."
+      2: "Somar parcelas conta prestações, não compras: uma compra em 6 vezes valeria 6."
+  - linha: 6
+    troca: "GROUP BY EXTRACT(MONTH FROM ct.data_compra)"
+    opcoes:
+      - "Falta ORDER BY no GROUP BY."
+      - "ct.parcelas a mais no GROUP BY quebra cada mês em um grupo por número de parcelas: sai mais de uma linha por mês."
+      - "O GROUP BY precisa repetir mes, o apelido do SELECT."
+      - "Falta ct.status no GROUP BY."
+    resposta: 1
+    por_que:
+      0: "GROUP BY não ordena nem precisa de ORDER BY; a ordem já vem da última linha."
+      2: "Repetir a expressão EXTRACT(MONTH FROM …) funciona em qualquer banco; usar o apelido é que não funciona em todos."
+      3: "O WHERE já deixou só as aprovadas; status no GROUP BY não muda nada aqui."
+dicas:
+  - São dois sintomas: mês repetido e contagem baixa. Procure uma linha para cada um.
+  - Cada coluna do GROUP BY cria um grupo novo. E COUNT(coluna) pula as linhas em que a coluna é NULL.
+  - As linhas 2 e 6. Conte linhas com COUNT(*) e agrupe só pelo mês.
+explicacao: |
+  Dois problemas. Primeiro, COUNT(coluna) conta só as linhas em que a coluna não é NULL: 7 compras aprovadas não têm
+  estabelecimento e somem da contagem (em fevereiro, por exemplo, 68 no lugar de 70). Para contar linhas, use
+  COUNT(*). Segundo, cada coluna do GROUP BY cria grupos: com ct.parcelas, cada mês vira até 6 linhas, uma por número
+  de parcelas, e o gráfico ganha vários pontos no mesmo mês. Antes de entregar, confira se o número de linhas é o que a
+  pergunta pede: aqui, 12.
+reflexao: Quando COUNT(coluna) é exatamente o que você quer, e não COUNT(*)?

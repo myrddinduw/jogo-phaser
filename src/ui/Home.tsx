@@ -8,6 +8,7 @@ import { routeToHash } from '../app/router';
 import { CENTRO_SELECAO, DISTRICTS } from '../map/districts';
 import { SessaoDeHoje } from './SessaoDeHoje';
 import { SecaoDaExpressa } from './expressa/ExpressaScreen';
+import { SecaoDaRevisaoCodigo } from './revisaoCodigo/RevisaoCodigoScreen';
 import { ListaDeMissoes, PortalFechado, TEXTO_MISSOES } from './missoes/MissoesScreen';
 import { secaoDeMissoes } from './missoes/telaDeMissao';
 import { Stars } from './Stars';
@@ -16,7 +17,7 @@ const CityMap = lazy(() => import('../map/CityMap'));
 
 const TIPO_ICONE: Record<string, string> = {
   investigacao: '🔎 Investigação', 'prever-saida': '🔮 Prever a saída', 'achar-erro': '🐞 Achar o erro',
-  'dados-sujos': '🧹 Dados sujos', logica: '🧩 Lógica', 'montar-pecas': '🧱 Montar peças',
+  'dados-sujos': '🧹 Dados sujos', logica: '🧩 Lógica', 'montar-pecas': '🧱 Montar peças', revisar: '📝 Revisão de código',
 };
 
 /** Linha "Para abrir…" com barra de progresso (distrito trancado e cabeçalho do distrito atual). */
@@ -59,6 +60,8 @@ export function Home({ light }: { light: boolean }) {
       </section>
 
       <SecaoDaExpressa progress={progress} light={light} />
+
+      <SecaoDaRevisaoCodigo progress={progress} />
 
       {missoes.tipo !== 'nada' && (
         <section className={missoes.tipo === 'aberta' ? 'district missoes' : 'district missoes trancado'} id="missoes">

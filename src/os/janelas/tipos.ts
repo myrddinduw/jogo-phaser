@@ -5,7 +5,7 @@ export const TIPOS_JANELA = ['correio', 'terminal', 'arquivos', 'manual', 'agend
 export type TipoJanela = (typeof TIPOS_JANELA)[number];
 /** Encaixe em frações da mesa (nunca px guardados): tela cheia ou meia tela. */
 export type Encaixe = 'max' | 'esquerda' | 'direita';
-export interface ParamsJanela { caso?: string; andar?: number; item?: string; distrito?: number; conceito?: string; tabela?: string; rota?: Route; missao?: string }
+export interface ParamsJanela { caso?: string; andar?: number; item?: string; distrito?: number; conceito?: string; tabela?: string; rota?: Route; missao?: string; pasta?: 'revisao-codigo' }
 export interface Janela { tipo: TipoJanela; encaixe: Encaixe; minimizada: boolean; params: ParamsJanela }
 /** Janelas na ordem de empilhamento: a última é a do topo. `focada` é sempre a mais alta que não está minimizada. */
 export interface EstadoJanelas { janelas: Janela[]; focada: TipoJanela | null }
