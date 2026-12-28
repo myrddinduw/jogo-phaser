@@ -2,7 +2,8 @@
 // "mvp" e sem node_modules, nada desempacotado, idiomas só pt-BR e en-US), abre o executável (EXE), confere o endurecimento (origem
 // app://detetive/, sem Node no renderer, preload, CSP, só o DuckDB "eh", nada de rede, links https fora do app) e o
 // fluxo do AuroraOS: login com o crachá, selo TREINAMENTO, d1-01 resolvido no Correio, "Copiar código" no Meu crachá
-// (a área de transferência recebe o código DD1.) e, na segunda abertura com o mesmo perfil, o crachá com o mesmo nome
+// (a área de transferência recebe o código DD1.), "Exportar portfólio" no Relatório (o HTML baixado traz o nome, o
+// d1-01 e a consulta digitada) e, na segunda abertura com o mesmo perfil, o crachá com o mesmo nome
 // e o d1-01 resolvido; com o progresso da fase 3 semeado (promoção vista), #/missao/m-01 abre o Pipeline e a etapa 1
 // (escolha, respondida pelo texto da opção lida do YAML) fica certa.
 //   EXE=release/linux-unpacked/detetive-de-dados xvfb-run -a node teste-fumaca.cjs
@@ -152,6 +153,32 @@ const janela = (page, tipo) => page.locator(`section[role="dialog"][data-janela=
   const copiado = await app.evaluate(({ clipboard }) => clipboard.readText());
   check(copiado.startsWith('DD1.'), `"Copiar código" no crachá: a área de transferência recebe o código (${copiado.slice(0, 12)}…, ${copiado.length} caracteres)`);
   await page.screenshot({ path: path.join(SHOTS, '4-cracha-copiado.png') });
+
+  // Relatório: "Exportar portfólio" baixa o HTML pelo caminho normal do Electron (will-download). O espião só troca a
+  // caixa "Salvar como" por um caminho fixo; nada no main.cjs muda.
+  const destino = path.join(PERFIL, 'portfolio.html');
+  await app.evaluate(({ session }, arq) => {
+    session.defaultSession.once('will-download', (_e, item) => {
+      item.setSavePath(arq);
+      globalThis.__download = { nome: item.getFilename(), estado: 'baixando' };
+      item.once('done', (_ev, estado) => { globalThis.__download.estado = estado; });
+    });
+  }, destino);
+  await page.keyboard.press('Control+F4');
+  await page.click('.os-icone-mesa[data-app="relatorio"]');
+  await page.click('section[data-janela="relatorio"] button:has-text("Exportar portfólio")');
+  let baixado = null;
+  for (let i = 0; i < 100 && baixado?.estado !== 'completed'; i++) {
+    await page.waitForTimeout(100);
+    baixado = await app.evaluate(() => globalThis.__download ?? null);
+  }
+  const portfolio = baixado?.estado === 'completed' ? fs.readFileSync(destino, 'utf8') : '';
+  check(
+    /^portfolio-detetive-de-dados-\d{4}-\d{2}-\d{2}\.html$/.test(baixado?.nome ?? '') && portfolio.includes(`Portfólio de SQL · ${NOME}`)
+      && portfolio.includes('100% sintéticos') && portfolio.includes('Os clientes private') && portfolio.includes('Sua consulta'),
+    `"Exportar portfólio" no Relatório baixa o HTML no app empacotado (${JSON.stringify(baixado)}, ${portfolio.length} bytes)`,
+  );
+  await page.screenshot({ path: path.join(SHOTS, '4b-relatorio-portfolio.png') });
 
   const wasm = pedidos.filter((n) => /\.wasm([?#]|$)/.test(n));
   check(wasm.length > 0 && wasm.every((n) => /\/duckdb-eh[^/]*\.wasm$/.test(n)), `só o DuckDB "eh" baixado (${JSON.stringify(wasm)})`);

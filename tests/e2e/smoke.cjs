@@ -128,6 +128,16 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   check(csv.includes(REFLEXAO), 'CSV traz a reflexão');
   check(csv.includes(',11–100,1,19'), 'CSV traz a previsão de linhas');
 
+  // Portfólio exportável (E5): HTML estático com a consulta digitada no d1-01, sem JS nem rede, com o aviso de dados sintéticos.
+  await desk.waitForSelector('text=Exportar portfólio');
+  const [portfolio] = await Promise.all([desk.waitForEvent('download'), desk.click('text=Exportar portfólio')]);
+  check(/^portfolio-detetive-de-dados-\d{4}-\d{2}-\d{2}\.html$/.test(portfolio.suggestedFilename()), `portfólio baixado (${portfolio.suggestedFilename()})`);
+  const html = fs.readFileSync(await portfolio.path(), 'utf8');
+  check(html.startsWith('<!DOCTYPE html>') && html.includes('100% sintéticos') && html.includes('Banco Aurora'), 'portfólio com o aviso de dados 100% sintéticos do Banco Aurora');
+  check(html.includes('Os clientes private') && html.includes('Sua consulta')
+    && html.includes('SELECT nome, cidade, segmento FROM clientes WHERE segmento = &#39;private&#39;;'), 'portfólio traz o d1-01 com a consulta digitada (escapada)');
+  check(!/<script|https?:\/\//i.test(html), 'portfólio sem script e sem endereço de rede');
+
   // Levar o progresso para outro aparelho (arquivo e código DD1.)
   await transferirProgresso(browser, desk, { viewport: { width: 1280, height: 860 }, acceptDownloads: true }, 'd1-01', 'computador', watch, check);
 
