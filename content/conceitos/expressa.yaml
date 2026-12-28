@@ -1,0 +1,191 @@
+# Cartões da Trilha expressa de entrevista (content/expressa, casos x-NN). Cada cartão já mora no andar em que o
+# conceito vai ser ensinado: datas no Arquivo Morto (4), CTE no Subsolo (5) e funções de janela na Torre de Risco (6).
+# Os ids são os que os casos desses distritos vão usar, para o domínio somar quando eles existirem.
+distrito: 6
+cartoes:
+  - id: row-number
+    titulo: ROW_NUMBER, numerar dentro do grupo
+    resumo: >-
+      ROW_NUMBER() OVER (PARTITION BY … ORDER BY …) numera as linhas de 1 em diante dentro de cada grupo, sem juntar
+      linhas como o GROUP BY faz. Para deduplicar, a linha 1 de cada grupo fica e as de número 2 em diante são as cópias.
+      O ORDER BY de dentro do OVER escolhe qual cópia recebe o 1.
+    exemplo_resolvido:
+      consulta: SELECT id, ROW_NUMBER() OVER (PARTITION BY cartao, valor ORDER BY id) AS n FROM compras_mini ORDER BY id
+      tabela_mini:
+        nome: compras_mini
+        colunas: [id INTEGER, cartao INTEGER, valor INTEGER]
+        linhas: [[1, 10, 50], [2, 10, 50], [3, 11, 80], [4, 10, 50]]
+      resultado: "1, 1 | 2, 2 | 3, 1 | 4, 3"
+      comentario: >-
+        As compras 1, 2 e 4 têm o mesmo cartão e o mesmo valor: viram 1, 2 e 3. A 3 está sozinha no grupo dela e fica
+        com 1. Filtrando n > 1, sobram as cópias 2 e 4.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT id, ROW_NUMBER() OVER (___ ORDER BY id) AS n FROM compras_mini ORDER BY id
+      opcoes: ["PARTITION BY cartao, valor", "PARTITION BY id", "PARTITION BY valor, id"]
+      resposta: 0
+    armadilha: >-
+      Sem desempate no ORDER BY do OVER (só a data, por exemplo), duas cópias empatadas trocam de número de uma
+      execução para outra, e a linha que você apaga muda. Termine com uma coluna única, como o id.
+
+  - id: rank-dense-rank
+    titulo: RANK e DENSE_RANK, posição com empate
+    resumo: >-
+      RANK() e DENSE_RANK() dão a mesma posição para quem empata. Depois de um empate, o RANK pula posições (1, 1, 3) e o
+      DENSE_RANK não pula (1, 1, 2). ROW_NUMBER nunca empata: desempata de qualquer jeito.
+    exemplo_resolvido:
+      consulta: SELECT nome, RANK() OVER (ORDER BY pontos DESC) AS r, DENSE_RANK() OVER (ORDER BY pontos DESC) AS d FROM notas_mini ORDER BY pontos DESC, nome
+      tabela_mini:
+        nome: notas_mini
+        colunas: [nome VARCHAR, pontos INTEGER]
+        linhas: [[Ana, 90], [Bia, 90], [Caio, 80], [Davi, 70]]
+      resultado: "Ana, 1, 1 | Bia, 1, 1 | Caio, 3, 2 | Davi, 4, 3"
+      comentario: >-
+        Ana e Bia empatam em 1º. No RANK, Caio é 3º, porque duas pessoas vieram antes; no DENSE_RANK, é 2º, porque só um
+        valor de pontos veio antes.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT nome, RANK() OVER (ORDER BY pontos DESC) AS r, ___() OVER (ORDER BY pontos DESC) AS d FROM notas_mini ORDER BY pontos DESC, nome
+      opcoes: ["ROW_NUMBER", "DENSE_RANK", "RANK"]
+      resposta: 1
+    armadilha: >-
+      "Os 3 primeiros" com RANK pode trazer mais de 3 linhas quando há empate, e com DENSE_RANK mais ainda. Pergunte a
+      regra do empate antes de escolher a função.
+
+  - id: lag-lead
+    titulo: LAG e LEAD, olhar a linha vizinha
+    resumo: >-
+      LAG(coluna) OVER (ORDER BY …) traz o valor da linha anterior, e LEAD, o da seguinte. É o jeito de comparar mês com
+      mês anterior sem JOIN da tabela com ela mesma. Na primeira linha não há anterior, e o LAG dá NULL.
+    exemplo_resolvido:
+      consulta: SELECT mes, total, LAG(total) OVER (ORDER BY mes) AS anterior, total - LAG(total) OVER (ORDER BY mes) AS variacao FROM vendas_mini ORDER BY mes
+      tabela_mini:
+        nome: vendas_mini
+        colunas: [mes INTEGER, total INTEGER]
+        linhas: [[1, 100], [2, 120], [3, 90]]
+      resultado: "1, 100, NULL, NULL | 2, 120, 100, 20 | 3, 90, 120, -30"
+      comentario: >-
+        O mês 2 vê o 100 do mês 1 e subiu 20; o mês 3 vê o 120 e caiu 30. O mês 1 não tem com quem comparar.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT mes, total, ___(total) OVER (ORDER BY mes) AS anterior, total - LAG(total) OVER (ORDER BY mes) AS variacao FROM vendas_mini ORDER BY mes
+      opcoes: ["LEAD", "LAG", "FIRST_VALUE"]
+      resposta: 1
+    armadilha: >-
+      O LAG olha a linha anterior, não o mês anterior: se um mês não tem dados, ele compara com dois meses antes sem
+      avisar. Confira se a sequência está completa.
+
+  - id: soma-acumulada
+    titulo: Soma acumulada com SUM OVER
+    resumo: >-
+      SUM(valor) OVER (ORDER BY dia) soma da primeira linha até a atual: é o acumulado no período. Sem ORDER BY dentro do
+      OVER, cada linha recebe o total geral. Com PARTITION BY, o acumulado recomeça em cada grupo.
+    exemplo_resolvido:
+      consulta: SELECT dia, valor, SUM(valor) OVER (ORDER BY dia) AS acumulado FROM depositos_mini ORDER BY dia
+      tabela_mini:
+        nome: depositos_mini
+        colunas: [dia INTEGER, valor INTEGER]
+        linhas: [[1, 10], [2, 30], [3, 20]]
+      resultado: "1, 10, 10 | 2, 30, 40 | 3, 20, 60"
+      comentario: >-
+        No dia 2 o acumulado é 10 + 30; no dia 3, 10 + 30 + 20. A última linha sempre bate com o total do período.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT dia, valor, SUM(valor) OVER (___) AS acumulado FROM depositos_mini ORDER BY dia
+      opcoes: ["PARTITION BY dia", "ORDER BY valor", "ORDER BY dia"]
+      resposta: 2
+    armadilha: >-
+      Com datas repetidas, o padrão do OVER com ORDER BY (RANGE) soma todas as linhas do mesmo dia de uma vez. Para
+      somar linha a linha, escreva ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, ou agregue por dia antes.
+
+  - id: media-movel
+    titulo: Média móvel com ROWS BETWEEN
+    resumo: >-
+      AVG(total) OVER (ORDER BY mes ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) faz a média da linha atual com as 2
+      anteriores: a média móvel de 3 meses. A moldura ROWS conta linhas, não meses. Nas primeiras linhas a janela é
+      menor e a média usa só o que existe.
+    exemplo_resolvido:
+      consulta: SELECT mes, AVG(total) OVER (ORDER BY mes ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) AS media_3m FROM saques_mini ORDER BY mes
+      tabela_mini:
+        nome: saques_mini
+        colunas: [mes INTEGER, total INTEGER]
+        linhas: [[1, 30], [2, 60], [3, 90], [4, 30]]
+      resultado: "1, 30.0 | 2, 45.0 | 3, 60.0 | 4, 60.0"
+      comentario: >-
+        O mês 3 junta 30, 60 e 90; o mês 4 junta 60, 90 e 30. Os meses 1 e 2 ainda não têm 3 meses para trás.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT mes, AVG(total) OVER (ORDER BY mes ROWS BETWEEN ___ PRECEDING AND CURRENT ROW) AS media_3m FROM saques_mini ORDER BY mes
+      opcoes: ["2", "3", "1"]
+      resposta: 0
+    armadilha: >-
+      "3 PRECEDING" faz média de 4 linhas, não de 3: a linha atual também entra. Conte a moldura inteira antes de dar o
+      nome de média de N meses.
+
+  - id: cte
+    distrito: 5
+    titulo: CTE, a consulta em passos
+    resumo: >-
+      WITH nome AS (SELECT …) dá nome a um resultado intermediário, e a consulta de baixo lê esse nome como se fosse uma
+      tabela. Dá para encadear várias, separadas por vírgula, cada uma lendo as anteriores. Serve quando a conta precisa
+      de dois níveis, como a média por cliente de um total por cliente.
+    exemplo_resolvido:
+      consulta: WITH por_cliente AS (SELECT cliente, SUM(saldo) AS total FROM saldos_mini GROUP BY cliente) SELECT AVG(total) AS media FROM por_cliente
+      tabela_mini:
+        nome: saldos_mini
+        colunas: [cliente INTEGER, saldo INTEGER]
+        linhas: [[1, 100], [1, 300], [2, 50]]
+      resultado: "225.0"
+      comentario: >-
+        O passo 1 soma por cliente (400 e 50); o passo 2 tira a média desses totais. AVG(saldo) direto daria 150, a
+        média por conta, que é outra pergunta.
+    exemplo_lacuna:
+      consulta_com_lacuna: WITH por_cliente AS (SELECT cliente, ___ AS total FROM saldos_mini GROUP BY cliente) SELECT AVG(total) AS media FROM por_cliente
+      opcoes: ["MAX(saldo)", "SUM(saldo)", "COUNT(*)"]
+      resposta: 1
+    armadilha: >-
+      O nome da CTE só vale dentro da mesma consulta. E AVG(SUM(x)) não roda em nenhum banco: agregação dentro de
+      agregação pede um passo antes.
+
+  - id: datas-por-mes
+    distrito: 4
+    titulo: Datas por mês com EXTRACT e DATE_TRUNC
+    resumo: >-
+      EXTRACT(YEAR FROM dia) e EXTRACT(MONTH FROM dia) tiram o ano e o mês de uma data. DATE_TRUNC('month', dia) corta a
+      data no primeiro dia do mês, que serve de chave de grupo. Agrupe sempre pelo ano junto com o mês.
+    exemplo_resolvido:
+      consulta: SELECT EXTRACT(YEAR FROM dia) AS ano, EXTRACT(MONTH FROM dia) AS mes, COUNT(*) AS n FROM cadastros_mini GROUP BY EXTRACT(YEAR FROM dia), EXTRACT(MONTH FROM dia) ORDER BY ano, mes
+      tabela_mini:
+        nome: cadastros_mini
+        colunas: [id INTEGER, dia DATE]
+        linhas: [[1, "2024-01-05"], [2, "2024-01-20"], [3, "2024-03-02"], [4, "2025-01-10"]]
+      resultado: "2024, 1, 2 | 2024, 3, 1 | 2025, 1, 1"
+      comentario: >-
+        Janeiro de 2024 tem 2 cadastros e janeiro de 2025 tem 1, em linhas separadas. Fevereiro não aparece: mês sem
+        linha não vira zero sozinho.
+    exemplo_lacuna:
+      consulta_com_lacuna: SELECT EXTRACT(YEAR FROM dia) AS ano, EXTRACT(MONTH FROM dia) AS mes, COUNT(*) AS n FROM cadastros_mini GROUP BY ___ ORDER BY ano, mes
+      opcoes: ["EXTRACT(MONTH FROM dia)", "EXTRACT(YEAR FROM dia), EXTRACT(MONTH FROM dia)", "dia"]
+      resposta: 1
+    armadilha: >-
+      Agrupar só pelo mês junta janeiro de 2024 com janeiro de 2025. E filtrar com EXTRACT(YEAR FROM dia) = 2024 funciona,
+      mas um intervalo (dia >= início e dia < fim) deixa o banco usar o índice da coluna.
+
+  - id: top-n-por-grupo
+    titulo: Top N por grupo
+    resumo: >-
+      Para pegar os N maiores de cada grupo, numere com ROW_NUMBER() OVER (PARTITION BY grupo ORDER BY valor DESC) numa
+      CTE e filtre o número na consulta de fora. O WHERE não enxerga função de janela da mesma consulta, por isso o passo
+      a mais. LIMIT corta o resultado inteiro, não cada grupo.
+    exemplo_resolvido:
+      consulta: WITH r AS (SELECT agencia, cliente, ROW_NUMBER() OVER (PARTITION BY agencia ORDER BY renda DESC, cliente) AS pos FROM rendas_mini) SELECT agencia, cliente, pos FROM r WHERE pos <= 2 ORDER BY agencia, pos
+      tabela_mini:
+        nome: rendas_mini
+        colunas: [agencia INTEGER, cliente VARCHAR, renda INTEGER]
+        linhas: [[1, Ana, 50], [1, Bia, 70], [1, Caio, 60], [2, Davi, 40], [2, Eva, 90]]
+      resultado: "1, Bia, 1 | 1, Caio, 2 | 2, Eva, 1 | 2, Davi, 2"
+      comentario: >-
+        Cada agência recomeça a contagem. Na agência 1, Ana é a 3ª e fica de fora; a agência 2 só tem duas pessoas e as
+        duas entram.
+    exemplo_lacuna:
+      consulta_com_lacuna: WITH r AS (SELECT agencia, cliente, ROW_NUMBER() OVER (PARTITION BY agencia ORDER BY renda DESC, cliente) AS pos FROM rendas_mini) SELECT agencia, cliente, pos FROM r WHERE pos ___ 2 ORDER BY agencia, pos
+      opcoes: ["=", "<", "<="]
+      resposta: 2
+    armadilha: >-
+      Com ROW_NUMBER, um empate na fronteira deixa alguém de fora sem critério. Se o empate deve entrar, troque por RANK
+      e aceite que o grupo pode ter mais de N linhas.

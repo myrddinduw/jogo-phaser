@@ -131,6 +131,16 @@ th.suspect, td.suspect { background: #3a2420; }
 .ok { color: var(--ok); }
 .reflection { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0; }
 .reflection label { flex-basis: 100%; }
+.resumo-gestao { margin: 16px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.resumo-gestao h4 { margin: 8px 0; }
+.resumo-gestao label { display: block; }
+.resumo-gestao textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; margin: 6px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); resize: vertical; }
+.resumo-gestao-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.resumo-gestao blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--line); white-space: pre-wrap; }
+.resumo-gestao-conferencia { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; padding: 6px 12px; }
+.resumo-gestao-conferencia legend { color: var(--muted); padding: 0 4px; }
+.resumo-gestao-item { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.resumo-gestao-item input { width: 22px; height: 22px; flex: none; }
 .reflection input { flex: 1 1 220px; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); min-height: 44px; }
 .fix .del { color: var(--bad); }
 .fix .add { color: var(--ok); }

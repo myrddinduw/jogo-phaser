@@ -49,3 +49,8 @@ correcao:
   ordem: true
   anti_decoreba: true
 reflexao: Por que o filtro da liquidação vai no ON e o da compra (aprovada) vai no WHERE?
+resumo_modelo: |
+  Das 990 compras aprovadas, 6 não batem com o que a bandeira liquidou: faltam R$ 5.227,16 a receber.
+  São 3 compras sem nenhuma liquidação, 2 só com a liquidação cancelada e 1 com uma parcela faltando, dinheiro que
+  o banco ainda não recebeu.
+  Recomendo cobrar a bandeira pelas 6 compras e rodar esta conciliação todo mês, antes do fechamento.

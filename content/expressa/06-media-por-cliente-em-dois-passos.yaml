@@ -1,0 +1,68 @@
+id: x-06
+distrito: 0
+ordem: 6
+titulo: Média por cliente, em dois passos
+tipo: investigacao
+conceitos: [cte]
+area: atendimento
+dificuldade: 3
+minutos: 14
+historia: |
+  A gerência de rede quer comparar as agências pelo saldo médio por cliente, não por conta: quem tem três contas
+  continua sendo uma pessoa. A conta tem dois níveis (somar por cliente, depois tirar a média por agência), e é aí que
+  a CTE aparece no teste técnico.
+pergunta: |
+  1) O saldo total de cada cliente nas contas ativas.
+  2) A média desse saldo por agência, usando o passo 1 como CTE.
+pistas:
+  - contas.cliente_id aponta para clientes.id; clientes.agencia_id aponta para agencias.id.
+  - Só entram as contas com status = 'ativa'.
+dicas:
+  - Passo 1, um total por cliente; passo 2, a média desses totais por agência. Agregação dentro de agregação não roda, por isso são dois passos.
+  - WITH por_cliente AS (…) guarda o passo 1 com nome; uma segunda CTE, separada por vírgula, pode ler a primeira. Na consulta final, junte com agencias para ter o nome.
+  - "WITH por_cliente AS (SELECT c.id AS cliente_id, c.agencia_id, SUM(k.saldo) AS saldo_total FROM clientes c JOIN contas k ON k.cliente_id = c.id WHERE k.status = 'ativa' GROUP BY c.id, c.agencia_id), por_agencia AS (SELECT agencia_id, COUNT(*) AS clientes, ROUND(AVG(saldo_total), 2) AS media_por_cliente FROM por_cliente GROUP BY agencia_id) SELECT a.nome, p.clientes, p.media_por_cliente FROM por_agencia p JOIN agencias a ON … ORDER BY …"
+etapas:
+  - titulo: Saldo por cliente
+    pergunta: "Liste cliente_id, agencia_id e o saldo total (saldo_total) de cada cliente, somando só as contas ativas. A ordem não importa."
+    consulta_oficial: |
+      SELECT c.id AS cliente_id, c.agencia_id, SUM(k.saldo) AS saldo_total
+      FROM clientes c
+      JOIN contas k ON k.cliente_id = c.id
+      WHERE k.status = 'ativa'
+      GROUP BY c.id, c.agencia_id
+      ORDER BY c.id
+    correcao:
+      ordem: false
+  - titulo: Média por agência
+    pergunta: "Agora use a etapa 1 como CTE e, para cada agência, mostre o nome, quantos clientes entraram (clientes) e a média do saldo total por cliente (media_por_cliente), arredondada para 2 casas. Ordene da maior média para a menor e, no empate, pelo nome."
+    consulta_oficial: |
+      WITH por_cliente AS (
+        SELECT c.id AS cliente_id, c.agencia_id, SUM(k.saldo) AS saldo_total
+        FROM clientes c
+        JOIN contas k ON k.cliente_id = c.id
+        WHERE k.status = 'ativa'
+        GROUP BY c.id, c.agencia_id
+      ), por_agencia AS (
+        SELECT agencia_id, COUNT(*) AS clientes, ROUND(AVG(saldo_total), 2) AS media_por_cliente
+        FROM por_cliente
+        GROUP BY agencia_id
+      )
+      SELECT a.nome, p.clientes, p.media_por_cliente
+      FROM por_agencia p
+      JOIN agencias a ON a.id = p.agencia_id
+      ORDER BY p.media_por_cliente DESC, a.nome
+    correcao:
+      ordem: true
+      tolerancia: 0.01
+correcao:
+  anti_decoreba: true
+explicacao: |
+  Na base de treino, Salvador tem a maior média por cliente: R$ 59.704,91, entre 24 clientes. Pela média por conta
+  (AVG(k.saldo) direto, sem o passo 1), Salvador daria R$ 40.940,51, porque os 24 clientes têm 35 contas ativas e cada
+  conta pesaria como uma pessoa. AVG(SUM(k.saldo)) não roda em nenhum banco: agregação dentro de agregação precisa de
+  um passo antes, e a CTE dá nome a esse passo. A segunda CTE lê a primeira; a consulta final só junta o nome da
+  agência. Uma subconsulta no FROM faria o mesmo, mas a CTE se lê de cima para baixo, na ordem do raciocínio.
+  Dialeto: WITH é igual no Oracle, no SQL Server e no PostgreSQL. No SQL Server, a instrução anterior ao WITH no mesmo
+  lote precisa terminar com ; (por isso muita gente escreve ;WITH). No Oracle, o apelido de tabela vai sem AS
+  (contas k, nunca contas AS k).
+reflexao: Por que a média por conta e a média por cliente contam histórias diferentes sobre a mesma agência?
