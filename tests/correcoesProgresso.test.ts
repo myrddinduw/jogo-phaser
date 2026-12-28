@@ -162,3 +162,32 @@ describe('3. tela de erro da raiz: exportar e recomeçar', () => {
     expect(JSON.parse(s.m.get(STORAGE_KEY)!)).toEqual(emptyProgress());
   });
 });
+
+import { gravarComMescla } from '../src/progress/store';
+
+describe('4. duas abas não apagam o progresso uma da outra', () => {
+  const kv = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+  const t = new Date('2026-12-10T12:00:00Z');
+
+  it('a gravação de uma aba mescla o que a outra gravou antes', () => {
+    const s = kv();
+    let abaA = gravarComMescla(s, recordResult(emptyProgress(), 'd1-01', { correct: true, hintsUsed: 0 }, t), null);
+    const abaB = gravarComMescla(s, recordResult(emptyProgress(), 'd1-02', { correct: true, hintsUsed: 0 }, t), null);
+    expect(Object.keys(abaB.progress.records).sort()).toEqual(['d1-01', 'd1-02']);
+    // A aba A, com a foto antiga, grava de novo: não apaga o d1-02 da B.
+    abaA = gravarComMescla(s, recordResult(abaA.progress, 'd1-03', { correct: true, hintsUsed: 0 }, t), abaA.gravado);
+    expect(Object.keys(abaA.progress.records).sort()).toEqual(['d1-01', 'd1-02', 'd1-03']);
+    expect(Object.keys(loadLocal(s).records).sort()).toEqual(['d1-01', 'd1-02', 'd1-03']);
+  });
+
+  it('sem gravação de outra aba, grava como está (sem reler)', () => {
+    const s = kv();
+    const a = gravarComMescla(s, recordResult(emptyProgress(), 'd1-01', { correct: true, hintsUsed: 0 }, t), null);
+    let lidas = 0;
+    const espiao = { getItem: (k: string) => { lidas++; return s.getItem(k); }, setItem: s.setItem };
+    const p2 = recordResult(a.progress, 'd1-02', { correct: true, hintsUsed: 0 }, t);
+    const b = gravarComMescla(espiao, p2, a.gravado);
+    expect(b.progress).toBe(p2);
+    expect(lidas).toBe(1);
+  });
+});

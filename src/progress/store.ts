@@ -1,5 +1,6 @@
 import { emptyProgress, migrarRevisoes, type Progress } from './model';
 import { avisoDeDescartados, sanearProgresso } from './validacao';
+import { mergeProgress } from './sync';
 
 export const STORAGE_KEY = 'detetive.progress.v1';
 type KV = Pick<Storage, 'getItem' | 'setItem'>;
@@ -35,4 +36,23 @@ export function loadLocal(storage: KV = safeStorage(), now: Date = new Date()): 
 
 export function saveLocal(p: Progress, storage: KV = safeStorage()): void {
   try { storage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch { /* sem espaço ou sem permissão */ }
+}
+
+/**
+ * Grava `next` mesclando antes com o que outra aba gravou (mergeProgress): com duas abas abertas, a gravação de uma
+ * não apaga o progresso da outra. `ultimoGravado` é o texto que esta aba gravou por último: se o armazenamento
+ * ainda tem esse texto, ninguém mais gravou e `next` vai como está (sem reler nem mesclar). Devolve o progresso
+ * gravado e o texto, para a próxima chamada.
+ */
+export function gravarComMescla(storage: KV, next: Progress, ultimoGravado: string | null): { progress: Progress; gravado: string } {
+  let progress = next;
+  let atual: string | null = null;
+  try { atual = storage.getItem(STORAGE_KEY); } catch { /* sem permissão */ }
+  if (atual !== null && atual !== ultimoGravado) {
+    const deOutraAba = loadLocal({ getItem: () => atual, setItem: () => undefined });
+    progress = mergeProgress(deOutraAba, next);
+  }
+  const gravado = JSON.stringify(progress);
+  try { storage.setItem(STORAGE_KEY, gravado); } catch { /* sem espaço ou sem permissão */ }
+  return { progress, gravado };
 }
