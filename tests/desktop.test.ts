@@ -116,6 +116,13 @@ describe('app desktop', () => {
     expect(fuses).toContain('cpSync');
   });
 
+  it('fumaça: apagar a cópia no fim repete no Windows (DLL presa) e, se falhar, só avisa', () => {
+    const fumaca = readFileSync(path.join(raiz, 'desktop/teste-fumaca.cjs'), 'utf8');
+    expect(fumaca).toMatch(/maxRetries: \d+, retryDelay: \d+/);
+    expect(fumaca).toMatch(/finally\(\(\) => \{\s*apagarPasta\(COPIA\)/);
+    expect(fumaca).not.toMatch(/fs\.rmSync\((COPIA|PERFIL)/);
+  });
+
   const exeLinux = path.join(raiz, 'desktop/release/linux-unpacked/detetive-de-dados');
   it.skipIf(!existsSync(exeLinux))('pacote Linux já gerado: o binário publicado tem o inspect desligado e os fuses do package.json', () => {
     const { lerFuses } = require(path.join(raiz, 'desktop/fuses.cjs')) as Fuses;

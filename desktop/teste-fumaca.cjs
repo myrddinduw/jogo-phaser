@@ -24,6 +24,16 @@ if (!EXE) {
   process.exit(2);
 }
 const COPIA = path.join(__dirname, 'release', 'fumaca-inspect');
+
+// No Windows o processo do Electron pode segurar uma DLL por alguns instantes depois do close(): o rmSync repete em
+// EPERM/EBUSY e, se ainda assim falhar, só avisa (a pasta temporária não entra nos artifacts; os testes já passaram).
+function apagarPasta(pasta) {
+  try {
+    fs.rmSync(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  } catch (e) {
+    console.warn(`aviso: não deu para apagar ${pasta} (${e.code ?? e.message}); siga sem ela`);
+  }
+}
 let exeDaFumaca = null; // executável da cópia com o inspect ligado (preenchido no começo da fumaça)
 const PERFIL = fs.mkdtempSync(path.join(os.tmpdir(), 'detetive-perfil-'));
 const SHOTS = path.join(__dirname, 'shots');
@@ -259,11 +269,11 @@ const janela = (page, tipo) => page.locator(`section[role="dialog"][data-janela=
   await page.screenshot({ path: path.join(SHOTS, '6-pipeline-m01.png') });
   check(erros.length === 0, `sem erro no console na segunda abertura (${JSON.stringify(erros)})`);
   await app.close();
-  fs.rmSync(PERFIL, { recursive: true, force: true });
+  apagarPasta(PERFIL);
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;
 }).finally(() => {
-  fs.rmSync(COPIA, { recursive: true, force: true });
+  apagarPasta(COPIA);
   process.exit(process.exitCode ?? 0);
 });
