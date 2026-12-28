@@ -180,8 +180,18 @@ function parseOpcoes(raw: Raw, fail: (msg: string) => never): { opcoes: string[]
   return { opcoes, resposta };
 }
 
+/** Texto YAML de `file` lido como objeto (os testes leem os arquivos em texto; o jogo recebe o objeto do build). */
+export function lerYaml(text: string, file: string): unknown {
+  try { return parse(text); } catch (e) { throw new Error(`${file}: YAML inválido (${(e as Error).message})`); }
+}
+
 export function parseCase(text: string, file: string): Case {
-  return lerCaso(text, file).c;
+  return validarCase(lerYaml(text, file), file);
+}
+
+/** Caso já lido do YAML (content/d<N>/*.yaml importado com `?dados`, ver pluginYaml.ts). */
+export function validarCase(raw: unknown, file: string): Case {
+  return lerCaso(raw, file).c;
 }
 
 const TITULO_ETAPA_MAX = 24;
@@ -191,8 +201,12 @@ const TITULO_ETAPA_MAX = 24;
  * YAML, remetente, ambiente e chamado, e 2 ou mais etapas (SQL ou escolha).
  */
 export function parseMissao(text: string, file: string): Case {
+  return validarMissao(lerYaml(text, file), file);
+}
+
+export function validarMissao(dados: unknown, file: string): Case {
   const fail = (msg: string): never => { throw new Error(`${file}: ${msg}`); };
-  const { c, raw } = lerCaso(text, file);
+  const { c, raw } = lerCaso(dados, file);
   if (!/^m-\d{2}$/.test(c.id)) fail(`id de missão deve ser m-NN (é "${c.id}")`);
   if (c.distrito !== 0) fail('missão tem "distrito: 0"');
   if (c.tipo !== 'investigacao') fail('missão tem "tipo: investigacao"');
@@ -202,10 +216,9 @@ export function parseMissao(text: string, file: string): Case {
   return c;
 }
 
-function lerCaso(text: string, file: string): { c: Case; raw: Raw } {
+function lerCaso(dados: unknown, file: string): { c: Case; raw: Raw } {
   const fail = (msg: string): never => { throw new Error(`${file}: ${msg}`); };
-  let raw: Raw;
-  try { raw = parse(text) as Raw; } catch (e) { return fail(`YAML inválido (${(e as Error).message})`); }
+  const raw = dados as Raw;
   if (!raw || typeof raw !== 'object') fail('arquivo vazio');
   const str = (k: string, required = true): string | undefined => {
     const v = raw[k];
@@ -358,9 +371,12 @@ function lerCaso(text: string, file: string): { c: Case; raw: Raw } {
 }
 
 export function parsePlacement(text: string, file: string): Placement {
+  return validarPlacement(lerYaml(text, file), file);
+}
+
+export function validarPlacement(dados: unknown, file: string): Placement {
   const fail = (msg: string): never => { throw new Error(`${file}: ${msg}`); };
-  let raw: Raw;
-  try { raw = parse(text) as Raw; } catch (e) { return fail(`YAML inválido (${(e as Error).message})`); }
+  const raw = dados as Raw;
   if (!raw || typeof raw !== 'object') fail('arquivo vazio');
   if (typeof raw.distrito !== 'number' || !Number.isInteger(raw.distrito) || raw.distrito < 1) fail('"distrito" deve ser um número inteiro a partir de 1');
   if (!Array.isArray(raw.itens) || raw.itens.length === 0) fail('"itens" deve ser lista com pelo menos um item');

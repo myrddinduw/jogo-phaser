@@ -178,9 +178,15 @@ function parseEtapa(r: Raw, tipo: TipoEtapa, fail: Fail): EtapaCase {
 }
 
 export function parseSelecaoCase(text: string, file: string): SelecaoCase {
+  let dados: unknown;
+  try { dados = parse(text); } catch (e) { throw new Error(`${file}: YAML inválido (${(e as Error).message})`); }
+  return validarSelecaoCase(dados, file);
+}
+
+/** Case já lido do YAML (content/cases/*.yaml importado com `?dados`, ver src/content/pluginYaml.ts). */
+export function validarSelecaoCase(dados: unknown, file: string): SelecaoCase {
   const fail: Fail = (msg) => { throw new Error(`${file}: ${msg}`); };
-  let raw: Raw;
-  try { raw = parse(text) as Raw; } catch (e) { return fail(`YAML inválido (${(e as Error).message})`); }
+  const raw = dados as Raw;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail('arquivo vazio');
 
   const setor = texto(raw, 'setor', fail) as Setor;
@@ -223,12 +229,12 @@ export function corrigirIndicadores(e: EtapaIndicadores, escolhidos: number[]): 
   return escolhidos.filter((i) => e.certos.includes(i)).length >= Math.min(2, e.certos.length);
 }
 
-const caseFiles = import.meta.glob('/content/cases/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const caseFiles = import.meta.glob('/content/cases/*.yaml', { query: '?dados', import: 'default', eager: true }) as Record<string, unknown>;
 let cache: SelecaoCase[] | null = null;
 
 /** Os cases de content/cases/, na ordem dos nomes de arquivo (01-…, 02-…). */
 export function allSelecaoCases(): SelecaoCase[] {
-  cache ??= Object.keys(caseFiles).sort().map((file) => parseSelecaoCase(caseFiles[file], file));
+  cache ??= Object.keys(caseFiles).sort().map((file) => validarSelecaoCase(caseFiles[file], file));
   return cache;
 }
 

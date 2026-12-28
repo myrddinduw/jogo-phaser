@@ -33,7 +33,12 @@ type Raw = Record<string, unknown>;
 export const countSentences = (t: string): number => t.trim().split(/[.!?](?:\s+|$)/).filter((s) => s.trim()).length;
 
 export function parseConcepts(text: string, file: string): ConceptCard[] {
-  const raw = parse(text) as Raw;
+  return validarConcepts(parse(text), file);
+}
+
+/** Cartões já lidos do YAML (content/conceitos/*.yaml importado com `?dados`, ver pluginYaml.ts). */
+export function validarConcepts(dados: unknown, file: string): ConceptCard[] {
+  const raw = dados as Raw;
   const fail = (msg: string): never => { throw new Error(`${file}: ${msg}`); };
   if (!raw || typeof raw.distrito !== 'number') fail('campo obrigatório "distrito"');
   if (!Array.isArray(raw.cartoes) || raw.cartoes.length === 0) fail('"cartoes" deve ser lista com pelo menos um cartão');

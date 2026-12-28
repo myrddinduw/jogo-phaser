@@ -103,8 +103,12 @@ function textos(o: Raw, k: string, fail: Fail): string[] {
 }
 
 export function parseModelosStar(text: string, file: string): ModeloStar[] {
+  return validarModelosStar(parse(text), file);
+}
+
+export function validarModelosStar(dados: unknown, file: string): ModeloStar[] {
   const fail = failer(file);
-  return lista(parse(text), 'modelos', fail).map((r) => {
+  return lista(dados, 'modelos', fail).map((r) => {
     const f: Fail = (m) => fail(`${String(r.id)}: ${m}`);
     const pg = (r.perguntas ?? f('campo obrigatório "perguntas"')) as Raw;
     const ex = (r.exemplo ?? f('campo obrigatório "exemplo"')) as Raw;
@@ -118,16 +122,24 @@ export function parseModelosStar(text: string, file: string): ModeloStar[] {
 }
 
 export function parseComportamentais(text: string, file: string): PerguntaComportamental[] {
+  return validarComportamentais(parse(text), file);
+}
+
+export function validarComportamentais(dados: unknown, file: string): PerguntaComportamental[] {
   const fail = failer(file);
-  return lista(parse(text), 'perguntas', fail).map((r) => {
+  return lista(dados, 'perguntas', fail).map((r) => {
     const f: Fail = (m) => fail(`${String(r.id)}: ${m}`);
     return { id: r.id as string, pt: texto(r, 'pt', f), en: texto(r, 'en', f), temas: textos(r, 'temas', f), dica: texto(r, 'dica', f) };
   });
 }
 
 export function parseTecnicas(text: string, file: string): CartaoTecnico[] {
+  return validarTecnicas(parse(text), file);
+}
+
+export function validarTecnicas(dados: unknown, file: string): CartaoTecnico[] {
   const fail = failer(file);
-  return lista(parse(text), 'cartoes', fail).map((r) => {
+  return lista(dados, 'cartoes', fail).map((r) => {
     const f: Fail = (m) => fail(`${String(r.id)}: ${m}`);
     const area = r.area as AreaTecnica;
     if (!AREAS_TECNICAS.includes(area)) f(`"area" deve ser uma de ${AREAS_TECNICAS.join(', ')}`);
@@ -156,8 +168,9 @@ export function parseTecnicas(text: string, file: string): CartaoTecnico[] {
   });
 }
 
-const arquivos = import.meta.glob('/content/entrevista/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-const arquivo = (nome: string): [string, string] => {
+// `?dados`: o YAML chega já lido no build (src/content/pluginYaml.ts).
+const arquivos = import.meta.glob('/content/entrevista/*.yaml', { query: '?dados', import: 'default', eager: true }) as Record<string, unknown>;
+const arquivo = (nome: string): [unknown, string] => {
   const caminho = `/content/entrevista/${nome}`;
   const t = arquivos[caminho];
   if (t === undefined) throw new Error(`${caminho}: arquivo não encontrado`);
@@ -168,9 +181,9 @@ let cacheModelos: ModeloStar[] | null = null;
 let cachePerguntas: PerguntaComportamental[] | null = null;
 let cacheCartoes: CartaoTecnico[] | null = null;
 
-export const modelosStar = (): ModeloStar[] => (cacheModelos ??= parseModelosStar(...arquivo('modelos-star.yaml')));
-export const perguntasComportamentais = (): PerguntaComportamental[] => (cachePerguntas ??= parseComportamentais(...arquivo('comportamentais.yaml')));
-export const cartoesTecnicos = (): CartaoTecnico[] => (cacheCartoes ??= parseTecnicas(...arquivo('tecnicas.yaml')));
+export const modelosStar = (): ModeloStar[] => (cacheModelos ??= validarModelosStar(...arquivo('modelos-star.yaml')));
+export const perguntasComportamentais = (): PerguntaComportamental[] => (cachePerguntas ??= validarComportamentais(...arquivo('comportamentais.yaml')));
+export const cartoesTecnicos = (): CartaoTecnico[] => (cacheCartoes ??= validarTecnicas(...arquivo('tecnicas.yaml')));
 
 export const modeloStar = (id: string): ModeloStar | undefined => modelosStar().find((m) => m.id === id);
 export const cartaoTecnico = (id: string): CartaoTecnico | undefined => cartoesTecnicos().find((c) => c.id === id);
