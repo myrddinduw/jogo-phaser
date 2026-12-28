@@ -64,7 +64,9 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   passar, quem joga vê "Sua consulta gerou N linhas. Um JOIN sem a condição completa multiplica linhas: confira o
   ON." (um `FROM a, b` sem WHERE no Aurora passa de 1,7 milhão de linhas). Mensagens de JOIN: coluna ambígua pede o
   apelido; JOIN sem ON pede o ON. `portability.ts` avisa USING, NATURAL, SEMI/ANTI, FULL, ASOF e POSITIONAL
-- `src/content/` — formato dos casos (`schema.ts`) e carregamento dos YAML
+- `src/content/` — formato dos casos (`schema.ts`) e carregamento dos YAML. Os YAML de `content/` são lidos no build
+  (`pluginYaml.ts`, import com `?dados`): o navegador recebe JSON e só valida (`validarCase`, `validarMissao`, …); a
+  biblioteca `yaml` não entra no site. Os `parse…(texto)` ficam para os testes
 - `src/progress/` — progresso, estrelas, revisão espaçada, domínio, sync com Supabase (opcional; incremental pelas
   marcas de `marcasSync.ts`: eventos só a partir do último `at` visto, envio só do que mudou depois do último envio,
   completo uma vez por dia e depois de importar; progresso da nuvem paginado); `validacao.ts` descarta itens
