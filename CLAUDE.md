@@ -16,7 +16,9 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   colidir com `#/revisao`, r-04 com linha certa marcada e comentário errado (2 ★) e r-06 inteiro no celular sem `.wasm`; modo Seleção: ligar, Dia 1 de 14 com 4 itens, pausar e
   retomar, a questão da Sala de Testes feita, o widget do AuroraOS e o celular; Central de Modelos: seção da Home, as 5
   etapas no computador e a etapa 1 por toque no celular sem `.wasm`; Observatório: seção da Home, os 4 experimentos e o
-  toque no celular sem `.wasm`) e
+  toque no celular sem `.wasm`; Simulado de entrevista técnica em `tests/e2e/simuladoTecnico.cjs`, com o relógio do
+  Playwright (`page.clock`): SQL certo na base B, case errado, pausa que congela o relógio, tempo esgotado, relatório,
+  histórico no progresso e o seguinte sem repetir; no celular, as SQL viram escolhas, sem `.wasm`) e
   `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve) e
   `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas (com `#/revisao-codigo` e r-01 resolvido no Correio), menu Iniciar, alvos de toque do Clássico e o expediente completo em 1280×720 e 1920×1080 nos três
   temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Central de Modelos, Observatório, Relatório, crachá
@@ -106,6 +108,17 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   celular o caso vira um que roda nele ou fica 📌. "Dia N" = dias em que a sessão abriu com o plano ligado (pausar não
   perde nada). Mescla `mergePlano` (união dos dias; linha `selecao` na nuvem, enviada sempre); `resumoDoPlano` no fim
 - `src/aptidao/` — Sala de Testes (Trilha de Seleção): geradores de questões de raciocínio, simulado, treino e revisão `apt:`
+- Simulado de entrevista técnica (ideia 15; `#/selecao/entrevista-tecnica`, cartão no Centro de Seleção, tela em
+  `src/ui/selecao/tecnica/`): opcional, 30 min, o cronômetro só existe nele (como no simulado da Sala de Testes). Lógica
+  pura em `src/selecao/simuladoTecnico.ts` (o instante vem sempre de fora: relógio injetável): `fontesDoSimulado` +
+  `montarSimuladoTecnico` (semente; 2 SQL de casos do D1–D3 resolvidos sem etapas, na base B, ou da trilha expressa; 1
+  estatística = cartão `tec:` de estatística ou questão `apt:` de métricas; 1 case curto = etapa pedido/estrutura da Sala
+  de Cases; nada repete o último simulado quando há alternativa; no celular as SQL viram prever a saída/lógica pelas
+  variantes), estado no sessionStorage (`detetive.simuladoTecnico.v1`), pausa que congela o relógio, tempo esgotado =
+  não respondido (não é erro), `relatorioTecnico` e `registrarSimuladoTecnico` (eventos no modo de cada tipo; só os
+  errados vão para a revisão: `apt:`/`tec:`/caso do D1–D3 voltam amanhã por `agendarRevisaoDoItem`, trilha expressa e
+  cases ficam fora). Histórico em `Progress.simuladosTecnicos` (`src/selecao/historicoTecnico.ts`, módulo folha):
+  união por id, uma linha `simt:<id>` por simulado na nuvem, validado no carregamento, na importação e na nuvem
 - `src/selecao/` — Sala de Cases (`cases.ts`, `casesUi.ts`), Sala de Entrevista (`entrevista.ts`, `entrevistaUi.ts`) e
   resumo do Centro de Seleção (`centro.ts`); `src/data/setores/` — bases fictícias de cada setor dos cases
 - `src/ui/selecao/` — telas da Trilha (`#/selecao`), todas carregadas sob demanda: Centro, `testes/`, `cases/`,

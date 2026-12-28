@@ -3,6 +3,7 @@ import { ehIdDaExpressa } from '../content/expressa';
 import { ehIdDeRevisaoCodigo } from '../content/revisaoCodigo';
 import { isMobileFriendly, type Case, type PlacementItem, type Tipo } from '../content/schema';
 import type { PlanoSelecao } from './planoSelecao';
+import type { SimuladoTecnicoRegistro } from '../selecao/historicoTecnico';
 
 /**
  * Registro de um caso. Regra nova (24/12/2026): estrelas e domínio premiam lembrar, não tentativa e erro.
@@ -72,6 +73,11 @@ export interface Progress {
    * mais recente vence por item (mergeResumo em src/progress/resumos.ts).
    */
   resumos?: Record<string, ResumoGestao>;
+  /**
+   * Simulados de entrevista técnica entregues (Centro de Seleção), por id. Ausente = nenhum. Mescla: união por id
+   * (mergeSimuladosTecnicos em src/selecao/historicoTecnico.ts).
+   */
+  simuladosTecnicos?: Record<string, SimuladoTecnicoRegistro>;
 }
 
 /** Resumo para a gestão (até 3 frases) e a lista de conferência marcada por quem joga (ITENS_CONFERENCIA). */

@@ -100,6 +100,12 @@ describe('rotas da Sala de Testes', () => {
     expect(parseRoute('#/selecao/simulado/20')).toEqual({ name: 'selecao-simulado', tipo: 20 });
     expect(parseRoute('#/selecao/treino/matrizes')).toEqual({ name: 'selecao-treino', categoria: 'matrizes' });
   });
+  it('lê o simulado de entrevista técnica (ida e volta), sem colidir com a Sala de Entrevista', () => {
+    expect(parseRoute('#/selecao/entrevista-tecnica')).toEqual({ name: 'selecao-entrevista-tecnica' });
+    expect(routeToHash({ name: 'selecao-entrevista-tecnica' })).toBe('#/selecao/entrevista-tecnica');
+    expect(parseRoute('#/selecao/entrevista')).toEqual({ name: 'selecao-entrevista' });
+    expect(parseRoute('#/selecao/entrevista-tecnica/x')).toEqual({ name: 'inicio' });
+  });
   it('recusa simulado de outro tamanho e categoria desconhecida', () => {
     expect(parseRoute('#/selecao/simulado/15')).toEqual({ name: 'inicio' });
     expect(parseRoute('#/selecao/simulado')).toEqual({ name: 'inicio' });
@@ -152,7 +158,7 @@ describe('rotas da Trilha de Seleção', () => {
   it('ehRotaDeSelecao: todas as rotas selecao* e nenhuma outra', () => {
     const selecao: Route[] = [
       { name: 'selecao' }, { name: 'selecao-entrevista' }, { name: 'selecao-cases' }, { name: 'selecao-case', id: 'telecom-churn' },
-      { name: 'selecao-testes' }, { name: 'selecao-simulado', tipo: 10 }, { name: 'selecao-treino', categoria: 'matrizes', sessao: true },
+      { name: 'selecao-testes' }, { name: 'selecao-simulado', tipo: 10 }, { name: 'selecao-entrevista-tecnica' }, { name: 'selecao-treino', categoria: 'matrizes', sessao: true },
     ];
     const outras: Route[] = [{ name: 'inicio' }, { name: 'caso', id: 'd1-01' }, { name: 'revisao', item: 'apt:matrizes' }, { name: 'nivelamento', distrito: 2 }, { name: 'perfil' }];
     for (const r of selecao) expect(ehRotaDeSelecao(r), r.name).toBe(true);

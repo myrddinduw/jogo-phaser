@@ -6,6 +6,7 @@ import { cabeNaNuvem, LIMITE_BYTES_EVENTO, LIMITE_BYTES_PROGRESSO } from './limi
 import { mergePlano, planoValido } from './planoSelecao';
 import { avisoDeDescartados, eventoValido, historiaValida, nivelamentoValido, registroValido, resumoValido, revisaoValida } from './validacao';
 import { mergeResumos } from './resumos';
+import { mergeSimuladosTecnicos, simuladoTecnicoValido } from '../selecao/historicoTecnico';
 
 export { eventId };
 
@@ -106,7 +107,7 @@ export function mergeNivelamento(a: Nivelamento | null | undefined, b: Nivelamen
  * Junta o progresso de dois aparelhos: registros de caso campo a campo (mergeRecord), revisões e nivelamento pelo
  * mais recente; eventos se somam (união); histórias pela versão mais recente (mergeHistoria); promoções vistas se
  * somam (união ordenada; o campo só aparece se um dos lados o tem); resumos para a gestão pelo mais recente de cada
- * item (mergeResumo). Nada se perde.
+ * item (mergeResumo); simulados de entrevista técnica por união (mergeSimuladosTecnicos). Nada se perde.
  */
 export function mergeProgress(a: Progress, b: Progress): Progress {
   const records: Record<string, CaseRecord> = {};
@@ -128,6 +129,8 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   if (plano) out.planoSelecao = plano;
   const resumos = mergeResumos(a.resumos, b.resumos);
   if (resumos) out.resumos = resumos;
+  const simulados = mergeSimuladosTecnicos(a.simuladosTecnicos, b.simuladosTecnicos);
+  if (simulados) out.simuladosTecnicos = simulados;
   return out;
 }
 
@@ -164,6 +167,7 @@ export function toRows(p: Progress, userId: string): ProgressRow[] {
   for (const r of Object.values(p.reviews)) rows.push({ user_id: userId, item_id: `rev:${r.caseId}`, data: r, updated_at: r.updatedAt });
   for (const h of Object.values(p.historias ?? {})) rows.push({ user_id: userId, item_id: `hist:${h.id}`, data: h, updated_at: h.updatedAt });
   for (const r of Object.values(p.resumos ?? {})) rows.push({ user_id: userId, item_id: `res:${r.caseId}`, data: r, updated_at: r.updatedAt });
+  for (const s of Object.values(p.simuladosTecnicos ?? {})) rows.push({ user_id: userId, item_id: `simt:${s.id}`, data: s, updated_at: s.updatedAt });
   if (p.placement) rows.push({ user_id: userId, item_id: 'placement', data: p.placement, updated_at: p.placement.updatedAt });
   // Promoções vistas: uma linha só, juntada por união no pull (mergeProgress), então a data não decide nada.
   // Um aparelho com a versão antiga não lê nem regrava essa linha (o upsert é por item).
@@ -183,6 +187,7 @@ export function fromRows(rows: Pick<ProgressRow, 'item_id' | 'data'>[]): Progres
     else if (id.startsWith('rev:')) { if (revisaoValida(id.slice(4), row.data)) p.reviews[id.slice(4)] = row.data; else descartados++; }
     else if (id.startsWith('hist:')) { if (historiaValida(id.slice(5), row.data)) p.historias[id.slice(5)] = row.data; else descartados++; }
     else if (id.startsWith('res:')) { if (resumoValido(id.slice(4), row.data)) (p.resumos ??= {})[id.slice(4)] = row.data; else descartados++; }
+    else if (id.startsWith('simt:')) { if (simuladoTecnicoValido(id.slice(5), row.data)) (p.simuladosTecnicos ??= {})[id.slice(5)] = row.data; else descartados++; }
     else if (id === 'placement') { if (nivelamentoValido(row.data)) p.placement = row.data; else descartados++; }
     else if (id === 'promocoes' && ehListaDeTextos(row.data)) p.promocoesVistas = [...row.data];
     else if (id === 'selecao' && planoValido(row.data)) p.planoSelecao = { ...row.data, dias: { ...row.data.dias } };

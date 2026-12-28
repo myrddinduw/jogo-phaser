@@ -1,0 +1,9 @@
+/* Simulado de entrevista técnica: só variáveis do tema (nada de cor fixa). */
+.tec-relogio { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.tec-tempo-texto { margin: 0; }
+.tec-pausa { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); margin: 12px 0; }
+.tec-sql h3, .tec-simulado .choice h3 { margin-top: 8px; }
+.tec-tabela { width: 100%; }
+.tec-tabela td { vertical-align: top; }
+.tec-revisar li { margin-bottom: 8px; }
+.tec-historico { padding-left: 20px; }

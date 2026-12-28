@@ -21,6 +21,7 @@ describe('título de cada tela', () => {
     expect(tituloDaTela({ name: 'nivelamento', distrito: 2 })).toBe('Nivelamento do Distrito 2');
     expect(tituloDaTela({ name: 'selecao-case', id: 'telecom-churn' })).toBe('Case telecom-churn');
     expect(tituloDaTela({ name: 'selecao-simulado', tipo: 20 })).toBe('Simulado de 20 min');
+    expect(tituloDaTela({ name: 'selecao-entrevista-tecnica' })).toBe('Simulado de entrevista técnica');
     expect(tituloDaTela({ name: 'selecao-treino', categoria: 'tabelas' })).toBe('Treino: Tabelas e gráficos');
   });
   it('rota desconhecida (acrescentada depois) cai no nome do jogo', () => {

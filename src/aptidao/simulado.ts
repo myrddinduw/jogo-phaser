@@ -258,8 +258,13 @@ export function eventosDoSimulado(e: EstadoSimulado): ProgressEvent[] {
  * fica o vencimento mais cedo, então uma revisão já vencida continua vencida. Sem mudança, o progresso volta igual
  * (registrar o mesmo simulado duas vezes não muda nada).
  */
-export function agendarRevisaoApt(p: Progress, c: CategoriaAptidao, agora: Date): Progress {
-  const id = aptId(c);
+export const agendarRevisaoApt = (p: Progress, c: CategoriaAptidao, agora: Date): Progress => agendarRevisaoDoItem(p, aptId(c), agora);
+
+/**
+ * O mesmo reagendamento para qualquer item da revisão espaçada (o Simulado de entrevista técnica usa para `tec:` e
+ * para os casos): volta ao passo 0 com vencimento amanhã (ou o vencimento que já era mais cedo); encerrado, reabre.
+ */
+export function agendarRevisaoDoItem(p: Progress, id: string, agora: Date): Progress {
   const item = p.reviews[id];
   const amanha = addDays(localDay(agora), INTERVALOS[0]);
   if (item && !item.done) {

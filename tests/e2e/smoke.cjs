@@ -4,10 +4,12 @@
 // expressa de entrevista (seção da Home, #/expressa, x-01 resolvido, 📌 no celular sem .wasm), a revisão de código
 // (seção da Home, #/revisao-codigo, r-04 no computador com erros, r-06 inteiro no celular sem .wasm), a Central de
 // Modelos (seção da Home, as 5 etapas no computador, a etapa 1 por toque no celular sem .wasm) e o Observatório
-// (seção da Home, 4 experimentos, gráficos acessíveis, toque no celular sem .wasm).
+// (seção da Home, 4 experimentos, gráficos acessíveis, toque no celular sem .wasm) e o Simulado de entrevista técnica
+// (tests/e2e/simuladoTecnico.cjs: relógio do Playwright, pausa, tempo esgotado e relatório; escolhas no celular sem .wasm).
 const fs = require('fs');
 const { chromium } = require('playwright');
 const { parse: parseYaml } = require('yaml');
+const simuladoTecnicoE2E = require('./simuladoTecnico.cjs');
 const BASE = process.env.E2E_BASE || 'http://localhost:4173/'; // E2E_BASE: outro servidor
 const STORAGE_KEY = 'detetive.progress.v1';
 const CSV_CABECALHO = 'data,caso,tipo,conceitos,modo,correto,dicas,segundos,confianca,variante,reflexao,previsao,previsao_confianca,linhas_reais';
@@ -996,6 +998,9 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   await planoOs.waitForSelector('section[role="dialog"][data-janela="rh"] >> text=Começar a responder (2 min)');
   check(await planoOs.evaluate(() => location.hash) === '#/os', 'AuroraOS: a pergunta de entrevista do plano abre a Intranet RH no treino, e o hash volta para #/os');
   await planoOsCtx.close();
+
+  // ---------- Simulado de entrevista técnica (Centro de Seleção), com o relógio do Playwright ----------
+  await simuladoTecnicoE2E({ browser, BASE, STORAGE_KEY, progresso: PROGRESSO_D3, check, watch });
 
   // ---------- Celular (modo leve) ----------
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

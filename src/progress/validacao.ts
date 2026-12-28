@@ -5,6 +5,7 @@
  * `conceitos` ou uma história sem `updatedAt` derrubava o app inteiro.
  */
 import { planoValido } from './planoSelecao';
+import { simuladoTecnicoValido, type SimuladoTecnicoRegistro } from '../selecao/historicoTecnico';
 import { ehListaDeTextos, type CaseRecord, type Historia, type Nivelamento, type Progress, type ProgressEvent, type ResumoGestao, type ReviewItem } from './model';
 
 const objeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -77,10 +78,11 @@ export function sanearProgresso(bruto: unknown): Saneado {
   const reviews = soOsValidos<ReviewItem>(p.reviews, revisaoValida);
   const historias = soOsValidos<Historia>(p.historias, historiaValida);
   const resumos = soOsValidos<ResumoGestao>(p.resumos, resumoValido);
+  const simulados = soOsValidos<SimuladoTecnicoRegistro>(p.simuladosTecnicos, simuladoTecnicoValido);
   const eventos = Array.isArray(p.events) ? p.events : [];
   const events = eventos.filter(eventoValido);
   const placementOk = p.placement === undefined || p.placement === null || nivelamentoValido(p.placement);
-  const descartados = records.descartados + reviews.descartados + historias.descartados + resumos.descartados + (eventos.length - events.length)
+  const descartados = records.descartados + reviews.descartados + historias.descartados + resumos.descartados + simulados.descartados + (eventos.length - events.length)
     + (placementOk ? 0 : 1) + (p.events !== undefined && !Array.isArray(p.events) ? 1 : 0);
   const progress: Progress = {
     records: records.validos, reviews: reviews.validos,
@@ -93,6 +95,8 @@ export function sanearProgresso(bruto: unknown): Saneado {
   if (planoValido(p.planoSelecao)) progress.planoSelecao = { ...p.planoSelecao, dias: { ...p.planoSelecao.dias } };
   // resumos (E4) só entra quando o progresso traz o campo (ausente = nenhum resumo).
   if (p.resumos !== undefined && p.resumos !== null) progress.resumos = resumos.validos;
+  // Simulados de entrevista técnica: só quando o progresso traz o campo (ausente = nenhum).
+  if (p.simuladosTecnicos !== undefined && p.simuladosTecnicos !== null) progress.simuladosTecnicos = simulados.validos;
   return { progress, descartados };
 }
 

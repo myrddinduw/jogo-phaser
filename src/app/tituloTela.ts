@@ -23,6 +23,7 @@ export function tituloDaTela(r: Route): string {
     case 'selecao-case': return `Case ${r.id}`;
     case 'selecao-testes': return 'Sala de Testes';
     case 'selecao-simulado': return `Simulado de ${r.tipo} min`;
+    case 'selecao-entrevista-tecnica': return 'Simulado de entrevista técnica';
     case 'selecao-treino': return `Treino: ${ROTULOS[r.categoria] ?? r.categoria}`;
     default: return '';
   }

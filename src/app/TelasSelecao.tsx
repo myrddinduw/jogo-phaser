@@ -8,6 +8,7 @@ const CasesScreen = lazy(() => import('../ui/selecao/cases/CasesScreen'));
 const SelecaoCaseScreen = lazy(() => import('../ui/selecao/cases/SelecaoCaseScreen'));
 const TestesScreen = lazy(() => import('../ui/selecao/testes/TestesScreen'));
 const SimuladoScreen = lazy(() => import('../ui/selecao/testes/SimuladoScreen'));
+const SimuladoTecnicoScreen = lazy(() => import('../ui/selecao/tecnica/SimuladoTecnicoScreen'));
 
 /** O bloco das rotas `selecao*` (mesmos textos de carregamento e a mesma ordem de antes em `App.tsx`). */
 export function TelasSelecao({ route, light }: { route: Route; light: boolean }): JSX.Element | null {
@@ -23,6 +24,7 @@ export function TelasSelecao({ route, light }: { route: Route; light: boolean })
         {route.name === 'selecao-testes' && <TestesScreen />}
         {route.name === 'selecao-treino' && <TestesScreen key={`${route.categoria}${route.umaQuestao ? '/selecao' : route.sessao ? '/sessao' : ''}`} categoria={route.categoria} sessao={route.sessao} umaQuestao={route.umaQuestao} />}
         {route.name === 'selecao-simulado' && <SimuladoScreen key={route.tipo} tipo={route.tipo} light={light} />}
+        {route.name === 'selecao-entrevista-tecnica' && <SimuladoTecnicoScreen light={light} />}
       </Suspense>
     </>
   );

@@ -5,6 +5,9 @@ import { useProgress } from '../../progress/useProgress';
 import { allSelecaoCases } from '../../selecao/cases';
 import { resumoSelecao } from '../../selecao/centro';
 import { carregarSimulado } from './testes/estadoSalvo';
+import { carregarSimuladoTecnico } from './tecnica/estadoSalvo';
+import { tempoRestanteTecnico } from '../../selecao/simuladoTecnico';
+import { simuladosTecnicosRecentes } from '../../selecao/historicoTecnico';
 import './centro.css';
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -16,6 +19,9 @@ export default function CentroScreen() {
   const r = resumoSelecao(progress, hoje, allSelecaoCases());
   const salvo = carregarSimulado();
   const andamento = salvo && !salvo.entregue && tempoRestante(salvo, Date.now()) > 0 ? salvo : null;
+  const tecnico = carregarSimuladoTecnico();
+  const tecnicoAndamento = tecnico && !tecnico.entregue && tempoRestanteTecnico(tecnico, Date.now()) > 0;
+  const ultimoTecnico = simuladosTecnicosRecentes(progress.simuladosTecnicos)[0];
 
   return (
     <section className="centro">
@@ -65,6 +71,20 @@ export default function CentroScreen() {
                 <span>{r.cartoesVencidos > 0
                   ? `🔁 ${plural(r.cartoesVencidos, 'cartão técnico vencido', 'cartões técnicos vencidos')} para revisar`
                   : `${plural(r.cartoesVistos, 'cartão técnico estudado', 'cartões técnicos estudados')}, nenhum vencido`}</span>
+              </span>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a href="#/selecao/entrevista-tecnica">
+            <span className="centro-icone" aria-hidden="true">🧑‍💻</span>
+            <span className="centro-texto">
+              <strong>Simulado de entrevista técnica</strong>
+              <span className="muted">30 minutos, opcional: 2 questões de SQL, 1 conceito de estatística e 1 case curto, com relatório do que revisar.</span>
+              <span className="centro-resumo">
+                <span>{tecnicoAndamento ? 'Simulado em andamento: continue de onde parou.'
+                  : ultimoTecnico ? `Último: ${ultimoTecnico.itens.filter((i) => i.resultado === 'certo').length} de ${ultimoTecnico.itens.length} certos.`
+                  : 'Próximo passo: o primeiro simulado, quando você tiver 30 minutos livres.'}</span>
               </span>
             </span>
           </a>

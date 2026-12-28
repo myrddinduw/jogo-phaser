@@ -26,6 +26,8 @@ export type Route =
   | { name: 'selecao-case'; id: string }
   | { name: 'selecao-testes' }
   | { name: 'selecao-simulado'; tipo: 10 | 20 }
+  /** Simulado de entrevista técnica (30 min, src/selecao/simuladoTecnico.ts). */
+  | { name: 'selecao-entrevista-tecnica' }
   /** `sessao`: aberto pelo item da Trilha na Sessão de hoje (#/selecao/treino/<categoria>/sessao). */
   /** `umaQuestao`: aberto pelo modo Seleção (#/selecao/treino/<categoria>/selecao), termina na 1ª questão. */
   | { name: 'selecao-treino'; categoria: CategoriaAptidao; sessao?: true; umaQuestao?: true };
@@ -54,6 +56,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'selecao' && parts[1] === 'entrevista' && parts[2] === 'treinar' && parts[3] && parts.length === 4) {
     return { name: 'selecao-entrevista', pergunta: decodeURIComponent(parts[3]) };
   }
+  if (parts[0] === 'selecao' && parts[1] === 'entrevista-tecnica' && parts.length === 2) return { name: 'selecao-entrevista-tecnica' };
   if (parts[0] === 'selecao' && parts[1] === 'cases' && parts.length === 2) return { name: 'selecao-cases' };
   if (parts[0] === 'selecao' && parts[1] === 'case' && parts[2]) return { name: 'selecao-case', id: decodeURIComponent(parts[2]) };
   if (parts[0] === 'selecao' && parts.length === 1) return { name: 'selecao' };
@@ -79,6 +82,7 @@ export function routeToHash(r: Route): string {
   if (r.name === 'selecao') return '#/selecao';
   if (r.name === 'selecao-entrevista') return r.pergunta ? `#/selecao/entrevista/treinar/${encodeURIComponent(r.pergunta)}` : '#/selecao/entrevista';
   if (r.name === 'selecao-cases') return '#/selecao/cases';
+  if (r.name === 'selecao-entrevista-tecnica') return '#/selecao/entrevista-tecnica';
   if (r.name === 'selecao-case') return `#/selecao/case/${encodeURIComponent(r.id)}`;
   if (r.name === 'selecao-testes') return '#/selecao/testes';
   if (r.name === 'selecao-simulado') return `#/selecao/simulado/${r.tipo}`;
