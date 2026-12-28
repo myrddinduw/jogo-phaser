@@ -7,6 +7,7 @@
 // de acesso pendente → m-01, Correio → m-02 no Pipeline com fechar e reabrir, Servidor); cada janela maximizada e em meia tela passa
 // por uma auditoria de texto cortado e de contraste (WCAG AA). Antes da promoção, a mesa não tem as janelas das missões.
 // Revisão de código: #/revisao-codigo e #/caso/r-01 pela ponte, no Correio.
+// Caderno: o guiado "Fechamento do D3" inteiro (Executar todas), Ctrl+Enter numa célula nova, gráfico, .md e #/caderno.
 // Roda depois do smoke e da Trilha (scripts/e2e.sh). Cada verificação imprime ✓ ou ✗; sai com código 1 se alguma
 // falhar. SHOTS=<pasta>: salva as telas. COMBOS=classico-1280x720,…: só essas combinações do expediente completo.
 // E2E_PARALELO=<n>: quantas combinações rodam ao mesmo tempo (padrão 2; 1 = uma de cada vez).
@@ -25,6 +26,7 @@ const TITULOS_DA_MESA = {
   rh: 'Intranet RH', predio: 'Prédio Aurora', relatorio: 'Relatório do expediente', perfil: 'Meu crachá',
   modelos: 'Central de Modelos',
   observatorio: 'Observatório',
+  caderno: 'Caderno',
 };
 const PACOTE_DO_OS = /AuroraOS|\/inter-|jetbrains-mono|pixelify/i;
 
@@ -720,6 +722,39 @@ async function auditar(page) {
       check(await p.locator(`${J} #obs-falsos-positivos svg[role="img"] desc`).count() === 1 && await p.locator('.topbar').count() === 0,
         `${tag} Observatório: experimento 1 simulado dentro da janela, com gráfico acessível`);
       await conferirJanela(p, 'observatorio', '10b-observatorio');
+      await p.keyboard.press('Control+F4');
+    });
+
+    await etapa(`${tag} Caderno: o guiado "Fechamento do D3" inteiro, Ctrl+Enter, gráfico e .md`, async () => {
+      await limparMesa(p);
+      await p.click('.os-icone-mesa[data-app="caderno"]');
+      const J = 'section[data-janela="caderno"]';
+      await p.click(`${J} button:has-text("Abrir o guiado: Fechamento do D3")`);
+      await p.click(`${J} button:has-text("Executar todas")`);
+      await p.waitForSelector(`${J} .caderno-aviso:has-text("Todas as células SQL foram executadas")`, { timeout: 60000 });
+      const linhas = await p.locator(`${J} .caderno-resultado table`).evaluateAll((ts) => ts.map((t) => t.querySelectorAll('tbody tr').length));
+      const desc = await p.locator(`${J} .caderno-graf-svg desc`).textContent();
+      check(JSON.stringify(linhas) === '[8,7,3,6,5]' && desc.startsWith('Gráfico de barras de total_aprovado por categoria. eletronicos: 444.719,24')
+        && await p.locator(`${J} .caderno-erro`).count() === 0 && await p.locator('.topbar').count() === 0,
+        `${tag} Caderno: o guiado roda inteiro (linhas ${linhas.join(', ')}) com o gráfico de barras acessível`);
+      await conferirJanela(p, 'caderno', '10d-caderno');
+      // Célula nova: Ctrl+Enter executa nela (o AuroraOS não pega a tecla) e o resultado com 2 colunas oferece o gráfico.
+      await p.click(`${J} button:has-text("Célula SQL")`);
+      const nova = `${J} li.caderno-celula-codigo[data-celula="c12"]`;
+      await digitarSql(p, nova, "SELECT strftime(t.data_compra, '%Y-%m') AS mes, count(*) AS compras FROM cartoes_transacoes t GROUP BY mes ORDER BY mes");
+      await p.keyboard.press('Control+Enter');
+      await p.locator(`${nova} .caderno-resultado table`).waitFor({ timeout: 30000 });
+      await p.click(`${nova} button:has-text("Mostrar o gráfico")`);
+      check(await p.locator(`${nova} tbody tr`).count() === 12 && (await p.locator(`${nova} .caderno-graf-svg desc`).textContent()).startsWith('Gráfico de linhas de compras por mes')
+        && await focada(p) === 'caderno', `${tag} Caderno: Ctrl+Enter executa a célula nova e o mês vira gráfico de linhas`);
+      const [md] = await Promise.all([p.waitForEvent('download'), p.click(`${J} button:has-text("Exportar .md")`)]);
+      const texto = fs.readFileSync(await md.path(), 'utf8');
+      check(md.suggestedFilename() === 'caderno-fechamento-do-d3.md' && texto.includes('```sql\nSELECT e.categoria') && texto.includes('| categoria | total_aprovado |')
+        && texto.includes('| eletronicos | 444719.24 |') && texto.includes('100% sintéticos'), `${tag} Caderno: "Exportar .md" leva as consultas e os resultados em tabela`);
+      await p.keyboard.press('Control+F4');
+      await pedir(p, '#/caderno', 'caderno');
+      check(await p.locator(`${J} select`).inputValue() !== '' && await p.locator(`${J} li.caderno-celula`).count() === 12,
+        `${tag} #/caderno pela ponte reabre o Caderno guardado no aparelho (12 células)`);
       await p.keyboard.press('Control+F4');
     });
 
