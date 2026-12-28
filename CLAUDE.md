@@ -19,7 +19,7 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
   toque no celular sem `.wasm`; Simulado de entrevista técnica em `tests/e2e/simuladoTecnico.cjs`, com o relógio do
   Playwright (`page.clock`): SQL certo na base B, case errado, pausa que congela o relógio, tempo esgotado, relatório,
   histórico no progresso e o seguinte sem repetir; no celular, as SQL viram escolhas, sem `.wasm`) e
-  `tests/e2e/trilha.cjs` (Trilha de Seleção: simulado, case com SQL, história STAR, cartão técnico, modo leve) e
+  `tests/e2e/trilha.cjs` (Trilha de Seleção: Centro com as três salas e o Simulado de entrevista técnica, simulado, case com SQL, história STAR, cartão técnico, modo leve) e
   `tests/e2e/os.cjs` (AuroraOS: casca, atalhos, ponte de rotas (com `#/revisao-codigo` e r-01 resolvido no Correio), menu Iniciar, alvos de toque do Clássico e o expediente completo em 1280×720 e 1920×1080 nos três
   temas — d1-01 no Correio e "Próximo caso →", Terminal, Arquivos, Manual, Agenda, RH, Prédio, Central de Modelos, Observatório, Relatório, crachá
   exportando e importando, promoção que abre o Portal, e a missão de ponta a ponta: "Chamado aberto" da Sessão de hoje →

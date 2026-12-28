@@ -122,7 +122,8 @@ async function simulado10(page, { tocar = false, recarregarEm = -1, rotulo }) {
     await desk.waitForSelector('.map-placeholder, canvas', { timeout: 20000 });
     await desk.click('a:has-text("Entrar no Centro de Seleção")');
     await desk.waitForSelector('.centro h2:has-text("Centro de Seleção")');
-    check(await desk.locator('.centro-salas li').count() === 3, 'computador: do início chega ao Centro de Seleção com as três salas');
+    check(await desk.locator('.centro-salas li').count() === 4 && await desk.locator('.centro-salas a[href="#/selecao/entrevista-tecnica"]').count() === 1,
+      'computador: do início chega ao Centro de Seleção com as três salas e o Simulado de entrevista técnica');
   });
 
   await etapa('computador: simulado de 10 min', async () => {
@@ -208,7 +209,7 @@ async function simulado10(page, { tocar = false, recarregarEm = -1, rotulo }) {
     await phone.waitForSelector('.app.light');
     await phone.locator('a:has-text("Entrar no Centro de Seleção")').tap();
     await phone.waitForSelector('.centro h2:has-text("Centro de Seleção")');
-    check(await phone.locator('.centro-salas li').count() === 3, 'celular: Centro de Seleção abre no modo leve com as três salas');
+    check(await phone.locator('.centro-salas li').count() === 4, 'celular: Centro de Seleção abre no modo leve com as três salas e o Simulado de entrevista técnica');
   });
 
   await etapa('celular: simulado de 10 min', async () => {
