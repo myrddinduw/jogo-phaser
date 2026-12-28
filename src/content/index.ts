@@ -1,9 +1,11 @@
 import { parseConcepts, type ConceptCard } from './concepts';
+import { carregarExpressa } from './expressa';
 import { parseCase, parseMissao, parsePlacement, type Case, type Placement, type PlacementItem } from './schema';
 
 const caseFiles = import.meta.glob('/content/d*/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const placementFiles = import.meta.glob('/content/nivelamento/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const missaoFiles = import.meta.glob('/content/missoes/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const expressaFiles = import.meta.glob('/content/expressa/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const conceptFiles = import.meta.glob('/content/conceitos/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 let cache: Case[] | null = null;
@@ -35,6 +37,14 @@ export function allMissoes(): Case[] {
   return missaoCache;
 }
 export const missaoById = (id: string): Case | undefined => allMissoes().find((c) => c.id === id);
+
+/** Trilha expressa de entrevista (content/expressa, ids x-NN): fora de allCases(), como as missões. */
+let expressaCache: Case[] | null = null;
+export function allExpressa(): Case[] {
+  expressaCache ??= carregarExpressa(expressaFiles);
+  return expressaCache;
+}
+export const expressaById = (id: string): Case | undefined => allExpressa().find((c) => c.id === id);
 
 let placementCache: Placement[] | null = null;
 

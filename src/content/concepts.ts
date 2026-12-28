@@ -14,6 +14,7 @@ import { parseMiniTabela, parseTabela2, prose, type MiniTabela } from './schema'
  *         (cartões de JOIN: também tabela_mini_2, outra tabela em _mini com nome diferente, mostrada abaixo da primeira)
  *       exemplo_lacuna: { consulta_com_lacuna: "... ___ ...", opcoes: [...], resposta: 0 }
  *       armadilha: frase curta
+ *       distrito: 5   (opcional: o andar do cartão, quando difere do arquivo; ex.: content/conceitos/expressa.yaml)
  *
  * `resultado` usa o mesmo texto das opções de prever-saida (serializeRows). A lacuna é marcada com ___ (uma só)
  * e roda sobre as mesmas mini-tabelas do exemplo resolvido, produzindo o mesmo resultado com a opção certa.
@@ -46,6 +47,7 @@ export function parseConcepts(text: string, file: string): ConceptCard[] {
       if (typeof v !== 'string' && typeof v !== 'number') return cfail(`campo obrigatório "${k}"`);
       return String(v).trim();
     };
+    if (r.distrito !== undefined && (typeof r.distrito !== 'number' || !Number.isInteger(r.distrito) || r.distrito < 1)) cfail('"distrito" do cartão deve ser um número inteiro a partir de 1');
     const resumo = prose(str(r, 'resumo'));
     if (countSentences(resumo) > 4) cfail(`o resumo tem ${countSentences(resumo)} frases (máximo 4)`);
     const er = (r.exemplo_resolvido ?? cfail('campo obrigatório "exemplo_resolvido"')) as Raw;
@@ -63,7 +65,7 @@ export function parseConcepts(text: string, file: string): ConceptCard[] {
       cfail(`resposta ${String(resposta)} do exemplo_lacuna não aponta para uma opção`);
     }
     return {
-      id, distrito: raw.distrito as number, titulo: str(r, 'titulo'), resumo,
+      id, distrito: (r.distrito ?? raw.distrito) as number, titulo: str(r, 'titulo'), resumo,
       exemploResolvido: { consulta: str(er, 'consulta'), tabelaMini, ...(tabelaMini2 && { tabelaMini2 }), resultado: str(er, 'resultado'), comentario: prose(str(er, 'comentario')) },
       exemploLacuna: { consultaComLacuna, opcoes, resposta: resposta as number },
       armadilha: prose(str(r, 'armadilha')),

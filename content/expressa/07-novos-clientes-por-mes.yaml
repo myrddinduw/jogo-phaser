@@ -1,0 +1,44 @@
+id: x-07
+distrito: 0
+ordem: 7
+titulo: Novos clientes por mês
+tipo: investigacao
+conceitos: [datas-por-mes]
+area: cadastro
+dificuldade: 1
+minutos: 8
+historia: |
+  O time de cadastro quer o ritmo de entrada de clientes nos últimos dois anos, mês a mês, para planejar o atendimento.
+  Agrupar por mês é a pergunta de datas que mais aparece em teste técnico, e a pegadinha é esquecer o ano.
+pergunta: |
+  Para cada ano e mês com cadastro entre 01/01/2023 e 31/12/2024, mostre o ano, o mês (número de 1 a 12) e quantos
+  clientes se cadastraram (novos_clientes). Ordene por ano e mês.
+pistas:
+  - A data do cadastro está em clientes.data_cadastro.
+  - "Para o período, use um intervalo: data_cadastro >= DATE '2023-01-01' AND data_cadastro < DATE '2025-01-01'."
+dicas:
+  - Filtre o período e agrupe pelo ano e pelo mês do cadastro.
+  - EXTRACT(YEAR FROM …) e EXTRACT(MONTH FROM …) tiram o ano e o mês; agrupe pelos dois, ou janeiro de 2023 se mistura com janeiro de 2024. DATE_TRUNC('month', …) é outra chave de grupo que já separa os anos.
+  - "SELECT EXTRACT(YEAR FROM c.data_cadastro) AS ano, EXTRACT(MONTH FROM c.data_cadastro) AS mes, COUNT(*) AS novos_clientes FROM clientes c WHERE … GROUP BY EXTRACT(YEAR FROM c.data_cadastro), EXTRACT(MONTH FROM c.data_cadastro) ORDER BY ano, mes"
+consulta_oficial: |
+  SELECT EXTRACT(YEAR FROM c.data_cadastro) AS ano, EXTRACT(MONTH FROM c.data_cadastro) AS mes,
+         COUNT(*) AS novos_clientes
+  FROM clientes c
+  WHERE c.data_cadastro >= DATE '2023-01-01' AND c.data_cadastro < DATE '2025-01-01'
+  GROUP BY EXTRACT(YEAR FROM c.data_cadastro), EXTRACT(MONTH FROM c.data_cadastro)
+  ORDER BY ano, mes
+correcao:
+  ordem: true
+  anti_decoreba: true
+explicacao: |
+  Na base de treino são 52 clientes no período (25 em 2023 e 27 em 2024), em 22 linhas: agosto e outubro de 2023 não
+  aparecem, porque mês sem cadastro não vira linha com zero; para mostrar o zero, você precisaria de uma lista de meses
+  e um LEFT JOIN. Agrupar só pelo mês juntaria os dois anos em 12 linhas, e janeiro daria 4 (2 de cada ano).
+  DATE_TRUNC('month', c.data_cadastro) seria outra chave de grupo: ela corta a data no primeiro dia do mês e já separa
+  os anos. O filtro por intervalo (>= início e < fim) pega o último dia inteiro mesmo se a coluna tiver hora, e deixa
+  o banco usar um índice na coluna; EXTRACT(YEAR …) = 2024 no WHERE também acerta, mas calcula linha a linha.
+  Dialeto: EXTRACT funciona no Oracle e no PostgreSQL; no SQL Server, use YEAR(c.data_cadastro) e
+  MONTH(c.data_cadastro). DATE_TRUNC('month', d) é do PostgreSQL (e do DuckDB); no Oracle é TRUNC(d, 'MM'); no SQL
+  Server 2022, DATETRUNC(month, d). O literal DATE '2023-01-01' vale no Oracle e no PostgreSQL; no SQL Server,
+  escreva só '2023-01-01'.
+reflexao: Por que data_cadastro < DATE '2025-01-01' é mais seguro que data_cadastro <= DATE '2024-12-31' quando a coluna guarda data e hora?

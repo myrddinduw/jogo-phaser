@@ -1,0 +1,46 @@
+id: x-03
+distrito: 0
+ordem: 3
+titulo: Pix mês a mês
+tipo: investigacao
+conceitos: [lag-lead, cte]
+area: transacoes
+dificuldade: 2
+minutos: 10
+historia: |
+  O time de Pix acompanha o volume em reais por mês e quer saber quanto cada mês variou em relação ao anterior.
+  Variação mês a mês com LAG é uma das perguntas mais comuns em teste técnico de banco.
+pergunta: |
+  Para cada mês de 2024 (número de 1 a 12), mostre o total em reais das transações do tipo 'pix' (total), o total do
+  mês anterior (anterior) e a variação em porcentagem (variacao_pct), arredondada para 1 casa. Ordene pelo mês.
+pistas:
+  - Todas as linhas de transacoes são de 2024. EXTRACT(MONTH FROM t.data_transacao) dá o número do mês.
+  - Variação % = 100 × (total − anterior) / anterior. Escreva 100.0 para a conta sair com decimais.
+dicas:
+  - Primeiro some o pix por mês; depois, em cada mês, traga o total da linha anterior e faça a conta.
+  - LAG(total) OVER (ORDER BY mes) traz o total do mês anterior; em janeiro ele dá NULL, e a variação também. Somar e olhar o vizinho ao mesmo tempo confunde; agregue numa CTE antes.
+  - "WITH mensal AS (SELECT EXTRACT(MONTH FROM t.data_transacao) AS mes, SUM(t.valor) AS total FROM transacoes t WHERE t.tipo = 'pix' GROUP BY EXTRACT(MONTH FROM t.data_transacao)) SELECT mes, total, LAG(total) OVER (ORDER BY mes) AS anterior, ROUND(…, 1) AS variacao_pct FROM mensal ORDER BY mes"
+consulta_oficial: |
+  WITH mensal AS (
+    SELECT EXTRACT(MONTH FROM t.data_transacao) AS mes, SUM(t.valor) AS total
+    FROM transacoes t
+    WHERE t.tipo = 'pix'
+    GROUP BY EXTRACT(MONTH FROM t.data_transacao)
+  )
+  SELECT mes, total,
+         LAG(total) OVER (ORDER BY mes) AS anterior,
+         ROUND(100.0 * (total - LAG(total) OVER (ORDER BY mes)) / LAG(total) OVER (ORDER BY mes), 1) AS variacao_pct
+  FROM mensal
+  ORDER BY mes
+correcao:
+  ordem: true
+  tolerancia: 0.05
+  anti_decoreba: true
+explicacao: |
+  Na base de treino, o pix somou R$ 305.176,86 em fevereiro e caiu para R$ 243.525,04 em março: −20,2%, a maior
+  queda do ano. A maior alta foi outubro, +26,7% sobre setembro. LAG(total) OVER (ORDER BY mes) traz o valor da linha
+  anterior na ordem do mês, sem juntar a tabela com ela mesma. Janeiro não tem anterior: o LAG dá NULL e a conta toda
+  vira NULL, o que é o certo (não houve variação zero, houve falta de comparação). O 100.0 faz a divisão sair com
+  decimais; com dois inteiros, alguns bancos cortam a parte decimal. O LAG olha a linha anterior, não o mês anterior:
+  se um mês não tivesse pix, a comparação pularia dois meses sem avisar. LEAD é o mesmo olhando para a frente.
+reflexao: Como você compararia cada mês com o mesmo mês do ano anterior, se a tabela tivesse dois anos de dados?
