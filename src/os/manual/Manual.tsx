@@ -24,6 +24,7 @@ export function Manual({ params }: PropsConteudoJanela) {
   const grupos = useMemo(() => cartoesPorAndar(buscarCartoes(cards, termo)), [cards, termo]);
   const verbetes = useMemo(() => buscarVerbetes(termo), [termo]);
   const topo = useRef<HTMLDivElement>(null);
+  const glossario = useRef<HTMLElement>(null);
   useEffect(() => { topo.current?.scrollIntoView?.({ block: 'start' }); }, [atual]);
 
   const cartao = atual ? cards.find((c) => c.id === atual) : undefined;
@@ -37,6 +38,11 @@ export function Manual({ params }: PropsConteudoJanela) {
             <span>Buscar no manual</span>
             <input type="search" value={termo} placeholder="Ex.: left join, NULL, safra" onChange={(e) => setTermo(e.target.value)} />
           </label>
+          {verbetes.length > 0 && (
+            <p><button type="button" className="os-manual-ir-glossario" onClick={() => glossario.current?.scrollIntoView?.({ block: 'start' })}>
+              📖 Glossário do banco ({verbetes.length})
+            </button></p>
+          )}
           {grupos.length === 0 && <p className="muted" role="status">Nenhum cartão com “{termo}”.</p>}
           {grupos.map((g) => (
             <section key={g.andar} className="os-manual-andar" aria-label={`Andar ${g.andar}`}>
@@ -61,7 +67,7 @@ export function Manual({ params }: PropsConteudoJanela) {
             </section>
           ))}
           {verbetes.length > 0 && (
-            <section className="os-manual-glossario" aria-label="Glossário do banco">
+            <section className="os-manual-glossario" aria-label="Glossário do banco" ref={glossario}>
               <h3>📖 Glossário do banco</h3>
               <dl>
                 {verbetes.map((v) => (
