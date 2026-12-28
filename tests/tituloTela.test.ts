@@ -28,6 +28,13 @@ describe('título de cada tela', () => {
   });
 });
 
+describe('título da Central de Modelos', () => {
+  it('tela e aba', () => {
+    expect(tituloDaTela({ name: 'modelos' })).toBe('Central de Modelos');
+    expect(tituloDaAba({ name: 'modelos' })).toBe('Central de Modelos · Detetive de Dados');
+  });
+});
+
 describe('título das telas de missão', () => {
   it('lista e missão', () => {
     expect(tituloDaTela({ name: 'missoes' })).toBe('Missões de dados');

@@ -19,6 +19,7 @@ const TRACOS = {
   portal: '<ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/><path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>',
   pipeline: '<circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.3 11 16.7 7M7.3 13l9.4 4"/>',
   servidor: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M5.5 8h3M15.5 8h3M5.5 11h3M15.5 11h3"/><circle cx="7" cy="16.5" r="0.8"/><circle cx="17" cy="16.5" r="0.8"/>',
+  modelos: '<path d="M4 4v16h16"/><path d="M4 20C9 9 13 6 20 4"/><path d="M4 20 20 4" stroke-dasharray="2 2"/>',
   sessao: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h9M7.5 17.5h6"/>',
   pessoa: '<circle cx="12" cy="9" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>',
   mesa: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4M6.5 7.5h2M6.5 10.5h2"/>',
@@ -97,6 +98,10 @@ export const PIXELS: Record<NomeIcone, readonly string[]> = {
   servidor: [
     '....kkkkkkkk....', '....kcccccck....', '....kckkkkck....', '....kcccccck....', '....kckkkkck....', '....kcccccck....', '....kckkkkck....', '....kcccccck....',
     '....kccccgck....', '....kccccrck....', '....kcccccck....', '....kcccccck....', '....kcccccck....', '....kkkkkkkk....', '...kkkkkkkkkk...', '................',
+  ],
+  modelos: [
+    '................', '.kk.............', '.kk..........rr.', '.kk........rrr..', '.kk.......rr....', '.kk.....rrr.....', '.kk....rr.......', '.kk...rr........',
+    '.kk..rr.........', '.kk..r..........', '.kk.rr..........', '.kkrr...........', '.kkr............', '.kkkkkkkkkkkkkk.', '.kkkkkkkkkkkkkk.', '................',
   ],
   sessao: [
     '......kkkk......', '..kkkkkcckkkkk..', '..kyyyykkyyyyk..', '..kywwwwwwwwyk..', '..kywgwkkkkwyk..', '..kyggwwwwwwyk..', '..kywwwwwwwwyk..', '..kywgwkkkkwyk..',

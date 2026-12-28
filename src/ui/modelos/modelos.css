@@ -1,0 +1,33 @@
+/* Central de Modelos: só variáveis do tema (o AuroraOS troca as do site pelas dele), nenhuma cor fixa. */
+.modelos-aviso { border: 1px dashed var(--line); border-radius: 8px; padding: 8px 12px; }
+.modelos-trilha { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 12px; }
+.modelos-trilha .chip { min-height: 44px; }
+.modelos-etapa { background: var(--panel2); }
+.modelos-fases { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 0 0 8px; color: var(--muted); }
+.modelos-fases li.atual { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.modelos-opcao { font-family: inherit; }
+.modelos-limiar { display: grid; gap: 6px; margin: 8px 0; max-width: 640px; }
+.modelos-limiar input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--accent); }
+.modelos-ajustes { display: flex; flex-wrap: wrap; }
+.modelos-ajustes button { min-width: 56px; }
+.modelos-matriz { max-width: 640px; margin: 8px 0; }
+.modelos-matriz td { font-variant-numeric: tabular-nums; }
+.modelos-indicadores { display: flex; flex-wrap: wrap; gap: 4px 20px; list-style: none; padding: 0; margin: 8px 0; }
+.modelos-abas { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.modelos-grafico { display: block; width: 100%; max-width: 480px; height: auto; margin: 8px 0; color: var(--text); font-size: 12px; }
+.modelos-grafico text { fill: currentColor; }
+.modelos-eixo line { stroke: var(--muted); stroke-width: 1; }
+.modelos-area { fill: var(--accent); fill-opacity: 0.15; stroke: none; }
+.modelos-diagonal { fill: none; stroke: var(--muted); stroke-dasharray: 4 4; }
+.modelos-linha-maus { fill: none; stroke: var(--bad); stroke-width: 2.5; }
+.modelos-linha-bons { fill: none; stroke: var(--ok); stroke-width: 2.5; stroke-dasharray: 6 4; }
+.modelos-marca { fill: none; stroke: var(--accent); stroke-width: 2; }
+.modelos-ponto { fill: var(--accent); stroke: var(--text); stroke-width: 1.5; }
+.modelos-rotulo { font-weight: 700; }
+.modelos-barra-desenv { fill: var(--accent); }
+.modelos-barra-nova { stroke: var(--text); stroke-width: 0.5; }
+.modelos-listra-fundo { fill: var(--panel); }
+.modelos-listra { stroke: var(--text); stroke-width: 2; }
+.modelos-explicacao { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.modelos-nao-bateu { color: var(--text); font-weight: 600; }
+.modelos .table-wrap td, .modelos .table-wrap th { white-space: normal; }

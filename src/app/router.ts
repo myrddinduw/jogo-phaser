@@ -11,6 +11,8 @@ export type Route =
   | { name: 'expressa' }
   /** Revisão de código de colega (content/revisao); cada caso abre em #/caso/r-NN. Não confundir com #/revisao. */
   | { name: 'revisao-codigo' }
+  /** Central de Modelos de crédito (src/modelos, src/ui/modelos): 5 etapas guiadas sobre um score sintético. */
+  | { name: 'modelos' }
   /** `item`: abre a fila nesse item (link do item da Trilha na Sessão de hoje), em #/revisao/<item>. */
   | { name: 'revisao'; item?: string }
   | { name: 'nivelamento'; distrito?: number }
@@ -26,7 +28,7 @@ export type Route =
   /** `umaQuestao`: aberto pelo modo Seleção (#/selecao/treino/<categoria>/selecao), termina na 1ª questão. */
   | { name: 'selecao-treino'; categoria: CategoriaAptidao; sessao?: true; umaQuestao?: true };
 
-const SIMPLE = ['revisao', 'nivelamento', 'perfil', 'missoes', 'expressa', 'revisao-codigo'] as const;
+const SIMPLE = ['revisao', 'nivelamento', 'perfil', 'missoes', 'expressa', 'revisao-codigo', 'modelos'] as const;
 
 /** Rotas da Trilha de Seleção (`#/selecao…`), todas carregadas sob demanda em `TelasSelecao`. */
 export const ehRotaDeSelecao = (r: Route): boolean => r.name.startsWith('selecao');

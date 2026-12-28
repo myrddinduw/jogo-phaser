@@ -9,6 +9,7 @@ import { CENTRO_SELECAO, DISTRICTS } from '../map/districts';
 import { SessaoDeHoje } from './SessaoDeHoje';
 import { SecaoDaExpressa } from './expressa/ExpressaScreen';
 import { SecaoDaRevisaoCodigo } from './revisaoCodigo/RevisaoCodigoScreen';
+import { SecaoDaCentral } from './modelos/SecaoDaCentral';
 import { ListaDeMissoes, PortalFechado, TEXTO_MISSOES } from './missoes/MissoesScreen';
 import { secaoDeMissoes } from './missoes/telaDeMissao';
 import { Stars } from './Stars';
@@ -62,6 +63,7 @@ export function Home({ light }: { light: boolean }) {
       <SecaoDaExpressa progress={progress} light={light} />
 
       <SecaoDaRevisaoCodigo progress={progress} />
+      <SecaoDaCentral />
 
       {missoes.tipo !== 'nada' && (
         <section className={missoes.tipo === 'aberta' ? 'district missoes' : 'district missoes trancado'} id="missoes">
