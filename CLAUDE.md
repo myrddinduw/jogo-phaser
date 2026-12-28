@@ -155,6 +155,11 @@ Quem mantém o projeto trabalha em sessões na nuvem e continua pelo celular: re
    Opcionais: `pistas`, `alternativa`, `chefe: true`, `reflexao` (pergunta de autoexplicação depois do acerto;
    todo caso do D1 tem), `dificuldade` (1–3), `minutos`, `area` (obrigatória do Distrito 2 em diante; lista em
    `AREAS`), `permite_duckdb: true` (sintaxe só do DuckDB; a `explicacao` precisa citar a diferença).
+   `resumo_modelo` (só nos chefes d1-15, d2-18, d3-18 e nas missões m-02 e m-05, que o exigem): até 3 frases — o
+   que achou, quanto, o que recomenda —, mostrado depois que quem joga escreve o "Resumo para a gestão" opcional
+   (`src/ui/ResumoParaGestao.tsx`, lógica em `src/ui/resumoGestao.ts`; o texto fica em `Progress.resumos`, mescla pelo
+   mais recente por item, `resumosEscritos(p)` em `src/progress/resumos.ts`); cada número dele com uma consulta em
+   `tests/resumoModelo.test.ts`.
 3. Campos por tipo:
    - investigacao / dados-sujos: `consulta_oficial`; `correcao` (`ordem`, `tolerancia`, `nomes_colunas`,
      `anti_decoreba`); `permite_vazio: true` se o resultado certo pode ser vazio; `sem_diff: true` (no caso ou na

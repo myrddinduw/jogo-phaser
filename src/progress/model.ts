@@ -62,7 +62,15 @@ export interface Progress {
    * Fase e cargo não são guardados: são calculados do progresso (faseDaCarreira).
    */
   promocoesVistas?: string[];
+  /**
+   * Resumos para a gestão escritos depois do acerto (E4), por id do caso ou da missão. Ausente = nenhum. Mescla: o
+   * mais recente vence por item (mergeResumo em src/progress/resumos.ts).
+   */
+  resumos?: Record<string, ResumoGestao>;
 }
+
+/** Resumo para a gestão (até 3 frases) e a lista de conferência marcada por quem joga (ITENS_CONFERENCIA). */
+export interface ResumoGestao { caseId: string; texto: string; updatedAt: string; conferencia?: boolean[] }
 
 /** Lista de textos válida para promocoesVistas (valor salvo ou vindo da nuvem); qualquer outra coisa é descartada. */
 export const ehListaDeTextos = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');

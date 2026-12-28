@@ -433,6 +433,30 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   const recD315 = await d3.evaluate((k) => JSON.parse(localStorage.getItem(k)).records['d3-15'], STORAGE_KEY);
   check(recD315?.solved === true, 'd3-15 resolvido na etapa 2');
 
+  // Resumo para a gestão (E4) no chefe d3-18: campo opcional depois do acerto; ao enviar, a lista de conferência e o
+  // resumo-modelo do YAML; o texto fica no progresso e as estrelas não mudam.
+  const D3_18 = parseYaml(fs.readFileSync('content/d3/18-chefe-conciliacao.yaml', 'utf8'));
+  await openCase(d3, 'd3-18');
+  await typeSql(d3, D3_18.consulta_oficial.trim());
+  await entregarPrevendo(d3, '2–10');
+  await d3.waitForSelector('text=Caso resolvido', { timeout: 90000 });
+  await d3.waitForSelector('.resumo-gestao textarea');
+  check((await d3.locator('.resumo-gestao h4').innerText()).includes('Resumo para a gestão (3 frases)'), 'd3-18: depois do acerto aparece o campo "Resumo para a gestão (3 frases)"');
+  const estrelasD318 = await d3.evaluate((k) => JSON.parse(localStorage.getItem(k)).records['d3-18'], STORAGE_KEY);
+  const MEU_RESUMO = '6 compras não batem com o liquidado. Faltam R$ 5.227,16. Recomendo cobrar a bandeira.';
+  await d3.fill('.resumo-gestao textarea', MEU_RESUMO);
+  await d3.click('.resumo-gestao >> text=Enviar resumo');
+  await d3.waitForSelector('.resumo-gestao-modelo');
+  const modeloNaTela = await d3.locator('.resumo-gestao-modelo').innerText();
+  check(modeloNaTela.includes('R$ 5.227,16') && modeloNaTela.startsWith('Das 990 compras aprovadas'), `d3-18: o resumo-modelo do YAML aparece depois de enviar (${modeloNaTela.slice(0, 60)}…)`);
+  check(await d3.locator('.resumo-gestao-item').count() === 4, 'd3-18: lista de conferência com 4 itens');
+  await d3.locator('.resumo-gestao-item input').nth(2).check();
+  await d3.waitForTimeout(200);
+  const salvoD318 = await d3.evaluate((k) => JSON.parse(localStorage.getItem(k)), STORAGE_KEY);
+  check(salvoD318.resumos?.['d3-18']?.texto === MEU_RESUMO && salvoD318.resumos['d3-18'].conferencia?.[2] === true,
+    'd3-18: o resumo escrito e a marca da conferência ficam no progresso');
+  check(JSON.stringify(salvoD318.records['d3-18']) === JSON.stringify(estrelasD318), 'd3-18: escrever o resumo não muda o registro nem as estrelas');
+
   await d3.goto(BASE + '#/nivelamento/3');
   await d3.waitForSelector('text=Nivelamento: Câmara de Compensação');
   await d3.click('text=Começar');

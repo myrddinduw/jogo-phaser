@@ -15,6 +15,7 @@ import { PiecesChallenge } from './PiecesChallenge';
 import { BugLineChallenge } from './BugLineChallenge';
 import { ConceptCard } from './ConceptCard';
 import { Reflection } from './Reflection';
+import { ResumoParaGestao } from './ResumoParaGestao';
 import { Stars } from './Stars';
 import { applyVariant, calibrationMessage, cardOnStruggle, conceptToShow, correctedLines, deferredConcepts, errosToleradosDaEntrega, errosToleradosDoDesafio, nextPlayableCase, reviewPlan } from './logic';
 import { loadSeenConcepts, markConceptSeen } from './seenConcepts';
@@ -341,6 +342,7 @@ function CaseView({ original, light, review }: Props & { original: Case }) {
                 : c.consultaOficial && c.tipo !== 'achar-erro' && (<><h4>Solução oficial</h4><pre className="code">{c.consultaOficial}</pre></>)}
               {notas.length > 0 && <aside className="portability">{notas.map((n) => <p key={n}>ℹ️ {n}</p>)}</aside>}
               {pedeReflexao && c.reflexao && <Reflection pergunta={c.reflexao} onDone={gravarReflexao} />}
+              {!review && c.resumoModelo && <ResumoParaGestao key={c.id} caseId={c.id} modelo={c.resumoModelo} />}
               {review ? <button className="primary" onClick={() => review.onDone(true)}>Próxima revisão</button>
                 : seguir}
             </div>

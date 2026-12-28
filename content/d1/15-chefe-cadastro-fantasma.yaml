@@ -44,3 +44,8 @@ correcao:
   ordem: true
   anti_decoreba: true
 reflexao: Por que uma lista de ids copiada da base de treino não serviria para a auditoria de amanhã?
+resumo_modelo: |
+  Achei 17 cadastros com problema entre os 300 clientes: 5 sem nenhum contato, 4 com renda negativa, 3 com
+  nascimento impossível e 5 com segmento fora da lista.
+  Sem contato o banco não consegue avisar o cliente, e renda ou segmento errados distorcem ofertas e relatórios.
+  Recomendo corrigir os 17 cadastros com a área de cadastro e rodar esta consulta todo mês, antes da auditoria.
