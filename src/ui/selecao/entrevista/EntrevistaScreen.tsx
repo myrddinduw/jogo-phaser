@@ -14,9 +14,10 @@ const ABAS: { id: Aba; rotulo: string }[] = [
 ];
 
 /** Sala de Entrevista (Trilha de Seleção): banco de histórias STAR, treino de resposta e cartões técnicos. */
-export default function EntrevistaScreen() {
-  // Começa em "Minhas histórias": é onde um rascunho guardado (a página recarregou no meio da escrita) reabre.
-  const [aba, setAba] = useState<Aba>('historias');
+export default function EntrevistaScreen({ pergunta }: { pergunta?: string } = {}) {
+  // Começa em "Minhas histórias": é onde um rascunho guardado (a página recarregou no meio da escrita) reabre. Aberta
+  // pelo modo Seleção da Sessão de hoje (`pergunta`), começa no treino dessa pergunta.
+  const [aba, setAba] = useState<Aba>(pergunta ? 'treinar' : 'historias');
   const [idioma, setIdioma] = useState<Idioma>(() => lerIdioma());
   const trocarIdioma = (i: Idioma) => { setIdioma(i); guardarIdioma(i); };
   // Setas ←/→, Home e End trocam de aba e levam o foco junto (só a aba ativa entra no Tab).
@@ -51,7 +52,7 @@ export default function EntrevistaScreen() {
       </div>
       <section className="ent-painel" role="tabpanel" id={`painel-${aba}`} aria-labelledby={`aba-${aba}`}>
         {aba === 'historias' && <Historias />}
-        {aba === 'treinar' && <Treinar idioma={idioma} irParaHistorias={() => setAba('historias')} />}
+        {aba === 'treinar' && <Treinar idioma={idioma} irParaHistorias={() => setAba('historias')} perguntaInicial={pergunta} />}
         {aba === 'cartoes' && <Cartoes idioma={idioma} />}
       </section>
     </div>

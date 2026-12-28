@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ehListaDeTextos, emptyProgress, localDay, eventId, UPDATED_AT_MIGRACAO, MAX_EVENTS, MAX_EVENTS_TRILHA, mergeEvents, MODOS_TRILHA, REGRA_ATUAL, diaDoNivelamento, migrarRevisoes, type CaseRecord, type Nivelamento, type Historia, type Progress, type ProgressEvent, type ReviewItem } from './model';
 import { rememberRoute } from '../app/router';
 import { gravarMarcas, lerMarcas, type MarcasSync } from './marcasSync';
+import { mergePlano, planoValido } from './planoSelecao';
 import { avisoDeDescartados, eventoValido, historiaValida, nivelamentoValido, registroValido, revisaoValida } from './validacao';
 
 export { eventId };
@@ -120,6 +121,8 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     historias,
   };
   if (a.promocoesVistas || b.promocoesVistas) out.promocoesVistas = [...new Set([...a.promocoesVistas ?? [], ...b.promocoesVistas ?? []])].sort();
+  const plano = mergePlano(a.planoSelecao, b.planoSelecao);
+  if (plano) out.planoSelecao = plano;
   return out;
 }
 
@@ -152,6 +155,8 @@ export function toRows(p: Progress, userId: string): ProgressRow[] {
   // Promoções vistas: uma linha só, juntada por união no pull (mergeProgress), então a data não decide nada.
   // Um aparelho com a versão antiga não lê nem regrava essa linha (o upsert é por item).
   if (p.promocoesVistas?.length) rows.push({ user_id: userId, item_id: 'promocoes', data: [...p.promocoesVistas], updated_at: UPDATED_AT_MIGRACAO });
+  // Plano do modo Seleção: também uma linha só, juntada no pull por mergePlano (união dos dias, nada regride).
+  if (p.planoSelecao) rows.push({ user_id: userId, item_id: 'selecao', data: p.planoSelecao, updated_at: UPDATED_AT_MIGRACAO });
   return rows;
 }
 
@@ -166,6 +171,7 @@ export function fromRows(rows: Pick<ProgressRow, 'item_id' | 'data'>[]): Progres
     else if (id.startsWith('hist:')) { if (historiaValida(id.slice(5), row.data)) p.historias[id.slice(5)] = row.data; else descartados++; }
     else if (id === 'placement') { if (nivelamentoValido(row.data)) p.placement = row.data; else descartados++; }
     else if (id === 'promocoes' && ehListaDeTextos(row.data)) p.promocoesVistas = [...row.data];
+    else if (id === 'selecao' && planoValido(row.data)) p.planoSelecao = { ...row.data, dias: { ...row.data.dias } };
   }
   const aviso = avisoDeDescartados(descartados);
   if (aviso) console.warn(`Progresso da nuvem: ${aviso}`);
@@ -266,6 +272,9 @@ export async function puxarEMesclar(sb: SupabaseClient, local: Progress, marcas:
   return { progress: migrarRevisoes(mergeProgress(local, remoto), now), remoteEventIds: new Set(remoto.events.map(eventId)), marcas: limpas(novas) };
 }
 
+/** Linhas sem data própria (juntadas por união no pull): vão em todo envio. */
+const SEM_DATA = ['promocoes', 'selecao'];
+
 const limpas = (m: MarcasSync): MarcasSync => Object.fromEntries(Object.entries(m).filter(([, v]) => v !== undefined)) as MarcasSync;
 
 /**
@@ -276,7 +285,7 @@ const limpas = (m: MarcasSync): MarcasSync => Object.fromEntries(Object.entries(
 export async function enviar(sb: SupabaseClient, p: Progress, userId: string, remoteEventIds: Set<string>, marcas: MarcasSync, now = new Date()): Promise<MarcasSync> {
   const todas = toRows(p, userId);
   const desde = marcas.progressoEnviadoAte;
-  const rows = desde ? todas.filter((r) => r.item_id === 'promocoes' || r.updated_at > desde) : todas;
+  const rows = desde ? todas.filter((r) => SEM_DATA.includes(r.item_id) || r.updated_at > desde) : todas;
   if (rows.length > 0) {
     const { error } = await sb.from('progresso').upsert(rows, { onConflict: 'user_id,item_id' });
     if (error) throw error;
@@ -290,7 +299,7 @@ export async function enviar(sb: SupabaseClient, p: Progress, userId: string, re
   }
   return limpas({
     ...marcas,
-    progressoEnviadoAte: marcaDeEnvio(desde, todas.filter((r) => r.item_id !== 'promocoes').map((r) => r.updated_at), now),
+    progressoEnviadoAte: marcaDeEnvio(desde, todas.filter((r) => !SEM_DATA.includes(r.item_id)).map((r) => r.updated_at), now),
     eventosEnviadosAte: marcaDeEnvio(desdeEv, p.events.map((e) => e.at), now),
   });
 }

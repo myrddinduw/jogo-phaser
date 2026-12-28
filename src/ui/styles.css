@@ -196,6 +196,11 @@ h1.sr-only:focus { outline: none; }
 
 /* Missões de dados (seção da Home, #/missoes, #/missao/<id> e a linha da Sessão de hoje): só variáveis, sem cor fixa. */
 .chamado-aberto { margin: 8px 0 0; }
+.plano-selecao { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 10px; }
+.plano-selecao p { margin: 0 0 8px; }
+.plano-selecao-linha { margin: 0 0 8px; }
+.plano-resumo { margin: 14px 0 0; }
+.plano-resumo summary { cursor: pointer; }
 .missao-cabecalho { overflow-wrap: anywhere; }
 .missoes-trancadas { margin-top: 8px; }
 /* Amostra da diferença no erro (DiffDoErro): discreta, sob a mensagem. */

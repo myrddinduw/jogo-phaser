@@ -657,6 +657,56 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   check(msProdCel < 10000, `celular (modo completo): produto acidental para em ${msProdCel} ms com a mensagem da trava`);
   await phoneFullCtx.close();
 
+  // ---------- Modo Seleção (plano de 14 dias) na Sessão de hoje ----------
+  const planoCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await planoCtx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, PROGRESSO_D3]);
+  const plano = await planoCtx.newPage();
+  watch(plano);
+  await plano.goto(BASE);
+  await plano.click('button:has-text("Ligar o modo Seleção")');
+  await plano.waitForSelector('.plano-dia >> text=Dia 1 de 14');
+  await plano.waitForSelector('.session-list li[data-plano]');
+  const catsPlano = await plano.locator('.session-list li[data-plano]').evaluateAll((els) => els.map((e) => e.dataset.plano));
+  check(catsPlano.length === 4 && new Set(catsPlano).size === 4, `modo Seleção: Dia 1 de 14 com 4 itens, um de cada categoria (${catsPlano})`);
+  const itensPlano = await plano.evaluate((k) => JSON.parse(localStorage.getItem(k)).planoSelecao, STORAGE_KEY);
+  const diaPlano = Object.keys(itensPlano.dias);
+  check(diaPlano.length === 1 && itensPlano.dias[diaPlano[0]].length === 4, `modo Seleção: o dia sorteado fica guardado no progresso (${JSON.stringify(itensPlano.dias)})`);
+  await plano.click('.plano-selecao-linha button:has-text("Pausar")');
+  await plano.waitForSelector('text=Modo Seleção pausado');
+  check(await plano.locator('.session-list li[data-plano]').count() === 0, 'modo Seleção pausado: a sessão volta ao normal');
+  await plano.click('button:has-text("Retomar o modo Seleção")');
+  await plano.waitForSelector('.plano-dia >> text=Dia 1 de 14');
+  const depoisPlano = await plano.evaluate((k) => JSON.parse(localStorage.getItem(k)).planoSelecao.dias, STORAGE_KEY);
+  check(JSON.stringify(depoisPlano) === JSON.stringify(itensPlano.dias), 'modo Seleção: pausar e retomar não perde o dia sorteado');
+  // A questão da Sala de Testes: 1 questão e volta à Sessão com o item feito.
+  await plano.click('.session-list li[data-plano="apt"] a');
+  await plano.waitForSelector('.apt-opcoes .apt-opcao');
+  await plano.locator('.apt-opcoes .apt-opcao').first().click();
+  await plano.click('text=Confirmar resposta');
+  await plano.click('a:has-text("Voltar à Sessão de hoje")');
+  await plano.waitForSelector('.session-list li[data-plano="apt"].done');
+  check(true, 'modo Seleção: a questão da Sala de Testes (1 questão) fica feita na Sessão de hoje');
+  await planoCtx.close();
+  // No AuroraOS: o widget da Sessão de hoje liga o modo Seleção, e a pergunta de entrevista abre a Intranet RH no treino.
+  const planoOsCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await planoOsCtx.addInitScript(([k, v]) => {
+    if (!localStorage.getItem(k)) localStorage.setItem(k, v);
+    if (!localStorage.getItem('detetive.os.perfil')) localStorage.setItem('detetive.os.perfil', JSON.stringify({ nome: 'Alex M.', tema: 'classico', temaEscolhido: true, criadoEm: '2026-12-26T10:00:00.000Z' }));
+  }, [STORAGE_KEY, PROGRESSO_D3]);
+  const planoOs = await planoOsCtx.newPage();
+  watch(planoOs);
+  await planoOs.goto(BASE + '#/os');
+  await planoOs.click('button:has-text("Entrar no expediente")');
+  await planoOs.waitForSelector('.os-sessao');
+  await planoOs.click('.os-sessao button:has-text("Ligar o modo Seleção")');
+  await planoOs.waitForSelector('.os-sessao .plano-dia >> text=Dia 1 de 14');
+  await planoOs.waitForSelector('.os-sessao .session-list li[data-plano]');
+  check(await planoOs.locator('.os-sessao .session-list li[data-plano]').count() === 4, 'AuroraOS: o widget mostra o modo Seleção, Dia 1 de 14 com 4 itens');
+  await planoOs.click('.os-sessao .session-list li[data-plano="star"] a');
+  await planoOs.waitForSelector('section[role="dialog"][data-janela="rh"] >> text=Começar a responder (2 min)');
+  check(await planoOs.evaluate(() => location.hash) === '#/os', 'AuroraOS: a pergunta de entrevista do plano abre a Intranet RH no treino, e o hash volta para #/os');
+  await planoOsCtx.close();
+
   // ---------- Celular (modo leve) ----------
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const phone = await ctx.newPage();
@@ -760,6 +810,15 @@ async function transferirProgresso(browser, origem, opcoesCtx, caseId, rotulo, v
   await phone.waitForTimeout(3500);
   await phone.goto(BASE + '#/');
   await phone.waitForSelector('.case-list');
+  // Modo Seleção no celular (modo leve): Dia 1 de 14 com 4 itens, sem baixar nada pesado.
+  await phone.goto(BASE + '#/');
+  await phone.click('button:has-text("Ligar o modo Seleção")');
+  await phone.waitForSelector('.plano-dia >> text=Dia 1 de 14');
+  await phone.waitForSelector('.session-list li[data-plano]');
+  const catsCel = await phone.locator('.session-list li[data-plano]').evaluateAll((els) => els.map((e) => e.dataset.plano));
+  check(catsCel.length === 4, `celular: modo Seleção com Dia 1 de 14 e 4 itens (${catsCel})`);
+  const hrefSqlCel = catsCel.includes('sql') ? await phone.locator('.session-list li[data-plano="sql"] a').getAttribute('href') : null;
+  check(hrefSqlCel === null || hrefSqlCel.startsWith('#/revisao/'), `celular: o caso de SQL do plano abre como revisão (${hrefSqlCel})`);
   check(heavy.length === 0, `modo leve não baixa .wasm, DuckDB, Phaser nem editor (${heavy.length} arquivos pesados: ${heavy.join(', ')})`);
 
   check(errors.length === 0, `sem erros no navegador ${JSON.stringify(errors)}`);

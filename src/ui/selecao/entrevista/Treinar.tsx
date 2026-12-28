@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { historiasAtivas, recordEvent } from '../../../progress/model';
 import { useProgress } from '../../../progress/useProgress';
-import { modeloStar, sugerirHistorias, type PerguntaComportamental } from '../../../selecao/entrevista';
+import { modeloStar, perguntasComportamentais, sugerirHistorias, type PerguntaComportamental } from '../../../selecao/entrevista';
 import {
   LIMITE_RESPOSTA, ROTULOS_CRITERIOS, criteriosIniciais, perguntaDoDia, todosMarcados, type Criterios, type Idioma,
 } from '../../../selecao/entrevistaUi';
@@ -11,11 +11,15 @@ import { ResumoHistoria } from './Historias';
 
 type Fase = 'pronto' | 'falando' | 'avaliar' | 'feito';
 
-/** Pergunta sorteada, cronômetro de 2 min, história sugerida como apoio e autoavaliação. Não grava áudio. */
-export function Treinar({ idioma, irParaHistorias }: { idioma: Idioma; irParaHistorias: () => void }) {
+/**
+ * Pergunta sorteada, cronômetro de 2 min, história sugerida como apoio e autoavaliação. Não grava áudio.
+ * `perguntaInicial`: a pergunta do dia do modo Seleção (vinda da Sessão de hoje); depois de guardar, volta à Sessão.
+ */
+export function Treinar({ idioma, irParaHistorias, perguntaInicial }: { idioma: Idioma; irParaHistorias: () => void; perguntaInicial?: string }) {
   const { progress, update } = useProgress();
   const [puladas, setPuladas] = useState<string[]>([]);
-  const [pergunta, setPergunta] = useState<PerguntaComportamental>(() => perguntaDoDia(new Date(), progress.events, []));
+  const [doPlano] = useState(() => perguntasComportamentais().find((q) => q.id === perguntaInicial));
+  const [pergunta, setPergunta] = useState<PerguntaComportamental>(() => doPlano ?? perguntaDoDia(new Date(), progress.events, []));
   const [fase, setFase] = useState<Fase>('pronto');
   const [esgotou, setEsgotou] = useState(false);
   const [segundos, setSegundos] = useState(0);
@@ -86,7 +90,8 @@ export function Treinar({ idioma, irParaHistorias }: { idioma: Idioma; irParaHis
                 {todosMarcados(criterios) ? 'Resposta completa. Anotado no seu histórico.' : 'Anotado no seu histórico. Tente de novo com o que faltou.'}
               </p>
               <div className="actions">
-                <button type="button" className="primary" onClick={() => nova([])}>Próxima pergunta</button>
+                {doPlano?.id === pergunta.id && <a className="button primary" href="#/">Voltar à Sessão de hoje</a>}
+                <button type="button" className={doPlano?.id === pergunta.id ? undefined : 'primary'} onClick={() => nova([])}>Próxima pergunta</button>
                 <button type="button" onClick={() => { setFase('pronto'); setEsgotou(false); }}>Repetir esta</button>
               </div>
             </>

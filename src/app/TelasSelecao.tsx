@@ -14,14 +14,14 @@ export function TelasSelecao({ route, light }: { route: Route; light: boolean })
   return (
     <>
       {route.name === 'selecao-entrevista' && (
-        <Suspense fallback={<p className="muted">Carregando a Sala de Entrevista…</p>}><EntrevistaScreen /></Suspense>
+        <Suspense fallback={<p className="muted">Carregando a Sala de Entrevista…</p>}><EntrevistaScreen key={route.pergunta ?? ''} pergunta={route.pergunta} /></Suspense>
       )}
       <Suspense fallback={<p className="muted">Carregando…</p>}>
         {route.name === 'selecao' && <CentroScreen />}
         {route.name === 'selecao-cases' && <CasesScreen light={light} />}
         {route.name === 'selecao-case' && <SelecaoCaseScreen key={route.id} id={route.id} light={light} />}
         {route.name === 'selecao-testes' && <TestesScreen />}
-        {route.name === 'selecao-treino' && <TestesScreen key={`${route.categoria}${route.sessao ? '/sessao' : ''}`} categoria={route.categoria} sessao={route.sessao} />}
+        {route.name === 'selecao-treino' && <TestesScreen key={`${route.categoria}${route.umaQuestao ? '/selecao' : route.sessao ? '/sessao' : ''}`} categoria={route.categoria} sessao={route.sessao} umaQuestao={route.umaQuestao} />}
         {route.name === 'selecao-simulado' && <SimuladoScreen key={route.tipo} tipo={route.tipo} light={light} />}
       </Suspense>
     </>

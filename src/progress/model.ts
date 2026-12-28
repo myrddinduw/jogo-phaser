@@ -1,4 +1,5 @@
 import { isMobileFriendly, type Case, type PlacementItem, type Tipo } from '../content/schema';
+import type { PlanoSelecao } from './planoSelecao';
 
 /**
  * Registro de um caso. Regra nova (24/12/2026): estrelas e domínio premiam lembrar, não tentativa e erro.
@@ -61,6 +62,8 @@ export interface Progress {
    * Fase e cargo não são guardados: são calculados do progresso (faseDaCarreira).
    */
   promocoesVistas?: string[];
+  /** Modo Seleção da Sessão de hoje (plano de 14 dias, src/progress/planoSelecao.ts). Ausente = nunca ligado. */
+  planoSelecao?: PlanoSelecao;
 }
 
 /** Lista de textos válida para promocoesVistas (valor salvo ou vindo da nuvem); qualquer outra coisa é descartada. */

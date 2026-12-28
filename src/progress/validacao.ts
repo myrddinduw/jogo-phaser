@@ -4,6 +4,7 @@
  * corrompido, de uma versão com bug) sai antes de chegar às telas, que contam com os tipos de model.ts: um evento sem
  * `conceitos` ou uma história sem `updatedAt` derrubava o app inteiro.
  */
+import { planoValido } from './planoSelecao';
 import { ehListaDeTextos, type CaseRecord, type Historia, type Nivelamento, type Progress, type ProgressEvent, type ReviewItem } from './model';
 
 const objeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -80,6 +81,8 @@ export function sanearProgresso(bruto: unknown): Saneado {
   };
   // promocoesVistas só entra quando é lista de textos (ausente = nenhuma; valor estranho é descartado).
   if (ehListaDeTextos(p.promocoesVistas)) progress.promocoesVistas = [...p.promocoesVistas];
+  // Plano do modo Seleção: só entra inteiro e válido (valor estranho é descartado, como se nunca tivesse sido ligado).
+  if (planoValido(p.planoSelecao)) progress.planoSelecao = { ...p.planoSelecao, dias: { ...p.planoSelecao.dias } };
   return { progress, descartados };
 }
 

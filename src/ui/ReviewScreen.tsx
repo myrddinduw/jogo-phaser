@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { allCases } from '../content/index';
 import { localDay, reviewQueue, tipoDoItemDeRevisao } from '../progress/model';
+import { filaComAntecipada } from '../progress/planoSelecao';
 import { proximaRevisao, rotuloDia } from '../progress/proximaRevisao';
 import { useProgress } from '../progress/useProgress';
 import { CaseScreen } from './CaseScreen';
@@ -9,10 +10,16 @@ import { CaseScreen } from './CaseScreen';
 const RevisaoApt = lazy(() => import('./selecao/revisao/RevisaoApt'));
 const RevisaoTec = lazy(() => import('./selecao/revisao/RevisaoTec'));
 
-/** `item`: abre a fila nesse item (vindo de #/revisao/<item>); as outras revisões vêm depois. */
+/**
+ * `item`: abre a fila nesse item (vindo de #/revisao/<item>); as outras revisões vêm depois. Um item do modo Seleção
+ * (caso do D1–D3 já resolvido, cartão técnico) abre mesmo antes de vencer (filaComAntecipada).
+ */
 export function ReviewScreen({ light, item }: { light: boolean; item?: string }) {
   const { progress } = useProgress();
-  const [{ fila: queue, paraComputador }] = useState(() => reviewQueue(progress, localDay(new Date()), light, allCases(), item));
+  const [{ fila: queue, paraComputador }] = useState(() => {
+    const r = reviewQueue(progress, localDay(new Date()), light, allCases(), item);
+    return { ...r, fila: filaComAntecipada(r.fila, item, progress, light, allCases()) };
+  });
   const nota = paraComputador > 0 ? <p className="muted">📌 {paraComputador} {paraComputador === 1 ? 'revisão de investigação fica' : 'revisões de investigação ficam'} para quando você abrir no computador. Isso não conta como atraso.</p> : null;
   const [i, setI] = useState(0);
   if (queue.length === 0) {

@@ -28,4 +28,17 @@ describe('treino aberto pela Sessão de hoje', () => {
     expect(routeToHash({ name: 'selecao-treino', categoria: 'logica', sessao: true })).toBe('#/selecao/treino/logica/sessao');
     expect(routeToHash({ name: 'selecao-treino', categoria: 'logica' })).toBe('#/selecao/treino/logica');
   });
+
+  it('modo Seleção: o treino aberto pelo plano é de 1 questão (#/selecao/treino/<categoria>/selecao)', () => {
+    expect(parseRoute('#/selecao/treino/logica/selecao')).toEqual({ name: 'selecao-treino', categoria: 'logica', sessao: true, umaQuestao: true });
+    expect(routeToHash({ name: 'selecao-treino', categoria: 'logica', sessao: true, umaQuestao: true })).toBe('#/selecao/treino/logica/selecao');
+    expect(progressoTreinoSessao(comEventos(), 'logica', hoje, 1)).toEqual({ feitas: 0, meta: 1, fim: false });
+    expect(progressoTreinoSessao(comEventos(ev(noDia(9), 'logica')), 'logica', hoje, 1)).toEqual({ feitas: 1, meta: 1, fim: true });
+  });
+
+  it('modo Seleção: a Sala de Entrevista abre no treino de uma pergunta (#/selecao/entrevista/treinar/<id>)', () => {
+    expect(parseRoute('#/selecao/entrevista/treinar/conflito-equipe')).toEqual({ name: 'selecao-entrevista', pergunta: 'conflito-equipe' });
+    expect(routeToHash({ name: 'selecao-entrevista', pergunta: 'conflito-equipe' })).toBe('#/selecao/entrevista/treinar/conflito-equipe');
+    expect(parseRoute('#/selecao/entrevista')).toEqual({ name: 'selecao-entrevista' });
+  });
 });

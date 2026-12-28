@@ -12,13 +12,15 @@ export type Route =
   | { name: 'nivelamento'; distrito?: number }
   | { name: 'perfil' }
   | { name: 'selecao' }
-  | { name: 'selecao-entrevista' }
+  /** `pergunta`: aberta pelo modo Seleção da Sessão de hoje, direto no treino dessa pergunta. */
+  | { name: 'selecao-entrevista'; pergunta?: string }
   | { name: 'selecao-cases' }
   | { name: 'selecao-case'; id: string }
   | { name: 'selecao-testes' }
   | { name: 'selecao-simulado'; tipo: 10 | 20 }
   /** `sessao`: aberto pelo item da Trilha na Sessão de hoje (#/selecao/treino/<categoria>/sessao). */
-  | { name: 'selecao-treino'; categoria: CategoriaAptidao; sessao?: true };
+  /** `umaQuestao`: aberto pelo modo Seleção (#/selecao/treino/<categoria>/selecao), termina na 1ª questão. */
+  | { name: 'selecao-treino'; categoria: CategoriaAptidao; sessao?: true; umaQuestao?: true };
 
 const SIMPLE = ['revisao', 'nivelamento', 'perfil', 'missoes'] as const;
 
@@ -41,6 +43,9 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'missao' && parts[1]) return { name: 'missao', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'revisao' && parts.length === 2) return { name: 'revisao', item: decodeURIComponent(parts[1]) };
   if (parts[0] === 'selecao' && parts[1] === 'entrevista' && parts.length === 2) return { name: 'selecao-entrevista' };
+  if (parts[0] === 'selecao' && parts[1] === 'entrevista' && parts[2] === 'treinar' && parts[3] && parts.length === 4) {
+    return { name: 'selecao-entrevista', pergunta: decodeURIComponent(parts[3]) };
+  }
   if (parts[0] === 'selecao' && parts[1] === 'cases' && parts.length === 2) return { name: 'selecao-cases' };
   if (parts[0] === 'selecao' && parts[1] === 'case' && parts[2]) return { name: 'selecao-case', id: decodeURIComponent(parts[2]) };
   if (parts[0] === 'selecao' && parts.length === 1) return { name: 'selecao' };
@@ -50,6 +55,7 @@ export function parseRoute(hash: string): Route {
     const cat = CATEGORIAS_ROTA.find((c) => c === parts[2]);
     if (parts[1] === 'treino' && parts.length === 3 && cat) return { name: 'selecao-treino', categoria: cat };
     if (parts[1] === 'treino' && parts.length === 4 && parts[3] === 'sessao' && cat) return { name: 'selecao-treino', categoria: cat, sessao: true };
+    if (parts[1] === 'treino' && parts.length === 4 && parts[3] === 'selecao' && cat) return { name: 'selecao-treino', categoria: cat, sessao: true, umaQuestao: true };
   }
   if (parts[0] === 'nivelamento' && parts.length === 2 && /^[1-9]\d*$/.test(parts[1])) return { name: 'nivelamento', distrito: Number(parts[1]) };
   const simple = SIMPLE.find((s) => s === parts[0]);
@@ -63,13 +69,13 @@ export function routeToHash(r: Route): string {
   if (r.name === 'inicio') return '#/';
   if (r.name === 'revisao' && r.item) return `#/revisao/${encodeURIComponent(r.item)}`;
   if (r.name === 'selecao') return '#/selecao';
-  if (r.name === 'selecao-entrevista') return '#/selecao/entrevista';
+  if (r.name === 'selecao-entrevista') return r.pergunta ? `#/selecao/entrevista/treinar/${encodeURIComponent(r.pergunta)}` : '#/selecao/entrevista';
   if (r.name === 'selecao-cases') return '#/selecao/cases';
   if (r.name === 'selecao-case') return `#/selecao/case/${encodeURIComponent(r.id)}`;
   if (r.name === 'selecao-testes') return '#/selecao/testes';
   if (r.name === 'selecao-simulado') return `#/selecao/simulado/${r.tipo}`;
   if (r.name === 'nivelamento' && r.distrito && r.distrito !== 1) return `#/nivelamento/${r.distrito}`;
-  if (r.name === 'selecao-treino') return `#/selecao/treino/${r.categoria}${r.sessao ? '/sessao' : ''}`;
+  if (r.name === 'selecao-treino') return `#/selecao/treino/${r.categoria}${r.umaQuestao ? '/selecao' : r.sessao ? '/sessao' : ''}`;
   return `#/${r.name}`;
 }
 

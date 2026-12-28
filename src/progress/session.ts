@@ -6,13 +6,14 @@ import {
   addDays, conceitosDominadosEm, isAnswerEvent, isDistrictUnlocked, localDay, reviewQueue, revisadoEm, stars, tipoDoItemDeRevisao,
   type Progress, type ProgressEvent,
 } from './model';
+import { itemDoPlano, MAX_REVISOES_COM_PLANO, type ItemPlano } from './planoSelecao';
 
 export const MAX_REVISOES_SESSAO = 3;
 
 /** Questões da categoria, no mesmo dia, para o treino da Trilha contar como feito (uns 5 a 10 minutos). */
 export const QUESTOES_TREINO_TRILHA = 5;
 
-export type SessionKind = 'revisao' | 'novo' | 'enigma' | 'trilha';
+export type SessionKind = 'revisao' | 'novo' | 'enigma' | 'trilha' | 'selecao';
 /** O item da Trilha de Seleção: revisão `apt:`/`tec:` (na fila de revisão) ou treino de uma categoria. */
 export type TrilhaSessao =
   | { tipo: 'apt'; categoria: CategoriaAptidao; href: string }
@@ -22,7 +23,7 @@ export type TrilhaSessao =
  * correct: null enquanto não foi feito; depois, se acertou de primeira (revisão: se acertou a revisão; treino da
  * Trilha: se acertou a maioria das questões da categoria hoje). No treino, caseId é `treino:<categoria>`.
  */
-export interface SessionItem { kind: SessionKind; caseId: string; done: boolean; correct: boolean | null; trilha?: TrilhaSessao }
+export interface SessionItem { kind: SessionKind; caseId: string; done: boolean; correct: boolean | null; trilha?: TrilhaSessao; selecao?: ItemPlano }
 export interface TodaySession { itens: SessionItem[]; faltam: number; paraComputador: number; concluida: boolean }
 
 /** Eventos do jogo de casos (as salas da Trilha de Seleção têm a própria evolução, no Perfil). */
@@ -63,8 +64,9 @@ function newCaseResult(p: Progress, today: string, caseId: string): Pick<Session
  * marcado como feito. No modo leve, o caso novo só vem dos que cabem no celular, e as revisões que pedem o
  * editor ficam "para o computador" (paraComputador), sem contar como atraso.
  */
-export function todaySession(p: Progress, today: string, light: boolean, cases: Case[], opcoes: { trilha?: boolean } = {}): TodaySession {
+export function todaySession(p: Progress, today: string, light: boolean, cases: Case[], opcoes: { trilha?: boolean; selecao?: string[] } = {}): TodaySession {
   const { fila, paraComputador } = reviewQueue(p, today, light, cases);
+  if (opcoes.selecao) return sessaoDoPlano(p, today, light, cases, fila, paraComputador, opcoes.selecao);
   // Revisões apt:/tec: não são de caso: entram (uma por dia) pelo item da Trilha.
   const deCaso = (id: string) => tipoDoItemDeRevisao(id) === 'caso';
   const feitas = reviewsDoneToday(p, today).filter(deCaso);
@@ -85,6 +87,24 @@ export function todaySession(p: Progress, today: string, light: boolean, cases: 
   if (opcoes.trilha) itens.push(itemTrilhaDoDia(p, today));
 
   const faltam = itens.filter((i) => !i.done).length;
+  return { itens, faltam, paraComputador, concluida: faltam === 0 };
+}
+
+/**
+ * Sessão de hoje com o modo Seleção ligado (planoSelecao.ts): as revisões de caso vencidas fora do plano primeiro
+ * (até MAX_REVISOES_COM_PLANO; a revisão espaçada não fica para trás) e depois os itens sorteados do dia do plano, no
+ * lugar do caso novo, do enigma e do item da Trilha. No celular, o caso de SQL 📌 não conta como pendente.
+ */
+function sessaoDoPlano(p: Progress, today: string, light: boolean, cases: Case[], fila: string[], paraComputador: number, ids: string[]): TodaySession {
+  const deCaso = (id: string) => tipoDoItemDeRevisao(id) === 'caso' && !ids.includes(id);
+  const feitas = reviewsDoneToday(p, today).filter(deCaso);
+  const revisoes = [...feitas, ...fila.filter((id) => deCaso(id) && !feitas.includes(id))].slice(0, MAX_REVISOES_COM_PLANO);
+  const itens: SessionItem[] = revisoes.map((caseId) => ({ kind: 'revisao', caseId, ...reviewResult(p, today, caseId) }));
+  for (const id of ids) {
+    const it = itemDoPlano(p, today, id, light, cases);
+    itens.push({ kind: 'selecao', caseId: id, done: it.done, correct: it.correct, selecao: it });
+  }
+  const faltam = itens.filter((i) => !i.done && !i.selecao?.paraComputador).length;
   return { itens, faltam, paraComputador, concluida: faltam === 0 };
 }
 
@@ -132,6 +152,7 @@ export function statusDoItem(i: SessionItem, p: Progress): StatusItem {
   if (!i.done) return { icone: '○', rotulo: 'a fazer', estrelas: 0, dePrimeira: false };
   if (i.kind === 'novo' || i.kind === 'enigma') return { icone: '✓', rotulo: 'resolvido', estrelas: stars(p.records[i.caseId]), dePrimeira: i.correct === true };
   if (i.trilha?.tipo === 'treino') return { icone: '✓', rotulo: 'feito', estrelas: 0, dePrimeira: false };
+  if (i.kind === 'selecao') return { icone: '✓', rotulo: 'feito', estrelas: 0, dePrimeira: i.correct === true };
   return i.correct
     ? { icone: '✓', rotulo: 'lembrou', estrelas: 0, dePrimeira: true }
     : { icone: '↻', rotulo: 'volta amanhã', estrelas: 0, dePrimeira: false };

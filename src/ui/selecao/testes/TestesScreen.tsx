@@ -18,10 +18,11 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 /**
  * Sala de Testes (#/selecao/testes) e, com `categoria`, o treino livre (#/selecao/treino/<categoria>). Com `sessao`
- * (aberto pela Sessão de hoje), o treino termina quando o item da Trilha fica feito e volta à Sessão.
+ * (aberto pela Sessão de hoje), o treino termina quando o item da Trilha fica feito e volta à Sessão; com `umaQuestao`
+ * (item do modo Seleção), termina na 1ª questão.
  */
-export default function TestesScreen({ categoria, sessao }: { categoria?: CategoriaAptidao; sessao?: boolean }) {
-  return categoria ? <Treino key={categoria} categoria={categoria} sessao={!!sessao} /> : <Sala />;
+export default function TestesScreen({ categoria, sessao, umaQuestao }: { categoria?: CategoriaAptidao; sessao?: boolean; umaQuestao?: boolean }) {
+  return categoria ? <Treino key={categoria} categoria={categoria} sessao={!!sessao} meta={umaQuestao ? 1 : undefined} /> : <Sala />;
 }
 
 function Sala() {
@@ -93,7 +94,7 @@ function novaQuestao(p: Progress, c: CategoriaAptidao, base: string, d: Dificuld
 }
 
 /** Treino livre: uma questão por vez, explicação logo depois de responder, cronômetro só informativo. */
-function Treino({ categoria, sessao }: { categoria: CategoriaAptidao; sessao: boolean }) {
+function Treino({ categoria, sessao, meta }: { categoria: CategoriaAptidao; sessao: boolean; meta?: number }) {
   const { progress, update } = useProgress();
   const [base] = useState(() => String(Date.now()));
   const [n, setN] = useState(0);
@@ -136,7 +137,7 @@ function Treino({ categoria, sessao }: { categoria: CategoriaAptidao; sessao: bo
     window.scrollTo(0, 0);
   };
 
-  const daSessao = sessao ? progressoTreinoSessao(progress, categoria, localDay(new Date())) : null;
+  const daSessao = sessao ? progressoTreinoSessao(progress, categoria, localDay(new Date()), meta) : null;
 
   const decorrido = Math.max(0, Math.floor(((respondida ? inicio + respondida.segundos * 1000 : agora) - inicio) / 1000));
 
